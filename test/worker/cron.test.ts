@@ -1,0 +1,141 @@
+import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import '../../worker/index';
+import * as db from '../../worker/db';
+import { runCron } from '../../worker/cron';
+import { handleTelegram } from '../../worker/bot';
+import { telegramTestHooks } from '../../worker/telegram';
+import { zonedTimeToUtc } from '../../shared/time';
+import { MESSAGES } from '../../shared/i18n';
+
+const TZ = 'Asia/Tehran';
+const at = (date: string, h: number, m = 0) => zonedTimeToUtc(TZ, date, h * 60 + m);
+let calls: { method: string; payload: any }[] = [];
+let blockedIds = new Set<number>();
+
+async function user(id: number, extra: db.UserPatch = {}) {
+  await db.upsertUser(env.DB, id, 'en', 0);
+  await db.updateUser(env.DB, id, { tz: TZ, tz_set: 1, ...extra });
+}
+async function habit(userId: number, over: Partial<db.NewHabit> = {}) {
+  return db.insertHabit(env.DB, {
+    user_id: userId, step: 'Read 10 pages', days: 30, start_date: '2026-12-01', reminder_min: 480, colorway: 'madder', kind: 'reading',
+    next_reminder_at: at('2026-12-05', 8), finish_at: at('2026-12-31', 12), created_at: 0, ...over,
+  });
+}
+
+describe('the clock', () => {
+  beforeEach(async () => {
+    calls = [];
+    blockedIds = new Set();
+    telegramTestHooks.transformers = [async (_prev, method, payload: any) => {
+      calls.push({ method, payload });
+      if (blockedIds.has(payload.chat_id)) return { ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' } as any;
+      return { ok: true, result: { message_id: 1 } } as any;
+    }];
+    await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM users;');
+  });
+  afterEach(() => { telegramTestHooks.transformers = []; });
+
+  it('sends one message per user with a button for each habit due', async () => {
+    await user(1);
+    await habit(1, { step: 'Read', start_date: '2026-12-05' });
+    await habit(1, { step: 'Walk', start_date: '2026-12-05' });
+    const r = await runCron(env as any, at('2026-12-05', 8));
+    expect(r.reminders).toBe(1);
+    const msgs = calls.filter((c) => c.method === 'sendMessage');
+    expect(msgs).toHaveLength(1);
+    const buttons = msgs[0].payload.reply_markup.inline_keyboard.flat().filter((b: any) => b.callback_data);
+    expect(buttons.map((b: any) => b.callback_data)).toHaveLength(2);
+  });
+
+  it('adds a yesterday button while yesterday is still open', async () => {
+    await user(1);
+    const id = await habit(1);
+    await runCron(env as any, at('2026-12-05', 8));
+    const data = calls[0].payload.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data).filter(Boolean);
+    expect(data).toEqual([`c:${id}:4`, `c:${id}:5`]);
+    calls = [];
+    await db.setHabitSchedule(env.DB, id, at('2026-12-05', 13), at('2026-12-31', 12));
+    await runCron(env as any, at('2026-12-05', 13));
+    expect(calls[0].payload.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data).filter(Boolean)).toEqual([`c:${id}:5`]);
+  });
+
+  it('skips a habit already woven today but still moves its reminder to tomorrow', async () => {
+    await user(1);
+    const id = await habit(1, { start_date: '2026-12-05' });
+    await db.addCheckin(env.DB, id, 1, 0);
+    await runCron(env as any, at('2026-12-05', 8));
+    expect(calls.filter((c) => c.method === 'sendMessage')).toHaveLength(0);
+    expect((await db.getHabit(env.DB, id))!.next_reminder_at).toBe(at('2026-12-06', 8));
+  });
+
+  it('sends the 23:00 last call only when a row is still waiting', async () => {
+    await user(1, { next_lastcall_at: at('2026-12-05', 23) });
+    const id = await habit(1, { start_date: '2026-12-05', next_reminder_at: at('2026-12-06', 8) });
+    await db.addCheckin(env.DB, id, 1, 0);
+    await runCron(env as any, at('2026-12-05', 23));
+    expect(calls).toHaveLength(0);
+    expect((await db.getUser(env.DB, 1))!.next_lastcall_at).toBe(at('2026-12-06', 23));
+
+    await habit(1, { start_date: '2026-12-06', next_reminder_at: at('2026-12-07', 8) });
+    await runCron(env as any, at('2026-12-06', 23));
+    const msgs = calls.filter((c) => c.method === 'sendMessage' && c.payload.text === MESSAGES.en.last_call);
+    expect(msgs).toHaveLength(1);
+  });
+
+  it('keeps reminding others when one user has blocked the bot', async () => {
+    await user(1);
+    await user(2);
+    const a = await habit(1);
+    await habit(2);
+    blockedIds.add(1);
+    await runCron(env as any, at('2026-12-05', 8));
+    expect((await db.getUser(env.DB, 1))!.blocked).toBe(1);
+    expect((await db.getHabit(env.DB, a))!.next_reminder_at).toBeNull();
+    expect(calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === 2)).toHaveLength(1);
+  });
+
+  it('welcomes a blocked person back on /start and resumes their reminders', async () => {
+    await user(1, { blocked: 1 });
+    const id = await habit(1, { next_reminder_at: null });
+    const ctx = createExecutionContext();
+    const req = new Request('https://rug.example/telegram/webhook', {
+      method: 'POST', headers: { 'X-Telegram-Bot-Api-Secret-Token': 'test-secret' },
+      body: JSON.stringify({ update_id: 2, message: { message_id: 1, date: 0, text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }],
+        chat: { id: 1, type: 'private', first_name: 'S' }, from: { id: 1, is_bot: false, first_name: 'S' } } }),
+    });
+    await handleTelegram(req, env as any, ctx, at('2026-12-05', 9));
+    await waitOnExecutionContext(ctx);
+    expect((await db.getUser(env.DB, 1))!.blocked).toBe(0);
+    expect((await db.getHabit(env.DB, id))!.next_reminder_at).toBe(at('2026-12-06', 8));
+  });
+
+  it('finishes a rug at noon the day after its last day and sends it', async () => {
+    await user(1);
+    const id = await habit(1, { days: 7, start_date: '2026-12-01', next_reminder_at: at('2026-12-09', 8), finish_at: at('2026-12-08', 12) });
+    await db.addCheckin(env.DB, id, 1, 0);
+    const r = await runCron(env as any, at('2026-12-08', 12));
+    expect(r.finished).toBe(1);
+    expect((await db.getHabit(env.DB, id))!.status).toBe('finished');
+    const photos = calls.filter((c) => c.method === 'sendPhoto');
+    expect(photos).toHaveLength(1);
+    expect(photos[0].payload.caption).toBe('1 of 7 rows woven. Here\'s your rug.');
+    await runCron(env as any, at('2026-12-08', 12, 1));
+    expect(calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(1);
+  });
+
+  it('finishes a rug right away when its last row is woven from the chat', async () => {
+    await user(1);
+    const id = await habit(1, { days: 7, start_date: '2026-11-29', finish_at: at('2026-12-06', 12) });
+    const ctx = createExecutionContext();
+    const req = new Request('https://rug.example/telegram/webhook', {
+      method: 'POST', headers: { 'X-Telegram-Bot-Api-Secret-Token': 'test-secret' },
+      body: JSON.stringify({ update_id: 1, callback_query: { id: '1', chat_instance: '1', data: `c:${id}:7`, from: { id: 1, is_bot: false, first_name: 'S' } } }),
+    });
+    await handleTelegram(req, env as any, ctx, at('2026-12-05', 20));
+    await waitOnExecutionContext(ctx);
+    expect((await db.getHabit(env.DB, id))!.status).toBe('finished');
+    expect(calls.filter((c) => c.method === 'sendPhoto').map((c) => c.payload.caption)).toEqual(['Row 7 woven.', "1 of 7 rows woven. Here's your rug."]);
+  });
+});

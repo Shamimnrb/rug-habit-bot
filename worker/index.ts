@@ -2,6 +2,7 @@
 import { t } from '../shared/i18n';
 import { checkinHooks, handleApi } from './api';
 import { afterWoven, handleTelegram, sendRugPicture } from './bot';
+import { runCron } from './cron';
 import * as db from './db';
 import type { Env } from './env';
 
@@ -18,5 +19,9 @@ export default {
     if (path.startsWith('/api/')) return handleApi(request, env, ctx);
     if (path === '/telegram/webhook' && request.method === 'POST') return handleTelegram(request, env, ctx);
     return env.ASSETS.fetch(request);
+  },
+  // Cloudflare's Cron Trigger calls this once a minute.
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runCron(env, event.scheduledTime).then((r) => console.log('cron', JSON.stringify(r))));
   },
 } satisfies ExportedHandler<Env>;

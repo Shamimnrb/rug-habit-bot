@@ -7,6 +7,7 @@ import type { Lang } from '../shared/types';
 import { langFromCode, setCheckin } from './api';
 import * as db from './db';
 import type { Env } from './env';
+import { rescheduleUser } from './schedule';
 import { getApi, telegramTestHooks } from './telegram';
 import type { HabitView } from './views';
 
@@ -43,6 +44,11 @@ function createBot(env: Env, now: number): Bot {
 
   bot.command('start', async (ctx) => {
     await db.upsertUser(env.DB, ctx.from!.id, langFromCode(ctx.from?.language_code), now);
+    if ((await db.getUser(env.DB, ctx.from!.id))?.blocked) {
+      // They had blocked the bot and came back: start reminding them again.
+      await db.updateUser(env.DB, ctx.from!.id, { blocked: 0 });
+      await rescheduleUser(env.DB, ctx.from!.id, now);
+    }
     const lang = await langOf(ctx);
     await ctx.reply(t(lang, 'welcome'), { reply_markup: new InlineKeyboard().webApp(t(lang, 'open_rugs'), appLink(env, 'rugs')) });
     await ctx.api.setChatMenuButton({ chat_id: ctx.chat.id, menu_button: { type: 'web_app', text: t(lang, 'open_rugs'), web_app: { url: appLink(env, 'rugs') } } });

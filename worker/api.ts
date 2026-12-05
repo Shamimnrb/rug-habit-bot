@@ -59,7 +59,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
   const method = request.method;
-  const body = method === 'POST' || method === 'PATCH' ? await request.json().catch(() => null) : null;
+  const body = method === 'POST' || method === 'PATCH' ? ((await request.json().catch(() => null)) as any) : null;
 
   if (parts[0] === 'me' && parts.length === 1) {
     if (method === 'GET') {

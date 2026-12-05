@@ -76,3 +76,18 @@ The Worker checks every request against the rug's rules ("is that day's loom sti
 - **Old button from last week:** a gentle "That day's loom has closed — today's row is waiting."
 
 **grammY.** The library that handles the Telegram plumbing: reading updates, making buttons, sending photos. We use it because it's widely used, well documented and runs on Cloudflare.
+
+## 6. The clock that never sleeps
+
+**Why a clock at all.** Webhooks only wake our Worker when *you* do something. But reminders have to arrive when you *don't*. So Cloudflare offers a **Cron Trigger**: an alarm clock that wakes the Worker every minute, even if nobody tapped anything. ("Cron" is an old Unix name for scheduled jobs; `* * * * *` means "every minute of every hour of every day".)
+
+**Asking "what is due now?"** Checking every habit every minute would be slow and would eat into the free plan. Instead, whenever a rug is created or a reminder is sent, we write down the *next* moment it matters: "rug 7's next reminder: tomorrow at 08:00 Tehran time". Each minute, the clock asks the database one quick question: "which reminders are due at or before now?" A database **index** (like a book's index) makes that question fast even with thousands of rugs.
+
+**Each wake-up does three jobs:**
+1. **Finish rugs.** At noon the day after a rug's last day (when even yesterday's grace has closed), the rug is finished and the full picture is sent, exactly once. If you weave the very last row yourself, it finishes right then.
+2. **Reminders.** All your rugs due at the same minute share *one* message with a button for each, plus a "yesterday" button until noon. Rugs you've already woven today are skipped.
+3. **Last call at 23:00.** Only if a row is still waiting today; otherwise you hear nothing.
+
+**Moving the alarm before ringing it.** Before sending, the clock first moves each reminder to tomorrow. If sending is slow or fails, you never get the same message twice.
+
+**When someone blocks the bot.** Telegram answers "403 Forbidden". The clock notes that person as away, stops their reminders, and carries on with everyone else. One person's problem never stops the clock. If they send /start again, their reminders come back.

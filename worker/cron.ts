@@ -1,0 +1,114 @@
+// The clock: Cloudflare wakes the Worker every minute and we ask the database "what is due now?".
+// Three jobs: send reminders, send the 23:00 last call, and finish rugs whose days are over.
+import { GrammyError } from 'grammy';
+import { t } from '../shared/i18n';
+import { habitView } from './api';
+import { afterWoven, reminderKeyboard, sendRugPicture } from './bot';
+import * as db from './db';
+import type { Env } from './env';
+import { nextLastCallAt, rescheduleHabit, rescheduleUser } from './schedule';
+import { getApi } from './telegram';
+import type { HabitView } from './views';
+
+export interface CronResult { reminders: number; lastCalls: number; finished: number }
+
+const isBlocked = (e: unknown) => e instanceof GrammyError && e.error_code === 403;
+
+/** Telegram said "403": the person blocked the bot. Stop scheduling for them; /start brings them back. */
+async function markBlocked(env: Env, userId: number, now: number): Promise<void> {
+  await db.updateUser(env.DB, userId, { blocked: 1 });
+  await rescheduleUser(env.DB, userId, now);
+}
+
+/** Runs one person's sending; a failure for them never stops the clock for everyone else. */
+async function forUser(env: Env, userId: number, now: number, send: () => Promise<void>): Promise<boolean> {
+  try {
+    await send();
+    return true;
+  } catch (e) {
+    if (isBlocked(e)) await markBlocked(env, userId, now);
+    else console.error('cron send failed', userId, e);
+    return false;
+  }
+}
+
+/** Rows still waiting: today's, and yesterday's while it can still be woven (until noon). */
+function openItems(h: HabitView) {
+  return h.checkable.filter((d) => h.rows[d - 1] === 'open').map((day) => ({ habit: h, day, yesterday: day < h.today }));
+}
+
+/** Finish a rug exactly once and send the finished picture. */
+export async function finishRug(env: Env, habitId: number, now: number): Promise<boolean> {
+  const row = await db.getHabit(env.DB, habitId);
+  const user = row && (await db.getUser(env.DB, row.user_id));
+  if (!row || !user || !(await db.finishHabit(env.DB, habitId, now))) return false;
+  const view = (await habitView(env, habitId, user.tz, now))!;
+  if (!user.blocked) {
+    await forUser(env, user.id, now, () =>
+      sendRugPicture(env, user.id, view, t(user.lang, 'finished', { woven: view.woven, days: view.days }), user.lang));
+  }
+  return true;
+}
+
+/** After a row is woven: if no row is left open or to come, the rug is done now (no need to wait for noon). */
+export async function maybeFinish(env: Env, habit: HabitView, now: number): Promise<boolean> {
+  if (habit.status !== 'weaving' || habit.rows.some((r) => r === 'open' || r === 'future')) return false;
+  return finishRug(env, habit.id, now);
+}
+
+afterWoven.hooks.push((env, _userId, habit, now) => maybeFinish(env, habit, now).then(() => undefined));
+
+async function sendReminders(env: Env, now: number): Promise<number> {
+  const byUser = new Map<number, db.HabitRow[]>();
+  for (const h of await db.dueReminders(env.DB, now)) byUser.set(h.user_id, [...(byUser.get(h.user_id) ?? []), h]);
+  let sent = 0;
+  for (const [userId, habits] of byUser) {
+    const user = await db.getUser(env.DB, userId);
+    if (!user) continue;
+    // Move every reminder to tomorrow first, so a slow or failed send can never repeat a message.
+    for (const h of habits) await rescheduleHabit(env.DB, h, user.tz, now);
+    if (user.blocked) {
+      await rescheduleUser(env.DB, userId, now);
+      continue;
+    }
+    const views = (await Promise.all(habits.map((h) => habitView(env, h.id, user.tz, now)))).filter((v): v is HabitView => !!v);
+    const items = views.flatMap(openItems);
+    if (!items.length) continue;
+    const steps = [...new Set(items.map((i) => i.habit))].map((h) => h.step);
+    const text = steps.length === 1 ? t(user.lang, 'reminder', { step: steps[0] }) : t(user.lang, 'reminder_many', { steps: steps.map((s) => `• ${s}`).join('\n') });
+    const ok = await forUser(env, userId, now, async () => {
+      await getApi(env).sendMessage(userId, text, { reply_markup: reminderKeyboard(env, user.lang, items) });
+    });
+    if (ok) sent++;
+  }
+  return sent;
+}
+
+async function sendLastCalls(env: Env, now: number): Promise<number> {
+  let sent = 0;
+  for (const user of await db.dueLastCalls(env.DB, now)) {
+    await db.updateUser(env.DB, user.id, { next_lastcall_at: nextLastCallAt(user.tz, now) });
+    const views: HabitView[] = [];
+    for (const h of await db.listHabits(env.DB, user.id)) {
+      if (h.status !== 'weaving') continue;
+      const v = await habitView(env, h.id, user.tz, now);
+      if (v) views.push(v);
+    }
+    const items = views.flatMap(openItems).filter((i) => !i.yesterday);
+    if (!items.length) continue;
+    const ok = await forUser(env, user.id, now, async () => {
+      await getApi(env).sendMessage(user.id, t(user.lang, 'last_call'), { reply_markup: reminderKeyboard(env, user.lang, items) });
+    });
+    if (ok) sent++;
+  }
+  return sent;
+}
+
+export async function runCron(env: Env, now: number): Promise<CronResult> {
+  let finished = 0;
+  for (const h of await db.dueFinishes(env.DB, now)) if (await finishRug(env, h.id, now)) finished++;
+  const reminders = await sendReminders(env, now);
+  const lastCalls = await sendLastCalls(env, now);
+  return { reminders, lastCalls, finished };
+}
+
