@@ -21,7 +21,16 @@ export const WARP = '#efe2c6';
 export const OPEN_WARP = '#f0c76a';
 
 /** Darken a #rrggbb colour by `factor` (0..1), returning #rrggbb. */
+const shades = new Map<string, string>();
+
 export function shade(hex: string, factor: number): string {
+  const key = hex + factor;
+  let out = shades.get(key);
+  if (!out) { out = computeShade(hex, factor); shades.set(key, out); }
+  return out;
+}
+
+function computeShade(hex: string, factor: number): string {
   const n = parseInt(hex.slice(1), 16);
   const ch = (v: number) => Math.round(v * factor).toString(16).padStart(2, '0');
   return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;

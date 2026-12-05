@@ -20,14 +20,26 @@ export function createGrid(w: number, h: number): PixelGrid {
   return { w, h, px: new Uint8Array(w * h), palette: [''] };
 }
 
-export function set(grid: PixelGrid, x: number, y: number, color: string): void {
-  if (x < 0 || y < 0 || x >= grid.w || y >= grid.h) return;
-  let i = grid.palette.indexOf(color);
-  if (i < 0) {
+const indexes = new WeakMap<PixelGrid, Map<string, number>>();
+
+function colorIndex(grid: PixelGrid, color: string): number {
+  let map = indexes.get(grid);
+  if (!map) {
+    map = new Map(grid.palette.map((c, i) => [c, i] as [string, number]));
+    indexes.set(grid, map);
+  }
+  let i = map.get(color);
+  if (i === undefined) {
     if (grid.palette.length >= 256) throw new Error('palette full');
     i = grid.palette.push(color) - 1;
+    map.set(color, i);
   }
-  grid.px[y * grid.w + x] = i;
+  return i;
+}
+
+export function set(grid: PixelGrid, x: number, y: number, color: string): void {
+  if (x < 0 || y < 0 || x >= grid.w || y >= grid.h) return;
+  grid.px[y * grid.w + x] = colorIndex(grid, color);
 }
 
 export function rect(grid: PixelGrid, x: number, y: number, w: number, h: number, color: string): void {
