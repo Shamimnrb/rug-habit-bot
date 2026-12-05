@@ -1,8 +1,8 @@
-import { mkdirSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 
-mkdirSync('web/dist', { recursive: true }); // the Worker's static-assets folder must exist
+execSync('node scripts/build-web.mjs', { stdio: 'ignore' }); // the Worker carries the built app page
 
 export default defineConfig({
   test: {

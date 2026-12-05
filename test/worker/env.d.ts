@@ -5,6 +5,5 @@ declare namespace Cloudflare {
     BOT_TOKEN: string;
     WEBHOOK_SECRET: string;
     APP_URL: string;
-    ASSETS: Fetcher;
   }
 }

@@ -4,6 +4,7 @@ import { checkinHooks, handleApi } from './api';
 import { afterWoven, handleSetup, handleTelegram, sendRugPicture } from './bot';
 import { runCron } from './cron';
 import * as db from './db';
+import appPage from '../web/dist/app.html';
 import type { Env } from './env';
 
 // A row woven in the app also sends the rug picture to the chat, so both always match.
@@ -19,7 +20,10 @@ export default {
     if (path.startsWith('/api/')) return handleApi(request, env, ctx);
     if (path === '/telegram/webhook' && request.method === 'POST') return handleTelegram(request, env, ctx);
     if (path === '/telegram/setup' && request.method === 'POST') return handleSetup(request, env);
-    return env.ASSETS.fetch(request);
+    if (request.method === 'GET' && (path === '/' || path === '/index.html')) {
+      return new Response(appPage, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+    }
+    return new Response('not found', { status: 404 });
   },
   // Cloudflare's Cron Trigger calls this once a minute.
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

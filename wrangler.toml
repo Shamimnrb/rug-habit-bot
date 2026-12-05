@@ -2,20 +2,22 @@ name = "rug-habit-bot"
 main = "worker/index.ts"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
 
 [[d1_databases]]
 binding = "DB"
 database_name = "rug-habit-bot"
-database_id = "00000000-0000-0000-0000-000000000000" # replaced at deploy (Task 13)
+database_id = "33042e76-64a8-4044-b54e-f6465f38d5d9"
 migrations_dir = "migrations"
 
 [vars]
-APP_URL = "https://rug-habit-bot.example.workers.dev" # replaced at deploy (Task 13)
+APP_URL = "https://rug-habit-bot.rug-habit-bot.workers.dev"
 
 [triggers]
 crons = ["* * * * *"]
 
-[assets]
-directory = "web/dist"
-binding = "ASSETS"
-run_worker_first = ["/api/*", "/telegram/*"]
+# The Mini App page is built into web/dist/app.html and carried inside the Worker.
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]

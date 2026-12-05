@@ -2,7 +2,7 @@
 import type { Lang } from './types';
 
 const en = {
-  welcome: "Welcome to the weaver's workshop. Each habit becomes a rug, and each day you do it, one row is woven.",
+  welcome: 'Show up every day, weave something special. 🧶\nEach habit becomes a rug, and each day you do it, one row is woven.',
   open_rugs: 'Open my rugs',
   open_rug: 'Open my rug',
   reminder: "Time for today's row: {step}",
@@ -73,7 +73,7 @@ const en = {
 };
 
 const fa: Record<keyof typeof en, string> = {
-  welcome: 'به کارگاه بافندگی خوش آمدی. هر عادت یک قالی می‌شود و هر روزی که انجامش بدهی، یک رج بافته می‌شود.',
+  welcome: 'هر روز بیا، چیزی ویژه بباف. 🧶\nهر عادت یک قالی می‌شود و هر روزی که انجامش بدهی، یک رج بافته می‌شود.',
   open_rugs: 'قالی‌هایم را باز کن',
   open_rug: 'قالی‌ام را باز کن',
   reminder: 'وقتِ رجِ امروز: {step}',
