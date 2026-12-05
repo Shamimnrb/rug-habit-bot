@@ -125,6 +125,16 @@ describe('the clock', () => {
     expect(calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(1);
   });
 
+  it('finishes at most two rugs a minute so one wake-up stays within the free CPU limit', async () => {
+    for (const id of [1, 2, 3]) {
+      await user(id);
+      await habit(id, { days: 7, start_date: '2026-12-01', next_reminder_at: at('2026-12-09', 8), finish_at: at('2026-12-08', 12) });
+    }
+    expect((await runCron(env as any, at('2026-12-08', 12))).finished).toBe(2);
+    expect((await runCron(env as any, at('2026-12-08', 12, 1))).finished).toBe(1);
+    expect(calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(3);
+  });
+
   it('finishes a rug right away when its last row is woven from the chat', async () => {
     await user(1);
     const id = await habit(1, { days: 7, start_date: '2026-11-29', finish_at: at('2026-12-06', 12) });

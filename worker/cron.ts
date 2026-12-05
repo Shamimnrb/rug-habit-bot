@@ -104,11 +104,15 @@ async function sendLastCalls(env: Env, now: number): Promise<number> {
   return sent;
 }
 
+/** Each finished rug paints a picture (~3 ms of CPU); the free plan allows 10 ms per wake-up, so the rest wait a minute. */
+export const FINISHES_PER_RUN = 2;
+
 export async function runCron(env: Env, now: number): Promise<CronResult> {
-  let finished = 0;
-  for (const h of await db.dueFinishes(env.DB, now)) if (await finishRug(env, h.id, now)) finished++;
+  // Messages first: they are cheap and time-sensitive. Finished rugs can wait a minute or two.
   const reminders = await sendReminders(env, now);
   const lastCalls = await sendLastCalls(env, now);
+  let finished = 0;
+  for (const h of await db.dueFinishes(env.DB, now, FINISHES_PER_RUN)) if (await finishRug(env, h.id, now)) finished++;
   return { reminders, lastCalls, finished };
 }
 
