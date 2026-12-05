@@ -8,6 +8,10 @@ export interface WebApp {
   showConfirm?(msg: string, cb: (ok: boolean) => void): void;
   HapticFeedback?: { impactOccurred(s: 'light' | 'medium' | 'heavy'): void; notificationOccurred(s: 'success' | 'warning' | 'error'): void };
   BackButton: { show(): void; hide(): void; onClick(cb: () => void): void };
+  MainButton?: {
+    setText(t: string): void; show(): void; hide(): void; enable(): void; disable(): void;
+    showProgress(): void; hideProgress(): void; onClick(cb: () => void): void; offClick(cb: () => void): void;
+  };
 }
 
 export function webApp(): WebApp | undefined {

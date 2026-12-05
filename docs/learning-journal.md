@@ -108,3 +108,14 @@ We write the behaviour in **TypeScript** (JavaScript plus labels that catch mist
 **Your clock, not ours.** The first time you open the app, the page tells the Worker your phone's time zone. From then on "today", "yesterday until noon" and "23:00" are always *your* today and *your* 23:00.
 
 **Screens and addresses.** The part of the address after `#` picks the screen: `#/rugs` (my rugs), `#/rug/7` (the loom for rug 7), `#/new`, `#/settings`. Telegram's own back arrow takes you back to "My rugs".
+
+## 8. Where the screens live, and why that keeps it free
+
+**Three places, three jobs.**
+- **The screens (static files):** `index.html`, `styles.css` and `app.js` never change between people. Cloudflare copies them to its servers around the world and hands them out like printed leaflets. Serving them costs nothing and doesn't wake our code.
+- **The drawing (your phone):** the scenes, the rug and the weaving animation are painted by *your phone*, on a `<canvas>` (a blank grid of pixels a web page can paint on). The phone runs the same rug-drawing code the Worker uses for the chat picture, so the rug in the app and the rug in the chat always match.
+- **The data (the API + D1):** the only thing the phone asks the Worker for is the data: "my rugs" and "weave row 12". That's a tiny bit of work each time.
+
+**Why that split keeps it free.** Cloudflare's free plan counts how many times our Worker wakes and how much thinking it does each time. Because the heavy painting happens on the phone and the screens are plain files, the Worker only does small jobs: check the note, read or write a few rows, answer. The one heavier job, painting the PNG for the chat, takes about 3 milliseconds, well under the free plan's limit.
+
+**My rugs, New rug, Settings.** My rugs is the bazaar: up to three rugs hang from the rail (finished ones get their fringes tied). New rug asks for one small daily step, how many days (7 to 90), a reminder time, the colours and the kind of habit; inside Telegram the big button at the bottom says "Start weaving". Settings switches the language (the whole page flips), the time zone and the 23:00 last call.
