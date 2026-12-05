@@ -45,3 +45,19 @@ We ask it questions in **SQL**, the standard language for databases, for example
 **Rules inside the database.** The table refuses a habit longer than 90 days, and refuses to record the same day twice for one rug. Even if some other part of the code made a mistake, the data stays sensible.
 
 **Indexes: why the clock stays cheap.** Every minute the clock asks "whose reminder is due *now*?" An **index** is like a book's index: the database jumps straight to the right rows instead of reading every habit. For each habit we store *the next time* its reminder should go out, so the question is a single quick lookup. That matters on the free plan, which limits how many rows we read per day.
+
+## 4. How the in-app screen knows it's you
+
+**The API.** The in-app screens don't open the database themselves. They ask our Worker at a few fixed web addresses (together called the **API**):
+
+- `GET /api/me`: "give me my settings and my rugs"
+- `POST /api/habits`: "start a new rug"
+- `POST /api/habits/7/checkins`: "weave today's row on rug 7"
+- `DELETE …/checkins/12`: "undo day 12"
+- `PATCH /api/me`: "change my language or time zone"
+
+The Worker checks every request against the rug's rules ("is that day's loom still open?") before touching the data, so the rules live in one place.
+
+**The signed note from Telegram.** Anyone on the internet could call those addresses. So how does the Worker know the request is really *you*? When Telegram opens the app, it hands the page a note (called `initData`): "this is user 42". The note is **signed**: Telegram mixes it with a secret only Telegram and our bot know (the bot token) and attaches the result. If even one letter of the note is changed, the signature no longer matches. Our Worker redoes the mixing and compares. Notes older than a day are refused too.
+
+**Why never trust the phone blindly.** The phone shows what it's allowed to do, but the Worker decides. If someone edits the app on their phone to weave last week's row, the Worker answers "that day's loom has closed", and nothing changes.

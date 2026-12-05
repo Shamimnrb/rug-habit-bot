@@ -1,0 +1,114 @@
+// The API: the addresses the in-app screen calls to read and change your rugs.
+import { localDate, isValidTimeZone } from '../shared/time';
+import { COLORWAYS, KINDS, type Lang } from '../shared/types';
+import { validateInitData } from './auth';
+import * as db from './db';
+import type { Env } from './env';
+import { habitFinishAt, nextReminderAt, rescheduleUser } from './schedule';
+import { toHabitView, toUserView, type HabitView } from './views';
+
+export const MAX_STEP_CHARS = 80;
+const json = (data: unknown, status = 200) => Response.json(data, { status });
+const error = (status: number, code: string) => json({ error: code }, status);
+
+export function langFromCode(code?: string): Lang {
+  return code?.toLowerCase().startsWith('fa') ? 'fa' : 'en';
+}
+
+export async function habitView(env: Env, habitId: number, tz: string, now: number): Promise<HabitView | null> {
+  const row = await db.getHabit(env.DB, habitId);
+  if (!row) return null;
+  const checkins = (await db.getCheckins(env.DB, [row.id])).get(row.id)!;
+  return toHabitView(row, checkins, tz, now);
+}
+
+/** Hooks the bot and the clock attach to check-ins made in the app (set by later modules). */
+export const checkinHooks: { onWoven: ((env: Env, ctx: ExecutionContext, userId: number, habit: HabitView, now: number) => Promise<void>)[] } = { onWoven: [] };
+
+/** Shared by the app and the chat: weave (or undo) a day if its loom is still open. */
+export async function setCheckin(env: Env, userId: number, habitId: number, day: number, woven: boolean, now: number):
+  Promise<{ ok: true; habit: HabitView; newlyWoven: boolean } | { ok: false; status: number; code: string }> {
+  const user = await db.getUser(env.DB, userId);
+  const row = await db.getHabit(env.DB, habitId);
+  if (!user || !row || row.user_id !== userId) return { ok: false, status: 404, code: 'not_found' };
+  const before = toHabitView(row, (await db.getCheckins(env.DB, [habitId])).get(habitId)!, user.tz, now);
+  if (!Number.isInteger(day) || !before.checkable.includes(day)) return { ok: false, status: 409, code: 'day_closed' };
+  let newlyWoven = false;
+  if (woven) newlyWoven = await db.addCheckin(env.DB, habitId, day, now);
+  else await db.removeCheckin(env.DB, habitId, day);
+  return { ok: true, habit: (await habitView(env, habitId, user.tz, now))!, newlyWoven };
+}
+
+function parseNewHabit(b: any): { ok: true; v: { step: string; days: number; reminderMin: number; colorway: any; kind: any } } | { ok: false; code: string } {
+  const step = typeof b?.step === 'string' ? b.step.trim() : '';
+  if (!step) return { ok: false, code: 'step_required' };
+  if (Array.from(step).length > MAX_STEP_CHARS) return { ok: false, code: 'step_too_long' };
+  if (!Number.isInteger(b.days) || b.days < 7 || b.days > 90) return { ok: false, code: 'days_out_of_range' };
+  const m = typeof b.reminder === 'string' ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(b.reminder) : null;
+  if (!m) return { ok: false, code: 'reminder_invalid' };
+  if (!COLORWAYS.includes(b.colorway)) return { ok: false, code: 'colorway_invalid' };
+  if (!KINDS.includes(b.kind)) return { ok: false, code: 'kind_invalid' };
+  return { ok: true, v: { step, days: b.days, reminderMin: Number(m[1]) * 60 + Number(m[2]), colorway: b.colorway, kind: b.kind } };
+}
+
+export async function handleApi(request: Request, env: Env, ctx: ExecutionContext, now = Date.now()): Promise<Response> {
+  const who = await validateInitData(request.headers.get('X-Telegram-Init-Data') ?? '', env.BOT_TOKEN, now);
+  if (!who) return error(401, 'unauthorized');
+  await db.upsertUser(env.DB, who.userId, langFromCode(who.languageCode), now);
+  const user = (await db.getUser(env.DB, who.userId))!;
+  const url = new URL(request.url);
+  const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
+  const method = request.method;
+  const body = method === 'POST' || method === 'PATCH' ? await request.json().catch(() => null) : null;
+
+  if (parts[0] === 'me' && parts.length === 1) {
+    if (method === 'GET') {
+      const rows = await db.listHabits(env.DB, user.id);
+      const checkins = await db.getCheckins(env.DB, rows.map((r) => r.id));
+      return json({ user: toUserView(user), habits: rows.map((r) => toHabitView(r, checkins.get(r.id)!, user.tz, now)) });
+    }
+    if (method === 'PATCH') {
+      const patch: db.UserPatch = {};
+      if (body?.lang !== undefined) { if (body.lang !== 'en' && body.lang !== 'fa') return error(400, 'lang_invalid'); patch.lang = body.lang; }
+      if (body?.tz !== undefined) { if (typeof body.tz !== 'string' || !isValidTimeZone(body.tz)) return error(400, 'tz_invalid'); patch.tz = body.tz; patch.tz_set = 1; }
+      if (body?.lastCall !== undefined) { if (typeof body.lastCall !== 'boolean') return error(400, 'last_call_invalid'); patch.last_call = body.lastCall ? 1 : 0; }
+      await db.updateUser(env.DB, user.id, patch);
+      if (patch.tz !== undefined || patch.last_call !== undefined) await rescheduleUser(env.DB, user.id, now);
+      return json(toUserView((await db.getUser(env.DB, user.id))!));
+    }
+  }
+
+  if (parts[0] === 'habits') {
+    if (parts.length === 1 && method === 'POST') {
+      const p = parseNewHabit(body);
+      if (!p.ok) return error(400, p.code);
+      const start = localDate(user.tz, now);
+      const id = await db.insertHabit(env.DB, {
+        user_id: user.id, step: p.v.step, days: p.v.days, start_date: start, reminder_min: p.v.reminderMin,
+        colorway: p.v.colorway, kind: p.v.kind, created_at: now,
+        next_reminder_at: nextReminderAt(user.tz, p.v.reminderMin, now),
+        finish_at: habitFinishAt({ id: 0, days: p.v.days, start_date: start }, user.tz),
+      });
+      return json(await habitView(env, id, user.tz, now), 201);
+    }
+    const id = Number(parts[1]);
+    const row = Number.isInteger(id) ? await db.getHabit(env.DB, id) : null;
+    if (!row || row.user_id !== user.id) return error(404, 'not_found');
+    if (parts.length === 2 && method === 'DELETE') {
+      await db.softDeleteHabit(env.DB, id);
+      return new Response(null, { status: 204 });
+    }
+    if (parts[2] === 'checkins' && parts.length === 3 && method === 'POST') {
+      const r = await setCheckin(env, user.id, id, Number(body?.day), true, now);
+      if (!r.ok) return error(r.status, r.code);
+      if (r.newlyWoven) for (const hook of checkinHooks.onWoven) ctx.waitUntil(hook(env, ctx, user.id, r.habit, now));
+      return json({ habit: r.habit, newlyWoven: r.newlyWoven });
+    }
+    if (parts[2] === 'checkins' && parts.length === 4 && method === 'DELETE') {
+      const r = await setCheckin(env, user.id, id, Number(parts[3]), false, now);
+      if (!r.ok) return error(r.status, r.code);
+      return json(r.habit);
+    }
+  }
+  return error(404, 'not_found');
+}
