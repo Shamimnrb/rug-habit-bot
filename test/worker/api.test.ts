@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { handleApi } from '../../worker/api';
 import { zonedTimeToUtc } from '../../shared/time';
 import { signInitData, TOKEN } from './helpers';
+import { telegramTestHooks } from '../../worker/telegram';
 
 const TZ = 'Asia/Tehran';
 const NOW = zonedTimeToUtc(TZ, '2026-12-05', 10 * 60);
@@ -26,6 +27,7 @@ const valid = { step: 'Read 10 pages', days: 30, reminder: '08:00', colorway: 'm
 
 describe('Mini App API', () => {
   beforeEach(async () => {
+    telegramTestHooks.transformers = [async () => ({ ok: true, result: { message_id: 1 } }) as any];
     await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM users;');
     auth1 = await signInitData({ id: 1, language_code: 'fa' }, TOKEN, Math.floor(NOW / 1000));
     auth2 = await signInitData({ id: 2 }, TOKEN, Math.floor(NOW / 1000));

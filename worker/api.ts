@@ -23,7 +23,7 @@ export async function habitView(env: Env, habitId: number, tz: string, now: numb
 }
 
 /** Hooks the bot and the clock attach to check-ins made in the app (set by later modules). */
-export const checkinHooks: { onWoven: ((env: Env, ctx: ExecutionContext, userId: number, habit: HabitView, now: number) => Promise<void>)[] } = { onWoven: [] };
+export const checkinHooks: { onWoven: ((env: Env, userId: number, habit: HabitView, day: number, now: number) => Promise<void>)[] } = { onWoven: [] };
 
 /** Shared by the app and the chat: weave (or undo) a day if its loom is still open. */
 export async function setCheckin(env: Env, userId: number, habitId: number, day: number, woven: boolean, now: number):
@@ -101,7 +101,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
     if (parts[2] === 'checkins' && parts.length === 3 && method === 'POST') {
       const r = await setCheckin(env, user.id, id, Number(body?.day), true, now);
       if (!r.ok) return error(r.status, r.code);
-      if (r.newlyWoven) for (const hook of checkinHooks.onWoven) ctx.waitUntil(hook(env, ctx, user.id, r.habit, now));
+      if (r.newlyWoven) for (const hook of checkinHooks.onWoven) ctx.waitUntil(hook(env, user.id, r.habit, Number(body?.day), now).catch((e) => console.error('after-weave failed', e)));
       return json({ habit: r.habit, newlyWoven: r.newlyWoven });
     }
     if (parts[2] === 'checkins' && parts.length === 4 && method === 'DELETE') {

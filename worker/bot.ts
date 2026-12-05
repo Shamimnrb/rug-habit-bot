@@ -1,0 +1,93 @@
+// The bot's brain: answers /start, handles the "Done ✓" buttons and sends rug pictures.
+import { Bot, InlineKeyboard, InputFile, type Context } from 'grammy';
+import { t } from '../shared/i18n';
+import { drawLoomPicture } from '../shared/pixels';
+import { encodePng } from '../shared/png';
+import type { Lang } from '../shared/types';
+import { langFromCode, setCheckin } from './api';
+import * as db from './db';
+import type { Env } from './env';
+import { getApi, telegramTestHooks } from './telegram';
+import type { HabitView } from './views';
+
+export const PICTURE_SCALE = 5;
+
+export function appLink(env: Env, route: string): string {
+  return `${env.APP_URL.replace(/\/$/, '')}/#/${route}`;
+}
+
+export async function sendRugPicture(env: Env, userId: number, habit: HabitView, caption: string, lang: Lang): Promise<void> {
+  const png = await encodePng(drawLoomPicture(habit.rows, habit.days, habit.colorway), PICTURE_SCALE);
+  await getApi(env).sendPhoto(userId, new InputFile(png, `rug-${habit.id}.png`), {
+    caption,
+    reply_markup: new InlineKeyboard().webApp(t(lang, 'open_rug'), appLink(env, `rug/${habit.id}`)),
+  });
+}
+
+export function reminderKeyboard(env: Env, lang: Lang, items: { habit: Pick<HabitView, 'id' | 'step'>; day: number; yesterday: boolean }[]): InlineKeyboard {
+  const kb = new InlineKeyboard();
+  for (const it of items) kb.text(t(lang, it.yesterday ? 'yesterday_button' : 'done_button', { step: it.habit.step }), `c:${it.habit.id}:${it.day}`).row();
+  return kb.webApp(t(lang, 'open_rugs'), appLink(env, 'rugs'));
+}
+
+function createBot(env: Env, now: number): Bot {
+  const id = Number(env.BOT_TOKEN.split(':')[0]) || 1;
+  // botInfo is given up front so each wake-up skips a getMe round trip to Telegram.
+  const bot = new Bot(env.BOT_TOKEN, {
+    botInfo: { id, is_bot: true, first_name: 'Rug', username: 'rug_bot', can_join_groups: false, can_read_all_group_messages: false,
+      supports_inline_queries: false, can_connect_to_business: false, has_main_web_app: false } as any,
+  });
+  if (telegramTestHooks.transformers.length) bot.api.config.use(...telegramTestHooks.transformers);
+
+  const langOf = async (ctx: Context): Promise<Lang> => (await db.getUser(env.DB, ctx.from!.id))?.lang ?? langFromCode(ctx.from?.language_code);
+
+  bot.command('start', async (ctx) => {
+    await db.upsertUser(env.DB, ctx.from!.id, langFromCode(ctx.from?.language_code), now);
+    const lang = await langOf(ctx);
+    await ctx.reply(t(lang, 'welcome'), { reply_markup: new InlineKeyboard().webApp(t(lang, 'open_rugs'), appLink(env, 'rugs')) });
+    await ctx.api.setChatMenuButton({ chat_id: ctx.chat.id, menu_button: { type: 'web_app', text: t(lang, 'open_rugs'), web_app: { url: appLink(env, 'rugs') } } });
+  });
+
+  bot.command('new', async (ctx) => {
+    const lang = await langOf(ctx);
+    await ctx.reply(t(lang, 'new_rug_in_app'), { reply_markup: new InlineKeyboard().webApp(t(lang, 'open_rugs'), appLink(env, 'new')) });
+  });
+
+  bot.callbackQuery(/^c:(\d+):(\d+)$/, async (ctx) => {
+    const lang = await langOf(ctx);
+    const r = await setCheckin(env, ctx.from.id, Number(ctx.match[1]), Number(ctx.match[2]), true, now);
+    if (!r.ok) {
+      await ctx.answerCallbackQuery(r.code === 'day_closed' ? { text: t(lang, 'day_closed') } : {});
+      return;
+    }
+    if (!r.newlyWoven) {
+      await ctx.answerCallbackQuery();
+      return;
+    }
+    const caption = t(lang, 'row_woven', { day: Number(ctx.match[2]) });
+    await ctx.answerCallbackQuery({ text: caption });
+    await sendRugPicture(env, ctx.from.id, r.habit, caption, lang);
+    await afterWoven.run(env, ctx.from.id, r.habit, now);
+  });
+
+  bot.catch((err) => console.error('bot error', err.error));
+  return bot;
+}
+
+/** Extra work after a row is woven from the chat (the clock module adds "finish the rug if this was the last row"). */
+export const afterWoven: { hooks: ((env: Env, userId: number, habit: HabitView, now: number) => Promise<void>)[]; run: (env: Env, userId: number, habit: HabitView, now: number) => Promise<void> } = {
+  hooks: [],
+  async run(env, userId, habit, now) { for (const h of this.hooks) await h(env, userId, habit, now); },
+};
+
+export async function handleTelegram(request: Request, env: Env, _ctx: ExecutionContext, now = Date.now()): Promise<Response> {
+  if (request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== env.WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
+  const update = await request.json().catch(() => null);
+  if (!update) return new Response('bad request', { status: 400 });
+  try {
+    await createBot(env, now).handleUpdate(update as any);
+  } catch (e) {
+    console.error('update failed', e); // answer 200 anyway so Telegram doesn't retry forever
+  }
+  return new Response('ok');
+}

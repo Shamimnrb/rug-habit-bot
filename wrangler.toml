@@ -9,6 +9,9 @@ database_name = "rug-habit-bot"
 database_id = "00000000-0000-0000-0000-000000000000" # replaced at deploy (Task 13)
 migrations_dir = "migrations"
 
+[vars]
+APP_URL = "https://rug-habit-bot.example.workers.dev" # replaced at deploy (Task 13)
+
 [triggers]
 crons = ["* * * * *"]
 

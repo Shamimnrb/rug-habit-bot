@@ -61,3 +61,18 @@ The Worker checks every request against the rug's rules ("is that day's loom sti
 **The signed note from Telegram.** Anyone on the internet could call those addresses. So how does the Worker know the request is really *you*? When Telegram opens the app, it hands the page a note (called `initData`): "this is user 42". The note is **signed**: Telegram mixes it with a secret only Telegram and our bot know (the bot token) and attaches the result. If even one letter of the note is changed, the signature no longer matches. Our Worker redoes the mixing and compares. Notes older than a day are refused too.
 
 **Why never trust the phone blindly.** The phone shows what it's allowed to do, but the Worker decides. If someone edits the app on their phone to weave last week's row, the Worker answers "that day's loom has closed", and nothing changes.
+
+## 5. How Telegram talks to our code
+
+**Updates.** Every time someone writes to the bot or taps one of its buttons, Telegram packs it into a small message called an **update**: "user 42 tapped the button labelled `c:7:12`".
+
+**Webhooks.** Telegram needs to know where to deliver updates. We give it our Worker's address, `…/telegram/webhook`. Delivering to an address like this is called a **webhook**: Telegram calls *us* the moment something happens, instead of us asking "anything new?" over and over. That fits serverless perfectly: the Worker wakes, handles the one update, and sleeps again.
+
+**The secret header.** The webhook address is public, so anyone could pretend to be Telegram and send fake taps. When we register the webhook, we also give Telegram a secret password. Telegram adds it to every delivery, and the Worker refuses anything without it.
+
+**Buttons that carry data.** The "Done ✓" button under a reminder secretly carries a short label, like `c:7:12`: "check in rug 7, day 12". When you tap it, Telegram sends that label back to us. The Worker checks the rug's rules: is day 12 still open? Was it already woven?
+- **New row:** it saves the check-in and sends the rug picture with "Row 12 woven."
+- **Double tap:** nothing happens twice.
+- **Old button from last week:** a gentle "That day's loom has closed — today's row is waiting."
+
+**grammY.** The library that handles the Telegram plumbing: reading updates, making buttons, sending photos. We use it because it's widely used, well documented and runs on Cloudflare.
