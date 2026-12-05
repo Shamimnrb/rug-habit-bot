@@ -1,0 +1,120 @@
+// The loom screen: your rug on its loom in its scene, and the button that weaves today's row.
+import { faDigits } from '../../../shared/i18n';
+import { rugGeometry } from '../../../shared/pixels';
+import type { HabitView } from '../../../worker/views';
+import { api, ApiError } from '../api';
+import { h } from '../dom';
+import { lang, tr } from '../lang';
+import { state } from '../main';
+import { paintLoom, rowTop } from '../paint';
+import { go } from '../router';
+import { SCENE_H, SCENE_W } from '../scenes/common';
+import { webApp } from '../telegram';
+import { animations } from '../weave';
+
+const backIcon = () => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('width', '20'); s.setAttribute('height', '20'); s.setAttribute('viewBox', '0 0 10 10'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<path d="M6 1h2v2H6zM4 3h2v2H4zM2 4h2v2H2zM4 6h2v2H4zM6 8h2v1H6z" fill="currentColor"/>';
+  return s;
+};
+
+const localTime = (time: string) => (lang() === 'fa' ? faDigits(time) : time);
+
+function replaceHabit(next: HabitView): void {
+  state.habits = state.habits.map((x) => (x.id === next.id ? next : x));
+}
+
+function stats(habit: HabitView): string {
+  return [tr('rows_woven', { n: habit.woven }), habit.gaps === 1 ? tr('gap_one') : tr('gaps', { n: habit.gaps }), tr('to_go', { n: habit.toGo })].join(' · ');
+}
+
+function confirmUndo(): Promise<boolean> {
+  const tg = webApp();
+  if (tg?.showConfirm) return new Promise((resolve) => tg.showConfirm!(tr('undo_today') + '?', resolve));
+  return Promise.resolve(typeof confirm === 'function' ? confirm(tr('undo_today') + '?') : false);
+}
+
+export function renderLoom(root: HTMLElement, habit: HabitView): void {
+  root.replaceChildren();
+  const canvas = h('canvas', { width: String(SCENE_W), height: String(SCENE_H), 'aria-hidden': 'true', class: 'loom-canvas' });
+  const g = canvas.getContext('2d');
+  if (g) paintLoom(g, habit);
+
+  const firstOpen = habit.rows.indexOf('open') + 1;
+  const pointerTop = firstOpen ? ((rowTop(habit.days, firstOpen) + rugGeometry(habit.days).rowH / 2) / SCENE_H) * 100 : null;
+  const pointer = pointerTop === null ? null : h('div', { class: 'today-pointer label', style: `top:${pointerTop}%` }, tr('today_marker'), ' ▸');
+
+  const status = h('p', { class: 'error', role: 'status', 'aria-live': 'polite' });
+  const todayRow = habit.today >= 1 && habit.today <= habit.days ? habit.rows[habit.today - 1] : null;
+  const yesterday = habit.today - 1;
+  const yesterdayOpen = habit.checkable.includes(yesterday) && habit.rows[yesterday - 1] === 'open';
+
+  const buttons: HTMLButtonElement[] = [];
+  const busy = (on: boolean) => buttons.forEach((b) => (b.disabled = on));
+
+  const weave = async (day: number) => {
+    busy(true);
+    status.textContent = '';
+    try {
+      const r = await api.post<{ habit: HabitView; newlyWoven: boolean }>(`/api/habits/${habit.id}/checkins`, { day });
+      if (r.newlyWoven) await animations.playWeave(g, habit, day);
+      replaceHabit(r.habit);
+      renderLoom(root, r.habit);
+    } catch (e) {
+      status.textContent = e instanceof ApiError && e.code === 'day_closed' ? tr('day_closed') : tr('err_generic');
+      busy(false);
+    }
+  };
+
+  const undo = async () => {
+    if (!(await confirmUndo())) return;
+    busy(true);
+    try {
+      const next = await api.del<HabitView>(`/api/habits/${habit.id}/checkins/${habit.today}`);
+      replaceHabit(next);
+      renderLoom(root, next);
+    } catch (e) {
+      status.textContent = e instanceof ApiError && e.code === 'day_closed' ? tr('day_closed') : tr('err_generic');
+      busy(false);
+    }
+  };
+
+  if (habit.status === 'weaving' && todayRow === 'open' && habit.checkable.includes(habit.today)) {
+    buttons.push(h('button', { class: 'btn', 'data-action': 'weave-today', onclick: () => void weave(habit.today) }, tr('weave_today')));
+  } else if (habit.status === 'weaving' && todayRow === 'done') {
+    buttons.push(h('button', { class: 'btn done', 'data-action': 'undo-today', onclick: () => void undo() }, tr('today_woven')));
+  }
+  if (habit.status === 'weaving' && yesterdayOpen) {
+    buttons.push(h('button', { class: 'btn secondary', 'data-action': 'weave-yesterday', onclick: () => void weave(yesterday) }, tr('weave_yesterday')));
+  }
+
+  const dayLine = habit.status === 'finished'
+    ? tr('finished_meta', { days: habit.days, woven: habit.woven })
+    : tr('day_of', { day: Math.min(habit.today, habit.days), days: habit.days });
+
+  root.append(
+    h('header', { class: 'topbar' },
+      h('button', { class: 'icon-btn flip', 'aria-label': tr('my_rugs'), onclick: () => go('rugs') }, backIcon()),
+      h('div', { class: 'titles' },
+        h('div', { class: 'eyebrow label' }, habit.status === 'finished' ? tr('finished_tag') : tr('workshop')),
+        h('h1', { dir: 'auto' }, habit.step)),
+    ),
+    h('section', { class: 'loom-stage', dir: 'ltr' }, canvas, pointer),
+    h('section', { class: 'panel' },
+      h('div', { class: 'panel-day' }, dayLine),
+      h('div', { class: 'label panel-stats' }, stats(habit)),
+      ...buttons,
+      status,
+      habit.status === 'weaving'
+        ? h('div', { class: 'label panel-times' }, state.user?.lastCall === false ? tr('reminder_only', { time: localTime(habit.reminder) }) : tr('reminder_times', { time: localTime(habit.reminder) }))
+        : null,
+    ),
+  );
+}
+
+export function loomScreen(root: HTMLElement, id: number): void {
+  const habit = state.habits.find((x) => x.id === id);
+  if (!habit) { go('rugs'); return; }
+  renderLoom(root, habit);
+}

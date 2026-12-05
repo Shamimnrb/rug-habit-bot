@@ -35,3 +35,16 @@ button { cursor: pointer; }
 .btn[disabled] { opacity: 0.6; cursor: default; }
 .error { color: #ffb4a8; min-height: 1.2em; }
 .card .error, .panel .error { color: var(--madder); }
+
+/* Loom screen: the scene fills the width, the wool panel sits on the floor. */
+#app[data-screen="loom"] { max-width: 430px; margin: 0 auto; }
+.loom-stage { position: relative; margin-top: -64px; }
+.loom-canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.today-pointer { position: absolute; left: 0; width: 22.5%; transform: translateY(-50%); text-align: right; color: var(--gold); padding-right: 4px; }
+.panel { position: relative; margin-top: -84px; padding: 20px 20px calc(18px + env(safe-area-inset-bottom)); background: var(--wool); color: var(--ink);
+  box-shadow: 0 -4px 0 var(--ink), inset 0 4px 0 var(--saffron); display: flex; flex-direction: column; gap: 12px; }
+.panel-day { font-size: 26px; font-weight: 600; }
+.panel-stats { color: var(--ink-soft); font-size: 12px; letter-spacing: 0.5px; }
+.panel-times { color: var(--ink-soft); text-align: center; }
+.btn.secondary { background: var(--wool); color: var(--madder-dark); box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--madder-dark); font-size: 17px; }
+html[dir="rtl"] .flip svg { transform: scaleX(-1); }

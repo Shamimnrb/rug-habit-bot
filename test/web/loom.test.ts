@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HabitView } from '../../worker/views';
+import { sceneFor } from '../../web/src/scenes';
+import { renderLoom } from '../../web/src/screens/loom';
+import { animations } from '../../web/src/weave';
+import { applyLang } from '../../web/src/lang';
+import { state } from '../../web/src/main';
+import { MESSAGES } from '../../shared/i18n';
+
+function habit(over: Partial<HabitView> = {}): HabitView {
+  const rows = Array.from({ length: 30 }, (_, i) => (i < 11 ? 'done' : i === 11 ? 'open' : 'future')) as HabitView['rows'];
+  return {
+    id: 7, step: 'Read 10 pages', days: 30, startDate: '2026-11-24', reminder: '20:00', colorway: 'madder', kind: 'reading',
+    status: 'weaving', today: 12, rows, checkable: [12], woven: 11, gaps: 0, toGo: 19, finishedAt: null, ...over,
+  };
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe('the loom screen', () => {
+  let order: string[];
+  beforeEach(() => {
+    order = [];
+    vi.restoreAllMocks();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    (globalThis as any).Telegram = { WebApp: { initData: 'note', HapticFeedback: { impactOccurred: vi.fn(), notificationOccurred: vi.fn() } } };
+    document.body.innerHTML = '<main id="app"></main>';
+    applyLang('en');
+    state.user = { lang: 'en', tz: 'Asia/Tehran', tzSet: true, lastCall: true };
+    state.habits = [habit()];
+  });
+
+  it('picks the garden for morning habits and the workshop for evening ones', () => {
+    expect(sceneFor(habit({ reminder: '07:30' }))).toBe('garden');
+    expect(sceneFor(habit({ reminder: '11:59' }))).toBe('garden');
+    expect(sceneFor(habit({ reminder: '12:00' }))).toBe('workshop');
+    expect(sceneFor(habit({ reminder: '20:00' }))).toBe('workshop');
+  });
+
+  it("weaves today's row: asks the Worker, plays the animation once, then shows the new rug", async () => {
+    const after = habit({ rows: habit().rows.map((r, i) => (i === 11 ? 'done' : r)), woven: 12, toGo: 18, checkable: [12] });
+    const fetchMock = vi.fn(async (url: any, init: any) => {
+      order.push(`fetch ${init.method} ${url} ${init.body}`);
+      return Response.json({ habit: after, newlyWoven: true });
+    });
+    globalThis.fetch = fetchMock as any;
+    const play = vi.spyOn(animations, 'playWeave').mockImplementation(async (_c, _h, day) => { order.push(`play ${day}`); });
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit());
+    const btn = root.querySelector<HTMLButtonElement>('[data-action="weave-today"]')!;
+    expect(btn.textContent).toBe("Weave today's row");
+    btn.click();
+    await flush(); await flush();
+    expect(order).toEqual(['fetch POST /api/habits/7/checkins {"day":12}', 'play 12']);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('[data-action="undo-today"]')!.textContent).toBe("Today's row is woven");
+    expect(root.textContent).toContain('12 rows woven');
+    expect(state.habits[0].woven).toBe(12);
+  });
+
+  it('answers gently when the day has closed, without animating', async () => {
+    globalThis.fetch = vi.fn(async () => Response.json({ error: 'day_closed' }, { status: 409 })) as any;
+    const play = vi.spyOn(animations, 'playWeave').mockResolvedValue();
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit());
+    root.querySelector<HTMLButtonElement>('[data-action="weave-today"]')!.click();
+    await flush(); await flush();
+    expect(play).not.toHaveBeenCalled();
+    expect(root.querySelector('[role="status"]')!.textContent).toBe(MESSAGES.en.day_closed);
+  });
+
+  it('offers yesterday until noon alongside today', () => {
+    const rows = habit().rows.map((r, i) => (i === 10 ? 'open' : r));
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit({ rows, checkable: [11, 12] }));
+    expect(root.querySelector('[data-action="weave-yesterday"]')!.textContent).toBe(MESSAGES.en.weave_yesterday);
+  });
+
+  it('keeps a Persian step readable inside the English page', () => {
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit({ step: 'هر روز ده صفحه بخوانم' }));
+    const step = [...root.querySelectorAll('[dir="auto"]')].find((e) => e.textContent === 'هر روز ده صفحه بخوانم');
+    expect(step).toBeTruthy();
+  });
+});
