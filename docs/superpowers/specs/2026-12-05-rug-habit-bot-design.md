@@ -91,9 +91,18 @@ Day 1 is the day the habit is created.
 - **Time zone:** read automatically from the device when the in-app screen first opens.
   The user can change it in settings.
 
-### 3.4 After a check-in
-The bot replies in the chat with a small picture of the rug so far: "Row 12 woven." The
-picture is drawn by the same code that draws the in-app rug, so it looks identical.
+### 3.4 After a check-in: the reward loop (core, never cut)
+**Watching the rug appear row by row is the reward loop of the whole product.** Every
+check-in must end with the user *seeing* their rug one row bigger.
+- **In the chat:** after every check-in (the "Done ✓" button or the grace-period
+  "I did it yesterday"), the bot replies with a picture of the rug so far: "Row 12
+  woven." The pattern reveals a little more each time.
+- **In the app:** tapping "Weave today's row" plays a short weaving animation. The comb
+  sweeps across and the new row fills in, pixel by pixel, from one side to the other.
+- The chat picture and the in-app rug come from the same drawing code, so they always
+  match.
+- If hosting limits ever threaten the picture (see §6), we move to the paid plan (about
+  $5 a month). We never drop or thin out the picture.
 
 ### 3.5 Screens (in-app, inside Telegram)
 1. **Loom screen** (one per habit): the habit's scene, with the loom and rug in front.
@@ -140,52 +149,62 @@ This section is for the owner. Each piece gets *what it is*, *where it lives* an
 *why we use it*.
 
 ```
-   You (phone)                                   Our server (rented computer, always on)
- ┌───────────────┐                              ┌─────────────────────────────────────┐
- │ Telegram app  │                              │  1. Bot brain   ── reads/writes ──┐  │
- │  ├ chat ──────┼──► Telegram's servers ──────►│     (grammY)                      │  │
- │  │            │   (relay all bot messages)   │  2. Clock (scheduler):            ▼  │
- │  │            │◄────────────────────────────┤     "who needs a reminder now?" 4. DB │
- │  └ in-app ────┼──── loads web page ─────────►│  3. Web pages + API ──────────► SQLite│
- │    screen     │◄─── asks for rug data ──────┤     (the Mini App)                    │
- └───────────────┘                              └─────────────────────────────────────┘
+   You (phone)                                 Cloudflare (our code runs on their machines)
+ ┌───────────────┐                            ┌──────────────────────────────────────────┐
+ │ Telegram app  │                            │  ONE "Worker" (our program), woken up by: │
+ │  ├ chat ──────┼─► Telegram's servers ─────►│   • a Telegram update → 1. bot brain      │
+ │  │            │  (relay bot messages)      │   • the clock, every minute → 2. reminders│
+ │  │            │◄───────────────────────────┤   • a request from the app → 3. API       │
+ │  └ in-app ────┼── loads web pages ────────►│  Static files (the Mini App pages) 4.     │
+ │    screen     │◄── asks for rug data ──────┤  D1 database (SQLite-based) 5. ◄── all    │
+ └───────────────┘                            └──────────────────────────────────────────┘
 ```
 
 1. **Telegram's servers (the relay).** Our bot never talks to your phone directly. When
-   you tap "Done ✓", Telegram's servers forward that tap to our server as a small
-   message called an *update*. To reply, our server asks Telegram's servers to send a
+   you tap "Done ✓", Telegram's servers forward that tap to our Worker as a small
+   message called an *update*. To reply, our Worker asks Telegram's servers to send a
    message on its behalf. *Why:* that's how Telegram bots work. Telegram handles
    delivery, accounts and notifications for free.
-2. **The bot brain.** A program on our server that receives updates and decides what to
+   **Serverless, in one idea:** we don't rent a computer that waits all day. We hand
+   our program (a **Worker**) to Cloudflare, and they run it on their machines for a
+   moment each time something happens: a Telegram update arrives, the clock ticks, or
+   the app asks for data. Then it goes back to sleep. That's why it can be free: we only
+   use a few milliseconds at a time.
+2. **The bot brain.** The part of the Worker that receives updates and decides what to
    do ("they tapped Done on habit 3, so save it and send the rug picture"). *Tool:*
-   **grammY**, a widely used library that handles the plumbing of talking to Telegram.
-3. **The clock (scheduler).** Every minute it asks the database which reminders are due
-   in each user's local time, and sends them. *Why on the server:* phones sleep;
-   reminders must come from something that's always awake.
+   **grammY**, a widely used library that handles the plumbing of talking to Telegram,
+   and it runs on Cloudflare Workers.
+3. **The clock (scheduler).** Cloudflare wakes the Worker every minute (a *Cron
+   Trigger*). It asks the database which reminders are due in each user's local time,
+   and sends them. *Why not on the phone:* phones sleep; reminders must come from
+   something that's always awake. Cloudflare's clock runs on UTC (world time), so we
+   convert to each person's time zone ourselves.
 4. **The database.** Where the data lives: users, habits, and which days were done.
-   *Tool:* **SQLite**, a database stored as a single file on the server. *Why:* no
-   separate database service to run or pay for, it's very reliable, and it's plenty for
-   thousands of users. We can move to a bigger database later if we ever need to.
-5. **The in-app screens (Mini App).** The loom, "My rugs" and the palace are web pages
-   that Telegram opens inside its app. They live on our server as files. Your phone
-   downloads them and draws the rug on your phone. To learn *your* data, the page asks
-   our server's **API** (a set of addresses like "give me habit 3"). Telegram attaches a
-   signed note proving who you are, so nobody else can read your rugs.
+   *Tool:* **Cloudflare D1**, a database built on SQLite and kept by Cloudflare. *Why:*
+   it's included free, there's nothing to install, and it's plenty for thousands of
+   users. We talk to it in SQL, the standard language for asking databases questions.
+5. **The in-app screens (Mini App).** The loom, "My rugs" and later the palace are web
+   pages that Telegram opens inside its app. Cloudflare serves them as *static files*
+   (files that are the same for everyone). Your phone downloads them and draws the rug on
+   your phone. To learn *your* data, the page asks our Worker's **API** (a set of
+   addresses like "give me habit 3"). Telegram attaches a signed note proving who you
+   are, so nobody else can read your rugs.
    *Why web pages:* that's what Telegram Mini Apps are, and the mockups are already
    web pages, so the look carries straight over.
-6. **The server and hosting.** A small rented computer (about $5 a month) that's always
-   on and runs pieces 2–5. It needs a web address with HTTPS, because Telegram requires
-   one for Mini Apps.
+6. **Hosting.** All of the above lives on Cloudflare's **free plan**, at a free web
+   address with HTTPS (`<name>.workers.dev`), which Telegram requires for Mini Apps.
+   If we outgrow it, the paid plan is about $5 a month and nothing has to be rebuilt.
 
 **Where things are stored:**
-- **Interface:** web page files on the server, downloaded to your phone when you open
+- **Interface:** static files on Cloudflare, downloaded to your phone when you open
   the app.
-- **Your data:** the SQLite file on the server.
+- **Your data:** the D1 database on Cloudflare.
+- **Secrets** (the bot's token): Cloudflare's encrypted secret store, never in the code.
 - **Messages:** Telegram's servers.
 - **Rug pictures:** never stored. They're drawn fresh from the data each time.
 
 **Why one language (TypeScript) for everything:** the rug-drawing code is needed in
-two places, on your phone (the in-app screen) and on the server (the picture sent to
+two places, on your phone (the in-app screen) and in the Worker (the picture sent to
 the chat). Writing everything in TypeScript lets both places share *exactly the same*
 drawing code, so the rug always looks identical. TypeScript is JavaScript, the language
 of web pages, plus "types", which catch mistakes before the program runs.
@@ -194,13 +213,16 @@ of web pages, plus "types", which catch mistakes before the program runs.
 
 | Decision | Choice | Why |
 |---|---|---|
-| Language | TypeScript (Node.js) | One language across the bot, the server and the in-app pages; shared rug drawing |
-| Bot library | grammY | Mature, well documented, built for TypeScript |
-| Database | SQLite (single file) | Simple, free, reliable; good up to many thousands of users |
-| In-app pages | Plain TypeScript, a canvas for the scenes, HTML for text and buttons; a light framework only if needed | The scenes are pixel drawings, not a complex interface; fewer tools to learn |
-| Rug pictures on the server | The same drawing code, running on a server-side canvas | Identical look in the chat and in the app |
-| Hosting | One small VPS-style host with HTTPS (builder picks the provider within about $5/month) | Cheap; one place for everything |
-| Structure | One repository: `shared/` (rug drawing, rules), `bot/`, `web/` (Mini App), `server/` (API, scheduler) | Mirrors the map in §5, so it's easy to explain |
+| Language | TypeScript | One language across the bot, the API and the in-app pages; shared rug drawing |
+| Hosting | **Cloudflare Workers, free plan**: one Worker plus static files, a `workers.dev` address | Free; HTTPS included; the clock and the database are built in; $5/month upgrade path |
+| Bot library | grammY, receiving updates by *webhook* (Telegram calls our Worker's address) | Mature, built for TypeScript, runs on Workers |
+| Database | Cloudflare D1 (SQLite-based) | Free tier, nothing to run; SQL |
+| Clock | One Cron Trigger, every minute (the free plan allows 5) | Reminders per user's local time, worked out from UTC |
+| In-app pages | Plain TypeScript, a canvas for the scenes, HTML for text and buttons; a framework only if needed | The scenes are pixel drawings, not a complex interface; fewer tools to learn |
+| Rug drawing | Shared code that paints into a **plain grid of pixels** (not a browser canvas). The phone copies the grid onto its canvas; the Worker turns it into a small PNG (an image file) for the chat | The same code works in both places, so the picture and the app always match |
+| Chat picture size | The rug plus a little loom frame, scaled up 4–6× with crisp pixels, encoded as a palette PNG | Small and fast to make, sharp in Telegram |
+| CPU budget | The free plan allows about 10 ms of computing per event. Measure the picture early (an early milestone); if it doesn't fit, upgrade to the paid plan (about $5/month) | The reward picture is never cut |
+| Structure | One repository: `shared/` (rug drawing, rules), `worker/` (bot, API, clock), `web/` (Mini App) | Mirrors the map in §5, so it's easy to explain |
 
 ## 7. Data (in plain words)
 
@@ -223,7 +245,7 @@ things. Nothing about the picture is stored.
 - Milestones are small enough that each one can be seen working (for example: "the bot
   answers /start", "a reminder arrives", "the loom opens inside Telegram").
 - The owner does the steps that need their own accounts: creating the bot with
-  @BotFather, renting the server, buying a domain if wanted. Claude guides each one.
+  @BotFather and creating a free Cloudflare account. Claude guides each one.
 
 ## 9. v2: The palace (designed now, built later)
 
@@ -246,16 +268,18 @@ colorways and scenes) but builds no payment flow.
 
 ## 11. Constraints
 
-- Telegram Mini Apps need an HTTPS address.
-- The bot's secret token must stay on the server, never in the repository.
+- Telegram Mini Apps need an HTTPS address (`workers.dev` provides one).
+- Stay within Cloudflare's free plan: 100,000 requests a day, about 10 ms of computing
+  per event, and D1's daily read and write limits. Reminder checks must be one cheap
+  query a minute, not a query per user.
+- The bot's secret token must stay in Cloudflare's secret store, never in the repository.
 - Reminders must use each user's own time zone, including daylight-saving changes.
 - The scene, figure and rug art in the mockups is original. Keep it that way: no copied
   game art.
 
 ## 12. Left to the builder
 
-- Hosting provider, domain, deployment method, backups (but back up the SQLite file
-  daily).
+- Deployment details and backups (export D1 regularly, e.g. weekly via a script).
 - The fourth colorway and the exact rug pattern for each length (the pattern code in the
   mockups scales by width and height).
 - Copy for bot messages in both languages (in the gentle tone of §1). The owner reviews
@@ -272,6 +296,7 @@ colorways and scenes) but builds no payment flow.
    workshop at night.
 5. Last call is a single 23:00 message for all habits still waiting, and can be turned
    off.
-6. A rug picture is sent to the chat after each check-in and when a rug is finished.
+6. *(Owner decided: core.)* A rug picture is sent to the chat after **every** check-in
+   and when a rug is finished; the app plays a weaving animation.
 7. The bazaar "My rugs" screen (C) is v1. The miniature-style gallery (D) is dropped
    in favour of one style everywhere.
