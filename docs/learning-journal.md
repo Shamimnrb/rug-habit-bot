@@ -29,3 +29,19 @@ Plain-language notes, one per milestone: what we added, where it lives, what it 
 So the picture in the chat and the rug in the app can never look different.
 
 **The speed check.** Cloudflare's free plan gives each event about 10 milliseconds of computer time. Making a rug picture takes about 2–3 ms (we measured it), so it fits, with room to spare for the rest of the work.
+
+## 3. Where your data lives
+
+**The database.** Cloudflare **D1** keeps our data. Think of it as a few spreadsheets (called **tables**) that never get lost:
+
+- **users**: one row per person: language, time zone, whether they want the 23:00 last call.
+- **habits**: one row per rug: the daily step, how many days, start date, reminder time, colourway, kind.
+- **checkins**: one row per woven row: *this habit, this day number, at this moment*.
+
+We ask it questions in **SQL**, the standard language for databases, for example "give me every habit whose reminder time has arrived". The file `migrations/0001_init.sql` describes the tables. A **migration** is a recipe for building or changing the tables, kept in the project so every copy of the database is built the same way.
+
+**A gap is stored as nothing.** We never write "missed" anywhere. If a past day has no check-in row, it's a gap. Fewer things stored means fewer things that can disagree.
+
+**Rules inside the database.** The table refuses a habit longer than 90 days, and refuses to record the same day twice for one rug. Even if some other part of the code made a mistake, the data stays sensible.
+
+**Indexes: why the clock stays cheap.** Every minute the clock asks "whose reminder is due *now*?" An **index** is like a book's index: the database jumps straight to the right rows instead of reading every habit. For each habit we store *the next time* its reminder should go out, so the question is a single quick lookup. That matters on the free plan, which limits how many rows we read per day.

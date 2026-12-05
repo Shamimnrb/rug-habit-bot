@@ -1,9 +1,28 @@
+import { mkdirSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
+
+mkdirSync('web/dist', { recursive: true }); // the Worker's static-assets folder must exist
 
 export default defineConfig({
   test: {
     projects: [
       { test: { name: 'shared', include: ['test/shared/**/*.test.ts'], environment: 'node' } },
+      {
+        plugins: [
+          cloudflareTest(async () => ({
+            wrangler: { configPath: './wrangler.toml' },
+            miniflare: {
+              bindings: {
+                TEST_MIGRATIONS: await readD1Migrations('./migrations'),
+                BOT_TOKEN: '123456:TEST-TOKEN',
+                WEBHOOK_SECRET: 'test-secret',
+              },
+            },
+          })),
+        ],
+        test: { name: 'worker', include: ['test/worker/**/*.test.ts'], setupFiles: ['test/worker/setup.ts'] },
+      },
     ],
   },
 });
