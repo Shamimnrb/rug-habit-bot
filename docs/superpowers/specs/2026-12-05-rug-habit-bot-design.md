@@ -1,6 +1,6 @@
 # Rug Habit Bot — Design
 
-*Date: 2026-12-05 · Status: draft for approval*
+*Date: 2026-12-05 · Status: approved by owner*
 *Mockups: https://claude.ai/artifact/2azUqxRMVs5rGFC9L7agyz (screens A, B, C, E)*
 
 ## 1. Intent
@@ -71,8 +71,9 @@ Day 1 is the day the habit is created.
   so it still reads as part of the rug. No labels, no red.
 - **Future:** bare warp threads up to the top beam.
 - Gaps never block anything. The next day weaves as usual.
-- **Day boundary:** midnight in the user's time zone. After midnight, an unchecked day
-  becomes a gap. **No checking in for past days.**
+- **Day boundary:** midnight in the user's time zone. **Grace until noon:** until
+  12:00 the next day, yesterday can still be marked done ("I did it yesterday"). After
+  that, an unchecked day becomes a gap for good. Older days can't be changed.
 - **Finishing:** after day N the rug is finished, gaps and all. The top fringe is tied
   off and the bot sends a closing message ("24 of 30 rows woven. Here's your rug.") with
   a picture of the finished rug.
@@ -263,8 +264,8 @@ colorways and scenes) but builds no payment flow.
 
 ## 13. Calls Claude made (owner: please check)
 
-1. Day 1 is the day the habit is created; no checking in for past days; a check-in can
-   be undone the same day.
+1. Day 1 is the day the habit is created; a check-in can be undone the same day.
+   *(Owner decided: yesterday can be marked done until noon the next day.)*
 2. Length is limited to 7–90 days.
 3. The habit's *kind* is asked at creation (for the v2 palace).
 4. The scene follows the reminder time: morning means the garden at dawn, otherwise the
