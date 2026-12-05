@@ -1,7 +1,7 @@
 // The Worker's front door: every event Cloudflare wakes us for arrives here.
 import { t } from '../shared/i18n';
 import { checkinHooks, handleApi } from './api';
-import { afterWoven, handleTelegram, sendRugPicture } from './bot';
+import { afterWoven, handleSetup, handleTelegram, sendRugPicture } from './bot';
 import { runCron } from './cron';
 import * as db from './db';
 import type { Env } from './env';
@@ -18,6 +18,7 @@ export default {
     const path = new URL(request.url).pathname;
     if (path.startsWith('/api/')) return handleApi(request, env, ctx);
     if (path === '/telegram/webhook' && request.method === 'POST') return handleTelegram(request, env, ctx);
+    if (path === '/telegram/setup' && request.method === 'POST') return handleSetup(request, env);
     return env.ASSETS.fetch(request);
   },
   // Cloudflare's Cron Trigger calls this once a minute.

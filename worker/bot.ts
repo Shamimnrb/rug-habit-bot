@@ -97,3 +97,18 @@ export async function handleTelegram(request: Request, env: Env, _ctx: Execution
   }
   return new Response('ok');
 }
+
+/**
+ * One-time connection to Telegram, called after each deploy (see docs/deploy.md).
+ * The Worker uses its own stored bot token, so the token never has to leave Cloudflare.
+ */
+export async function handleSetup(request: Request, env: Env): Promise<Response> {
+  if (request.headers.get('X-Setup-Secret') !== env.WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
+  const origin = new URL(request.url).origin;
+  const api = getApi(env);
+  await api.setWebhook(`${origin}/telegram/webhook`, { secret_token: env.WEBHOOK_SECRET, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
+  await api.setChatMenuButton({ menu_button: { type: 'web_app', text: t('en', 'open_rugs'), web_app: { url: `${origin}/#/rugs` } } });
+  await api.setMyCommands([{ command: 'start', description: 'Open the workshop' }, { command: 'new', description: 'Start a new rug' }]);
+  await api.setMyCommands([{ command: 'start', description: 'کارگاه را باز کن' }, { command: 'new', description: 'یک قالی تازه' }], { language_code: 'fa' });
+  return Response.json({ ok: true, webhook: `${origin}/telegram/webhook` });
+}
