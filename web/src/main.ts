@@ -1,5 +1,5 @@
 // The app's heart: load your rugs once, pick the screen from the address, redraw when something changes.
-import type { HabitView, UserView } from '../../worker/views';
+import type { HabitView, UserView } from '../../shared/views';
 import { api, ApiError } from './api';
 import { applyLang, tr } from './lang';
 import { go, parseRoute, type Route } from './router';

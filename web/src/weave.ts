@@ -1,6 +1,6 @@
 // The reward: the new row is woven across the loom, thread by thread, while the comb and shuttle move.
 import { RUG_WIDTH } from '../../shared/pixels';
-import type { HabitView } from '../../worker/views';
+import type { HabitView } from '../../shared/views';
 import { paintLoom } from './paint';
 import { webApp } from './telegram';
 

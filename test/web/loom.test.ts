@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HabitView } from '../../worker/views';
+import type { HabitView } from '../../shared/views';
 import { sceneFor } from '../../web/src/scenes';
 import { renderLoom } from '../../web/src/screens/loom';
 import { animations } from '../../web/src/weave';

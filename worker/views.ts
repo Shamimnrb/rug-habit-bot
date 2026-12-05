@@ -1,16 +1,10 @@
 // Turns a database row into what the screens and the bot need: the rug's rows and counts, worked out for "now".
-import { checkableDays, rowStatuses, summary, type RowStatus } from '../shared/rules';
+import { checkableDays, rowStatuses, summary } from '../shared/rules';
 import { dayNumber, localDate } from '../shared/time';
-import type { Colorway, Kind, Lang } from '../shared/types';
+import type { HabitView, UserView } from '../shared/views';
 import type { HabitRow, User } from './db';
 
-export interface HabitView {
-  id: number; step: string; days: number; startDate: string; reminder: string; colorway: Colorway; kind: Kind;
-  status: 'weaving' | 'finished'; today: number; rows: RowStatus[]; checkable: number[];
-  woven: number; gaps: number; toGo: number; finishedAt: number | null;
-}
-
-export interface UserView { lang: Lang; tz: string; tzSet: boolean; lastCall: boolean }
+export type { HabitView, UserView };
 
 export const minutesToHHMM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 

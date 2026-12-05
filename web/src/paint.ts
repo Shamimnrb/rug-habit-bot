@@ -1,6 +1,6 @@
 // Paints one frame of the loom: the cached scene, the rug (from the same engine as the chat picture) and the comb.
 import { createGrid, drawRug, rugGeometry, type PixelGrid, type RevealOptions } from '../../shared/pixels';
-import type { HabitView } from '../../worker/views';
+import type { HabitView } from '../../shared/views';
 import { LOOM_BOTTOM, LOOM_X } from './scenes/common';
 import { sceneCanvas, sceneFor } from './scenes';
 

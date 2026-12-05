@@ -1,7 +1,7 @@
 // The loom screen: your rug on its loom in its scene, and the button that weaves today's row.
 import { faDigits } from '../../../shared/i18n';
 import { rugGeometry } from '../../../shared/pixels';
-import type { HabitView } from '../../../worker/views';
+import type { HabitView } from '../../../shared/views';
 import { api, ApiError } from '../api';
 import { h } from '../dom';
 import { lang, tr } from '../lang';

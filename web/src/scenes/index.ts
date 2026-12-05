@@ -1,5 +1,5 @@
 // Picks and caches the scene behind the loom: a garden for morning habits, the workshop for the rest.
-import type { HabitView } from '../../../worker/views';
+import type { HabitView } from '../../../shared/views';
 import { SCENE_H, SCENE_W } from './common';
 import { drawGarden } from './garden';
 import { drawWorkshop } from './workshop';
