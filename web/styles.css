@@ -1,0 +1,37 @@
+/* The workshop look: night-blue walls, warm wool colours, chunky pixel fonts. */
+:root {
+  --night: #1e2747; --night-deep: #0a0d1e; --firuzeh: #2f8f86; --firuzeh-light: #8fd0c6;
+  --wool: #efe2c6; --saffron: #e3a83b; --gold: #f0c76a; --madder: #a3302a; --madder-dark: #7a201c;
+  --ink: #3b1f1a; --ink-soft: #5a3328;
+  --body: 'Pixelify Sans', system-ui, sans-serif; --label: 'Silkscreen', monospace; --fa: 'Vazirmatn', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--night); color: var(--wool); font-family: var(--body); }
+html.fa body, html.fa button, html.fa input, html.fa select { font-family: var(--fa); }
+html.fa .label { font-family: var(--fa); letter-spacing: 0; }
+[lang="fa"], .fa-text { font-family: var(--fa); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#app { min-height: 100vh; display: flex; flex-direction: column; }
+.label { font-family: var(--label); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+.notice { margin: auto; padding: 24px; text-align: center; font-size: 18px; max-width: 320px; }
+
+/* Top bar */
+.topbar { position: sticky; top: 0; z-index: 2; min-height: 64px; padding: 8px 12px; display: flex; align-items: center; gap: 10px;
+  background: rgba(10, 13, 30, 0.88); box-shadow: 0 3px 0 var(--firuzeh); }
+.topbar .titles { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.topbar .eyebrow { color: var(--firuzeh-light); }
+.topbar h1 { margin: 0; font-size: 21px; font-weight: 600; overflow-wrap: anywhere; }
+.topbar .fa-mark { font-family: var(--fa); color: var(--saffron); font-size: 15px; }
+.icon-btn { width: 44px; height: 44px; border: 0; background: transparent; display: grid; place-items: center; color: var(--wool); }
+
+/* Pixel buttons */
+.btn { min-height: 54px; border: 0; padding: 10px 16px; font-size: 20px; font-weight: 600; background: var(--madder); color: var(--wool);
+  box-shadow: 0 4px 0 var(--ink), inset 0 -4px 0 rgba(0, 0, 0, 0.18); }
+.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink), inset 0 -4px 0 rgba(0, 0, 0, 0.18); }
+.btn.done { background: var(--saffron); color: var(--ink); }
+.btn.quiet { background: transparent; color: var(--ink-soft); box-shadow: none; font-size: 15px; min-height: 44px; text-decoration: underline; }
+.btn[disabled] { opacity: 0.6; cursor: default; }
+.error { color: #ffb4a8; min-height: 1.2em; }
+.card .error, .panel .error { color: var(--madder); }

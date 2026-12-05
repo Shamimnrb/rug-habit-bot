@@ -91,3 +91,20 @@ The Worker checks every request against the rug's rules ("is that day's loom sti
 **Moving the alarm before ringing it.** Before sending, the clock first moves each reminder to tomorrow. If sending is slow or fails, you never get the same message twice.
 
 **When someone blocks the bot.** Telegram answers "403 Forbidden". The clock notes that person as away, stops their reminders, and carries on with everyone else. One person's problem never stops the clock. If they send /start again, their reminders come back.
+
+## 7. The screens inside Telegram (the Mini App)
+
+**A web page in a phone window.** The "Open my rugs" button opens a **Mini App**: an ordinary web page that Telegram shows inside the chat. Web pages are made of three languages, each with one job:
+- **HTML**: the skeleton ("there's a title, a button, a picture").
+- **CSS**: the look ("the button is madder red with a chunky pixel shadow").
+- **JavaScript**: the behaviour ("when you tap, ask the Worker to weave a row, then play the animation").
+
+We write the behaviour in **TypeScript** (JavaScript plus labels that catch mistakes early), and a tool called **esbuild** turns it into one plain JavaScript file the phone can run. That step is the **build**: `npm run build:web` puts the finished files in `web/dist`, and Cloudflare serves them from the same Worker as the API.
+
+**Where things live.** The page itself (the UI) is just files on Cloudflare's network. Your rugs and check-ins live in the D1 database. When the page opens it asks the Worker "who am I and what are my rugs?" (`GET /api/me`) and draws them. Nothing important is kept on the phone, so you can open it on any device.
+
+**Left to right, right to left.** In Persian the whole page flips: the browser does this for us when we set `dir="rtl"` on the page, and we switch to the Vazirmatn font. Your own step text gets `dir="auto"`, so a Persian step inside an English page (or the other way round) still reads correctly.
+
+**Your clock, not ours.** The first time you open the app, the page tells the Worker your phone's time zone. From then on "today", "yesterday until noon" and "23:00" are always *your* today and *your* 23:00.
+
+**Screens and addresses.** The part of the address after `#` picks the screen: `#/rugs` (my rugs), `#/rug/7` (the loom for rug 7), `#/new`, `#/settings`. Telegram's own back arrow takes you back to "My rugs".

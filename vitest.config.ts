@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     projects: [
       { test: { name: 'shared', include: ['test/shared/**/*.test.ts'], environment: 'node' } },
+      { test: { name: 'web', include: ['test/web/**/*.test.ts'], environment: 'jsdom' } },
       {
         plugins: [
           cloudflareTest(async () => ({
