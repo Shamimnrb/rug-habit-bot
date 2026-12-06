@@ -2,7 +2,7 @@ import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:
 import { InputFile } from 'grammy';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import worker from '../../worker/index';
-import { handleTelegram } from '../../worker/bot';
+import { handleTelegram, rowWovenLine } from '../../worker/bot';
 import { telegramTestHooks } from '../../worker/telegram';
 import { handleApi } from '../../worker/api';
 import { zonedTimeToUtc } from '../../shared/time';
@@ -66,6 +66,13 @@ describe('bot', () => {
     expect(msg.payload.text).toBe(MESSAGES.fa.welcome);
     expect(JSON.stringify(msg.payload.reply_markup)).toContain('web_app');
     expect((await env.DB.prepare('SELECT lang FROM users WHERE id = 7').first<any>()).lang).toBe('fa');
+  });
+
+  it('cheers the halfway row in the chat picture too, in both languages', () => {
+    const rug = (done: number) => ({ days: 30, rows: Array.from({ length: 30 }, (_, i) => (i < done ? 'done' : 'future')) }) as any;
+    expect(rowWovenLine(rug(15), 15, 'en')).toBe('Row 15 of 30 woven.\nHalfway there! Half your rug is woven.');
+    expect(rowWovenLine(rug(15), 15, 'fa')).toBe('رج ۱۵ از ۳۰ بافته شد.\nنصفِ راه رو اومدی! نصفِ قالی‌ات بافته شد.');
+    expect(rowWovenLine(rug(14), 14, 'en')).toBe('Row 14 of 30 woven.');
   });
 
   it('weaves today from the Done button and sends the rug picture', async () => {

@@ -10,7 +10,8 @@ import { dayTop, drawLoomStage, loomLayout, sharpCanvas, STAGE_H, STAGE_W } from
 import { go } from '../router';
 import { webApp } from '../telegram';
 import { sound } from '../sound';
-import { animations } from '../weave';
+import { animations, milestones } from '../weave';
+import { isHalfwayRow } from '../../../shared/rules';
 import { art, celebration, drawGallery, frameFor, GALLERY_DONE, type GalleryArt } from '../gallery';
 import { cards } from '../shareCard';
 
@@ -49,7 +50,7 @@ function confirmUndo(): Promise<boolean> {
   return Promise.resolve(typeof confirm === 'function' ? confirm(tr('undo_today') + '?') : false);
 }
 
-export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: number): void {
+export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: number, note?: 'halfway'): void {
   root.replaceChildren();
   const canvas = h('canvas', { 'aria-hidden': 'true', class: 'loom-canvas' });
   const g = sharpCanvas(canvas, STAGE_W, STAGE_H);
@@ -79,8 +80,11 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
     try {
       const r = await api.post<{ habit: HabitView; newlyWoven: boolean }>(`/api/habits/${habit.id}/checkins`, { day });
       if (r.newlyWoven) await animations.playWeave(g, habit, day);
+      // Passing the middle of the rug is worth a moment of its own.
+      const halfway = r.newlyWoven && isHalfwayRow(r.habit, day);
+      if (halfway) await milestones.halfway(g, r.habit, day);
       replaceHabit(r.habit);
-      renderLoom(root, r.habit);
+      renderLoom(root, r.habit, undefined, halfway ? 'halfway' : undefined);
     } catch (e) {
       status.textContent = e instanceof ApiError && e.code === 'day_closed' ? tr('day_closed') : tr('err_generic');
       busy(false);
@@ -137,7 +141,9 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
 
   // A finished rug hangs in the gallery. The first time it's seen, the lights come on and people clap; a tap plays it again.
   const stage = h('section', { class: 'loom-stage', dir: 'ltr' }, canvas, pointer);
-  const message = finished ? h('p', { class: 'celebrate-msg' }, tr('celebrate_msg')) : null;
+  const message = finished ? h('p', { class: 'celebrate-msg' }, tr('celebrate_msg'))
+    : note === 'halfway' ? h('p', { class: 'celebrate-msg milestone-msg' }, tr('halfway')) : null;
+  if (note === 'halfway') setTimeout(() => message?.classList.add('shown'), 30);
   let frame: GalleryArt | null = null;
   const celebrate = () => {
     message?.classList.remove('shown');

@@ -116,3 +116,14 @@ export function summary(rows: RowStatus[]): { woven: number; gaps: number; toGo:
   }
   return { woven, gaps, toGo };
 }
+
+/**
+ * Whether weaving `day` is the moment the rug passes its middle: the first woven row in the second half
+ * (so a missed middle row doesn't steal the moment). The last row belongs to the finish instead.
+ */
+export function isHalfwayRow(h: { days: number; rows: readonly string[] }, day: number): boolean {
+  const half = Math.ceil(h.days / 2);
+  if (day < half || day >= h.days || h.rows[day - 1] !== 'done') return false;
+  for (let r = half; r <= h.days; r++) if (r !== day && h.rows[r - 1] === 'done') return false;
+  return true;
+}

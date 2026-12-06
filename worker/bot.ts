@@ -1,6 +1,7 @@
 // The bot's brain: answers /start, handles the "Done ✓" buttons and sends rug pictures.
 import { Bot, InlineKeyboard, InputFile, type Context } from 'grammy';
 import { t } from '../shared/i18n';
+import { isHalfwayRow } from '../shared/rules';
 import type { Lang } from '../shared/types';
 import { langFromCode, setCheckin } from './api';
 import * as db from './db';
@@ -28,8 +29,14 @@ export async function sendRugPicture(env: Env, userId: number, habit: HabitView,
 }
 
 /** The picture for a newly woven row, remembered so undoing the row can take it away. */
+/** The caption under a woven row's picture, with a cheer when it is the row that passes the middle of the rug. */
+export function rowWovenLine(habit: Pick<HabitView, 'days' | 'rows'>, day: number, lang: Lang): string {
+  const line = t(lang, 'row_woven', { day, days: habit.days });
+  return isHalfwayRow(habit, day) ? `${line}\n${t(lang, 'halfway')}` : line;
+}
+
 export async function sendRowPicture(env: Env, userId: number, habit: HabitView, day: number, lang: Lang): Promise<void> {
-  const msgId = await sendRugPicture(env, userId, habit, t(lang, 'row_woven', { day, days: habit.days }), lang);
+  const msgId = await sendRugPicture(env, userId, habit, rowWovenLine(habit, day, lang), lang);
   await db.setCheckinPicture(env.DB, habit.id, day, msgId);
 }
 

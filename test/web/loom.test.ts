@@ -3,7 +3,7 @@ import type { HabitView } from '../../shared/views';
 import { rugLayout, sceneOf } from '../../web/src/poster';
 import { loomScreen, renderLoom } from '../../web/src/screens/loom';
 import { parseRoute } from '../../web/src/router';
-import { animations } from '../../web/src/weave';
+import { animations, milestones } from '../../web/src/weave';
 import { art, celebration, frameFor } from '../../web/src/gallery';
 import { cards } from '../../web/src/shareCard';
 import { applyLang } from '../../web/src/lang';
@@ -78,6 +78,33 @@ describe('the loom screen', () => {
     expect(root.querySelector('[data-action="undo-today"]')!.textContent).toBe("Today's row is woven");
     expect(root.querySelector('.stat-num')!.textContent).toBe('12');
     expect(state.habits[0].woven).toBe(12);
+  });
+
+  it('marks the halfway row with its own little moment and a line of cheer', async () => {
+    const after = habit({ rows: habit().rows.map((r, i) => (i <= 14 ? 'done' : 'future')), woven: 15, toGo: 15, checkable: [15], today: 15, todayRow: 15 });
+    globalThis.fetch = vi.fn(async () => Response.json({ habit: after, newlyWoven: true })) as any;
+    vi.spyOn(animations, 'playWeave').mockImplementation(async () => { order.push('weave'); });
+    const half = vi.spyOn(milestones, 'halfway').mockImplementation(async () => { order.push('halfway'); });
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit({ rows: habit().rows.map((r, i) => (i < 14 ? 'done' : i === 14 ? 'open' : 'future')), today: 15, todayRow: 15, yesterdayRow: 14, checkable: [15], woven: 14 }));
+    root.querySelector<HTMLButtonElement>('[data-action="weave-today"]')!.click();
+    await flush(); await flush(); await flush();
+    expect(order).toEqual(['weave', 'halfway']);
+    expect(half.mock.calls[0][1]).toEqual(after);
+    expect(root.querySelector('.milestone-msg')!.textContent).toBe('Halfway there! Half your rug is woven.');
+  });
+
+  it('keeps an ordinary row ordinary', async () => {
+    const after = habit({ rows: habit().rows.map((r, i) => (i === 11 ? 'done' : r)), woven: 12, toGo: 18 });
+    globalThis.fetch = vi.fn(async () => Response.json({ habit: after, newlyWoven: true })) as any;
+    vi.spyOn(animations, 'playWeave').mockResolvedValue();
+    const half = vi.spyOn(milestones, 'halfway').mockResolvedValue();
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit());
+    root.querySelector<HTMLButtonElement>('[data-action="weave-today"]')!.click();
+    await flush(); await flush(); await flush();
+    expect(half).not.toHaveBeenCalled();
+    expect(root.querySelector('.milestone-msg')).toBeNull();
   });
 
   it('answers gently when the day has closed, without animating', async () => {

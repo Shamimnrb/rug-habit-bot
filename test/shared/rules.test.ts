@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkableDays, DAILY, finishAt, isFinished, rowDates, rowPlace, rowStatuses, summary, type HabitCore } from '../../shared/rules';
+import { checkableDays, DAILY, isHalfwayRow, finishAt, isFinished, rowDates, rowPlace, rowStatuses, summary, type HabitCore } from '../../shared/rules';
 import { zonedTimeToUtc } from '../../shared/time';
 
 const TZ = 'Asia/Tehran';
@@ -84,5 +84,29 @@ describe('rugs that are not woven every day', () => {
   it('keeps past rows where they were when the days change, and follows the new days after', () => {
     const changed = weekly([], 5, [{ from: '2026-12-01', mask: SAT | MON | WED }, { from: '2026-12-06', mask: DAILY }]);
     expect(rowDates(changed)).toEqual(['2026-12-02', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08']);
+  });
+});
+
+describe('the halfway moment', () => {
+  const rug = (days: number, done: number[]) => ({ days, rows: Array.from({ length: days }, (_, i) => (done.includes(i + 1) ? 'done' : i + 1 < Math.max(...done) ? 'gap' : 'future')) as any });
+  const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+
+  it('comes with the row that starts the second half of the rug', () => {
+    expect(isHalfwayRow(rug(30, upTo(15)), 15)).toBe(true);
+    expect(isHalfwayRow(rug(30, upTo(14)), 14)).toBe(false);
+    expect(isHalfwayRow(rug(30, upTo(16)), 16)).toBe(false); // it already happened at 15
+    expect(isHalfwayRow(rug(7, upTo(4)), 4)).toBe(true); // an odd length: the middle row counts
+  });
+
+  it('still comes if the middle row itself was missed', () => {
+    expect(isHalfwayRow(rug(30, [...upTo(14), 16]), 16)).toBe(true);
+  });
+
+  it('gives way to the finish on the last row', () => {
+    expect(isHalfwayRow(rug(7, [1, 7]), 7)).toBe(false);
+  });
+
+  it('is not claimed by a row that was not woven', () => {
+    expect(isHalfwayRow(rug(30, upTo(14)), 15)).toBe(false);
   });
 });

@@ -97,6 +97,17 @@ export const sound = {
       }
     }
   },
+  /** Halfway through the rug: three plucked notes rising, a little brighter than a row's. */
+  halfway(): void {
+    const a = audio();
+    if (!a) return;
+    const t = a.currentTime + 0.05;
+    for (const [i, hz] of [[0, 392], [1, 493.9], [2, 587.3], [3, 784]] as const) {
+      const at = t + i * 0.13;
+      tone(a, at, hz, i === 3 ? 0.12 : 0.09, i === 3 ? 1.8 : 1.0, 'triangle');
+      tone(a, at, hz * 2, 0.03, 0.5);
+    }
+  },
   /** The row is done: two warm plucked notes, like a santur. */
   finish(): void {
     const a = audio();
