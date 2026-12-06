@@ -7,6 +7,7 @@ import { renderNewRug } from '../../web/src/screens/newRug';
 import { renderSettings } from '../../web/src/screens/settings';
 import { renderEditRug } from '../../web/src/screens/editRug';
 import { parseRoute } from '../../web/src/router';
+import { HALL_W, hallSlots } from '../../web/src/poster';
 
 function habit(id: number, over: Partial<HabitView> = {}): HabitView {
   const rows = Array.from({ length: 21 }, (_, i) => (i < 5 ? 'done' : i === 5 ? 'open' : 'future')) as HabitView['rows'];
@@ -73,6 +74,27 @@ describe('the other screens', () => {
     applyLang('fa');
     renderRugs(root);
     expect(root.querySelector('.invited')!.textContent).toBe('۳ دوست با دعوت تو آمدند');
+  });
+
+  it('hangs every rug on the cord: up to three fit the screen, more make the hall scroll sideways', () => {
+    for (const n of [1, 2, 3]) expect(hallSlots(n, false).width).toBe(HALL_W);
+    const four = hallSlots(4, false);
+    expect(four.centres).toHaveLength(4);
+    expect(four.width).toBeGreaterThan(HALL_W);
+    expect(four.centres[3] - four.centres[0]).toBeGreaterThan(HALL_W - 140); // the fourth rug starts off screen, just peeking in
+    expect(four.centres[1] - four.centres[0]).toBeLessThan(HALL_W / 2.5); // more than two and a half rugs show at once, so the next one peeks
+    expect([...four.centres].sort((a, b) => a - b)).toEqual(four.centres);
+    // In Persian the first rug hangs on the right, where the hall starts.
+    expect(hallSlots(4, true).centres).toEqual(four.centres.map((x) => four.width - x));
+
+    state.habits = [1, 2, 3, 4, 5].map((id) => habit(id));
+    renderRugs(root);
+    const stage = root.querySelector<HTMLElement>('.hall-stage')!;
+    expect(stage.classList.contains('scrolls')).toBe(true);
+    expect(parseFloat(root.querySelector<HTMLCanvasElement>('.hall-canvas')!.style.width)).toBeGreaterThan(100);
+    state.habits = [1, 2, 3].map((id) => habit(id));
+    renderRugs(root);
+    expect(root.querySelector('.hall-stage')!.classList.contains('scrolls')).toBe(false);
   });
 
   it('shows a welcoming empty loom when there are no rugs', () => {

@@ -6,7 +6,7 @@ import type { HabitView } from '../../../shared/views';
 import { h } from '../dom';
 import { lang, tr } from '../lang';
 import { state } from '../main';
-import { drawHall, HALL_H, HALL_W, rugThumb, sharpCanvas } from '../poster';
+import { drawHall, HALL_H, HALL_W, hallSlots, rugThumb, sharpCanvas } from '../poster';
 
 const gearIcon = () => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -52,14 +52,19 @@ function invitedLine(): HTMLElement | null {
 
 export function renderRugs(root: HTMLElement): void {
   const rugs = orderRugs(state.habits);
+  const rtl = lang() === 'fa';
+  const { width } = hallSlots(rugs.length, rtl);
   const canvas = h('canvas', { class: 'hall-canvas', 'aria-hidden': 'true' });
-  const g = sharpCanvas(canvas, HALL_W, HALL_H);
-  if (g) drawHall(g, rugs);
+  const g = sharpCanvas(canvas, width, HALL_H);
+  if (g) drawHall(g, rugs, rtl);
+  // More rugs than fit: the hall is wider than the screen and scrolls sideways.
+  const scrolls = width > HALL_W;
+  if (scrolls) { canvas.style.width = `${(width / HALL_W) * 100}%`; canvas.style.aspectRatio = `${width} / ${HALL_H}`; }
   root.replaceChildren(
     h('header', { class: 'rugs-head' },
       h('h1', {}, tr('my_rugs')),
       h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': tr('settings') }, gearIcon())),
-    h('section', { class: 'hall-stage' }, canvas),
+    h('section', { class: scrolls ? 'hall-stage scrolls' : 'hall-stage' }, canvas),
     h('section', { class: 'rugs-panel' },
       rugs.length ? h('div', { class: 'rug-list' }, ...rugs.map(rugItem)) : h('p', { class: 'empty' }, tr('empty_rugs')),
       h('a', { class: 'btn new-rug', href: '#/new' }, tr('new_rug')),

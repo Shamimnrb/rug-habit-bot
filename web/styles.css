@@ -61,6 +61,9 @@ h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 32px; 
 .rugs-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 12px 0 24px; }
 html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .hall-canvas { display: block; width: 100%; height: auto; aspect-ratio: 390 / 300; }
+.hall-stage.scrolls { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.hall-stage.scrolls::-webkit-scrollbar { display: none; }
+.hall-stage.scrolls .hall-canvas { max-width: none; }
 .rugs-panel { padding: 12px 16px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .rug-list { display: flex; flex-direction: column; gap: 8px; }
 .rug-item { min-height: 66px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--paper-card); border: 1px solid var(--hair); border-radius: 14px;

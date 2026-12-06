@@ -379,19 +379,36 @@ export function drawLoomStage(g: CanvasRenderingContext2D, habit: RugLike, opts:
 export const HALL_W = 390;
 export const HALL_H = 300;
 
-export function drawHall(g: CanvasRenderingContext2D, rugs: HabitView[]): void {
-  g.clearRect(0, 0, HALL_W, HALL_H);
+const HALL_SLOT = 140;
+
+/**
+ * Where each rug hangs along the cord. Up to three share the screen; with more, the hall grows wider than the
+ * screen and scrolls, spaced so that part of the next rug peeks in at the edge. In Persian it runs right to left.
+ */
+export function hallSlots(n: number, rtl: boolean): { width: number; centres: number[]; arches: number[] } {
+  if (n <= 3) {
+    const centres = n === 1 ? [195] : n === 2 ? [125, 265] : n === 3 ? [65, 195, 325] : [];
+    return { width: HALL_W, centres: rtl ? centres.map((x) => HALL_W - x) : centres, arches: [65, 195, 325] };
+  }
+  const width = 20 + HALL_SLOT * n;
+  const ltr = Array.from({ length: n }, (_, i) => 80 + HALL_SLOT * i);
+  const centres = rtl ? ltr.map((x) => width - x) : ltr;
+  return { width, centres, arches: centres };
+}
+
+export function drawHall(g: CanvasRenderingContext2D, rugs: HabitView[], rtl = false): void {
+  const { width: W, centres, arches } = hallSlots(rugs.length, rtl);
+  g.clearRect(0, 0, W, HALL_H);
   g.strokeStyle = 'rgba(28,35,80,0.22)'; g.lineWidth = 1.2;
-  for (const cx of [65, 195, 325]) { archPath(g, cx, 6, 56, 70, HALL_H - 4); g.stroke(); }
-  g.fillStyle = 'rgba(28,35,80,0.35)'; g.fillRect(12, HALL_H - 4, HALL_W - 24, 1.2);
-  const cord = (x: number) => 34 + 10 * Math.sin((x / HALL_W) * Math.PI);
+  for (const cx of arches) { archPath(g, cx, 6, 56, 70, HALL_H - 4); g.stroke(); }
+  g.fillStyle = 'rgba(28,35,80,0.35)'; g.fillRect(12, HALL_H - 4, W - 24, 1.2);
+  // The cord sags gently between each pair of hooks a screen apart, however long the hall is.
+  const cord = (x: number) => 34 + 10 * Math.sin((x / HALL_W) * Math.PI) ** 2;
   g.strokeStyle = NAVY; g.lineWidth = 1.6;
   g.beginPath(); g.moveTo(0, cord(0));
-  for (let x = 6; x <= HALL_W; x += 6) g.lineTo(x, cord(x));
+  for (let x = 6; x <= W; x += 6) g.lineTo(x, cord(x));
   g.stroke();
-  const shown = rugs.slice(0, 3);
-  const centres = shown.length === 1 ? [195] : shown.length === 2 ? [125, 265] : [65, 195, 325];
-  shown.forEach((rug, i) => {
+  rugs.forEach((rug, i) => {
     const { k, w } = rugLayout(rug.days, 104, 226);
     const ox = centres[i] - w / 2, oy = cord(centres[i]) + 16;
     drawKnotRug(g, rug, ox, oy, k, { fringeTop: rug.status === 'finished' });
