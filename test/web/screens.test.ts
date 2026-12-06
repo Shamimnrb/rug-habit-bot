@@ -10,7 +10,7 @@ function habit(id: number, over: Partial<HabitView> = {}): HabitView {
   const rows = Array.from({ length: 21 }, (_, i) => (i < 5 ? 'done' : i === 5 ? 'open' : 'future')) as HabitView['rows'];
   return {
     id, step: `Rug ${id}`, days: 21, startDate: '2026-12-01', reminder: '08:00', colorway: 'madder', kind: 'reading',
-    status: 'weaving', today: 6, rows, checkable: [6], woven: 5, gaps: 0, toGo: 16, finishedAt: null, ...over,
+    status: 'weaving', today: 6, rows, checkable: [6], woven: 5, gaps: 0, toGo: 16, finishedAt: null, scene: 0, ...over,
   };
 }
 const flush = () => new Promise((r) => setTimeout(r, 0));

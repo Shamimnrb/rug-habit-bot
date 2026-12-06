@@ -129,13 +129,98 @@ function bezier(p0: Pt, p1: Pt, p2: Pt, p3: Pt, steps: number): Pt[] {
 }
 
 /** The outline of a pointed arch as points, bottom-left up and over to bottom-right. */
-function archPoints(cx: number, top: number, hw: number, sp: number, bottom: number): Pt[] {
+type ArchShape = 'pointed' | 'round' | 'onion';
+
+function archPoints(cx: number, top: number, hw: number, sp: number, bottom: number, shape: ArchShape = 'pointed'): Pt[] {
   const pts: Pt[] = [];
+  const h = sp - top;
+  if (shape === 'round') sp = Math.max(sp, top + hw);
   for (let y = bottom; y > sp; y--) pts.push([cx - hw, y]);
-  pts.push(...bezier([cx - hw, sp], [cx - hw, sp - (sp - top) * 0.55], [cx - hw * 0.35, top + (sp - top) * 0.18], [cx, top], 160));
-  pts.push(...bezier([cx, top], [cx + hw * 0.35, top + (sp - top) * 0.18], [cx + hw, sp - (sp - top) * 0.55], [cx + hw, sp], 160));
+  if (shape === 'round') {
+    for (let i = 0; i <= 240; i++) { const a = Math.PI + (i / 240) * Math.PI; pts.push([cx + Math.cos(a) * hw, sp + Math.sin(a) * hw]); }
+  } else if (shape === 'onion') {
+    pts.push(...bezier([cx - hw, sp], [cx - hw - 9, sp - h * 0.55], [cx - hw * 0.15, top + h * 0.5], [cx, top], 160));
+    pts.push(...bezier([cx, top], [cx + hw * 0.15, top + h * 0.5], [cx + hw + 9, sp - h * 0.55], [cx + hw, sp], 160));
+  } else {
+    pts.push(...bezier([cx - hw, sp], [cx - hw, sp - h * 0.55], [cx - hw * 0.35, top + h * 0.18], [cx, top], 160));
+    pts.push(...bezier([cx, top], [cx + hw * 0.35, top + h * 0.18], [cx + hw, sp - h * 0.55], [cx + hw, sp], 160));
+  }
   for (let y = sp; y <= bottom; y++) pts.push([cx + hw, y]);
   return pts;
+}
+
+function circle(g: PixelGrid, cx: number, cy: number, r: number, c: string): void {
+  const pts: Pt[] = [];
+  for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+  plot(g, pts, c);
+}
+
+function pomegranate(g: PixelGrid, cx: number, base: number, h: number): void {
+  const c = mix('#1e7a6c', PAPER, 0.55);
+  line(g, cx, base, cx, base - h * 0.5, c); line(g, cx, base - h * 0.38, cx - 5, base - h * 0.5, c);
+  const cy = base - h * 0.72;
+  circle(g, cx, cy, 11, c);
+  for (const [dx, dy] of [[-5, -3], [4, 2], [-1, 6], [6, -6]]) rect(g, cx + dx, cy + dy, 2, 2, mix('#a8232b', PAPER, 0.75));
+}
+
+function tulip(g: PixelGrid, x: number, base: number): void {
+  line(g, x, base, x, base - 12, mix('#1e7a6c', PAPER, 0.55));
+  const r = mix('#a8232b', PAPER, 0.65);
+  line(g, x - 3, base - 18, x - 3, base - 13, r); line(g, x + 3, base - 18, x + 3, base - 13, r);
+  line(g, x - 3, base - 13, x, base - 11, r); line(g, x + 3, base - 13, x, base - 11, r);
+  line(g, x - 3, base - 18, x - 1, base - 16, r); line(g, x + 3, base - 18, x + 1, base - 16, r); line(g, x, base - 19, x, base - 16, r);
+}
+
+/** The setting behind the loom: night, dawn, garden or mountain. Drawn under the loom and the rug. */
+function drawSetting(g: PixelGrid, scene: number, W: number, floor: number): void {
+  const cx = W / 2, top = 16;
+  const shape: ArchShape = scene === 1 ? 'round' : scene === 2 ? 'onion' : 'pointed';
+  const archTop = scene === 1 ? top + 10 : top, hw = W / 2 - 20 - (scene === 3 ? 10 : 0), sp = 74;
+  if (scene === 3) {
+    const r1 = ink(0.28), r2 = ink(0.16);
+    plot(g, ([[0, 70], [22, 104], [44, 82], [66, 116], [90, 92]] as Pt[]).flatMap((p, i, a) => (i ? bezier(a[i - 1], a[i - 1], p, p, 30) : [])).map(([x, y]) => [x, floor - y] as Pt), r1);
+    plot(g, ([[W - 90, 96], [W - 66, 118], [W - 44, 80], [W - 22, 100], [W, 72]] as Pt[]).flatMap((p, i, a) => (i ? bezier(a[i - 1], a[i - 1], p, p, 30) : [])).map(([x, y]) => [x, floor - y] as Pt), r1);
+    line(g, 0, floor - 34, 40, floor - 58, r2); line(g, 40, floor - 58, 80, floor - 38, r2);
+    line(g, W, floor - 36, W - 44, floor - 62, r2); line(g, W - 44, floor - 62, W - 80, floor - 40, r2);
+    // The peak and its snow line, behind the loom's warp.
+    const px = cx + 6, py = top + 26, base = top + 110;
+    line(g, cx - 100, base, px, py, ink(0.45)); line(g, px, py, cx + 110, base, ink(0.45));
+    const snow: Pt[] = [[px - 13, py + 13], [px - 7, py + 9], [px - 1, py + 16], [px + 6, py + 9], [px + 12, py + 15], [px + 17, py + 11]];
+    snow.forEach((p, i) => { if (i) line(g, snow[i - 1][0], snow[i - 1][1], p[0], p[1], ink(0.35)); });
+  }
+  const inner = archPoints(cx, archTop + 8, hw - 8, sp + 3, floor, shape);
+  // A faint wash inside the arch, tinted for the setting.
+  const tint = [mix(NAVY, PAPER, 0.07), mix(SAFFRON, PAPER, 0.16), mix('#1e7a6c', PAPER, 0.12), mix('#6e68aa', PAPER, 0.11)][scene];
+  const left = new Map<number, number>();
+  for (const [x, y] of inner) { const ry = Math.round(y), rx = Math.round(x); if (rx <= cx) left.set(ry, Math.min(left.get(ry) ?? rx, rx)); }
+  const wash = colorIndex(g, tint);
+  for (const [y, x0] of left) for (let x = x0 + 1; x < W - x0; x++) if (g.px[y * W + x] === 1) g.px[y * W + x] = wash;
+  plot(g, archPoints(cx, archTop, hw, sp, floor, shape), ink(0.45));
+  plot(g, archPoints(cx, archTop + 4, hw - 4, sp + 1.5, floor, shape), mix('#a8232b', PAPER, 0.45), 4);
+  plot(g, inner, ink(0.25));
+  line(g, 6, floor, W - 7, floor, ink(0.35));
+  const bird = () => BIRD.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') set(g, cx - 7 + x, archTop - 10 + y, ch === '1' ? ink(0.6) : SAFFRON); }));
+  const treeH = Math.min(130, floor - 90);
+  if (scene === 1) {
+    pomegranate(g, 12, floor, Math.min(100, floor - 100)); pomegranate(g, W - 13, floor, Math.min(80, floor - 110));
+    circle(g, cx, top + 44, 10, mix(SAFFRON, PAPER, 0.9));
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, r1 = i % 2 ? 17 : 20; line(g, cx + Math.cos(a) * 13, top + 44 + Math.sin(a) * 13, cx + Math.cos(a) * r1, top + 44 + Math.sin(a) * r1, mix(SAFFRON, PAPER, 0.55)); }
+    for (const [x, y] of [[cx - 52, top + 34], [cx - 38, top + 44]]) { line(g, x - 5, y - 2, x, y, ink(0.5)); line(g, x, y, x + 5, y - 2, ink(0.5)); }
+  } else if (scene === 2) {
+    cypress(g, 8, floor, treeH, 12); cypress(g, 20, floor, treeH * 0.7, 11);
+    cypress(g, W - 9, floor, treeH, 12); cypress(g, W - 21, floor, treeH * 0.7, 11);
+    const wc = mix('#1e7a6c', PAPER, 0.45);
+    for (let j = 0; j < 3; j++) { const pts: Pt[] = []; const w = 80 - j * 14; for (let x = -w; x <= w; x++) pts.push([cx + x, floor - 4 - j * 4 + Math.sin((x + j * 5) / 4) * 0.9]); plot(g, pts, wc); }
+    for (const dx of [-96, -88, 88, 96]) tulip(g, cx + dx, floor - 1);
+    bird();
+  } else if (scene === 3) {
+    cypress(g, 8, floor, Math.min(110, floor - 100), 8); cypress(g, W - 9, floor, Math.min(110, floor - 100), 8);
+  } else {
+    cypress(g, 10, floor, treeH, 15); cypress(g, W - 11, floor, treeH, 15);
+    bird();
+    for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (x * x + y * y <= 30 && (x - 2) ** 2 + (y + 2) ** 2 > 20) set(g, cx + 50 + x, top + 32 + y, mix(SAFFRON, PAPER, 0.8));
+    for (const [sx, sy] of [[-48, 30], [-22, 20], [-76, 42], [22, 22], [80, 44]]) { line(g, cx + sx - 2, top + sy, cx + sx + 2, top + sy, ink(0.3)); line(g, cx + sx, top + sy - 2, cx + sx, top + sy + 2, ink(0.3)); }
+  }
 }
 
 function plot(g: PixelGrid, pts: Pt[], c: string, every = 0): void {
@@ -191,30 +276,14 @@ function finishedPattern(days: number, colorway: Colorway): PixelGrid {
 }
 
 /** The picture sent to the chat: the rug knot by knot on its loom, under a fine-line arch on cream paper. */
-export function drawLoomPicture(rows: RowStatus[], days: number, colorway: Colorway): PixelGrid {
+export function drawLoomPicture(rows: RowStatus[], days: number, colorway: Colorway, scene = 0): PixelGrid {
   const L = pictureLayout(days);
   const { w: W, h: H, k, ox, rugTop, rugH, floor } = L;
   const { width: cols, rowH } = rugGeometry(days);
   const g = createGrid(W, H);
   fill(g, 0, 0, W, H, colorIndex(g, PAPER));
 
-  const cx = W / 2, top = 16, hw = W / 2 - 20, sp = 74;
-  const inner = archPoints(cx, top + 8, hw - 8, sp + 3, floor);
-  // A faint wash inside the arch.
-  const left = new Map<number, number>();
-  for (const [x, y] of inner) { const ry = Math.round(y), rx = Math.round(x); if (rx <= cx) left.set(ry, Math.min(left.get(ry) ?? rx, rx)); }
-  const wash = colorIndex(g, mix('#1e7a6c', PAPER, 0.05));
-  for (const [y, x0] of left) for (let x = x0 + 1; x < W - x0; x++) if (g.px[y * W + x] === 1) g.px[y * W + x] = wash;
-  plot(g, archPoints(cx, top, hw, sp, floor), ink(0.45));
-  plot(g, archPoints(cx, top + 4, hw - 4, sp + 1.5, floor), mix('#a8232b', PAPER, 0.45), 4);
-  plot(g, inner, ink(0.25));
-  cypress(g, 10, floor, Math.min(130, floor - 90), 15);
-  cypress(g, W - 11, floor, Math.min(130, floor - 90), 15);
-  line(g, 6, floor, W - 7, floor, ink(0.35));
-  BIRD.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') set(g, cx - 7 + x, top - 10 + y, ch === '1' ? ink(0.6) : SAFFRON); }));
-  // Moon and stars.
-  for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (x * x + y * y <= 30 && (x - 2) ** 2 + (y + 2) ** 2 > 20) set(g, cx + 50 + x, top + 32 + y, mix(SAFFRON, PAPER, 0.8));
-  for (const [sx, sy] of [[-48, 30], [-22, 20], [-76, 42], [22, 22], [80, 44]]) { line(g, cx + sx - 2, top + sy, cx + sx + 2, top + sy, ink(0.3)); line(g, cx + sx, top + sy - 2, cx + sx, top + sy + 2, ink(0.3)); }
+  drawSetting(g, scene, W, floor);
 
   // The loom.
   const rugW = cols * k, beamTop = rugTop - 18, beamBottom = rugTop + rugH + 7;

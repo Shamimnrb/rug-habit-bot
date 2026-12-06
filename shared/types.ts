@@ -6,3 +6,8 @@ export type Kind = 'reading' | 'writing' | 'movement' | 'music' | 'prayer' | 'co
 export const COLORWAYS: Colorway[] = ['madder', 'ivory', 'indigo', 'firuzeh'];
 export const KINDS: Kind[] = ['reading', 'writing', 'movement', 'music', 'prayer', 'cooking', 'study', 'art', 'other'];
 export type { LocalDate };
+
+/** The settings a rug can be shown in, by number: night, dawn, garden, mountain. */
+export const SCENES = ['night', 'dawn', 'garden', 'mountain'] as const;
+export type Scene = (typeof SCENES)[number];
+export const SCENE_COUNT = SCENES.length;

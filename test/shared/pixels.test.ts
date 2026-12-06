@@ -87,6 +87,16 @@ describe('drawLoomPicture', () => {
     expect(getColor(g, l.ox + 20, openTop - 3)).toBe('#e2a23a');
   });
 
+  it('draws each rug in its own setting, the rug itself unchanged', () => {
+    const rows = rowsOf(12, 1, 30);
+    const pics = [0, 1, 2, 3].map((scene) => drawLoomPicture(rows, 30, 'madder', scene));
+    const key = (g: ReturnType<typeof drawLoomPicture>) => Array.from(g.px, (i) => g.palette[i]).join();
+    expect(new Set(pics.map(key)).size).toBe(4);
+    const l = pictureLayout(30), y = l.rugTop + l.rugH - 2;
+    for (const g of pics) expect(getColor(g, l.ox, y)).toBe(getColor(pics[0], l.ox, y));
+    expect(key(drawLoomPicture(rows, 30, 'madder'))).toBe(key(pics[0]));
+  });
+
   it('is deterministic', () => {
     const a = drawLoomPicture(rowsOf(12, 1, 30), 30, 'firuzeh');
     const b = drawLoomPicture(rowsOf(12, 1, 30), 30, 'firuzeh');

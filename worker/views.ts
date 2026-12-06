@@ -20,6 +20,7 @@ export function toHabitView(row: HabitRow, checkins: Set<number>, tz: string, no
     checkable: finished ? [] : checkableDays(core, tz, now),
     ...summary(finished ? rows.map((r) => (r === 'done' ? 'done' : 'gap')) : rows),
     finishedAt: row.finished_at,
+    scene: row.scene ?? 0,
   };
 }
 

@@ -1,7 +1,7 @@
 // The poster look: the rug drawn knot by knot, and quiet line drawings around it (an arch, cypresses, a bird).
 // The rug pattern itself comes from the shared engine, so the app and the chat picture always agree.
 import { createGrid, drawRug, getColor, rugGeometry, RUG_WIDTH, type PixelGrid, type RevealOptions } from '../../shared/pixels';
-import type { Colorway } from '../../shared/types';
+import { SCENES, type Colorway, type Scene } from '../../shared/types';
 import type { HabitView } from '../../shared/views';
 
 export const NAVY = '#1c2350';
@@ -10,7 +10,16 @@ export const FIRUZEH = '#1e7a6c';
 export const SAFFRON = '#e2a23a';
 export const PAPER = '#f0e4c9';
 
-type RugLike = Pick<HabitView, 'days' | 'rows' | 'colorway'>;
+type RugLike = Pick<HabitView, 'days' | 'rows' | 'colorway'> & { scene?: number };
+
+/** The setting a rug is shown in; anything unknown is shown at night. */
+export function sceneOf(rug: { scene?: number }): Scene {
+  return SCENES[rug.scene ?? 0] ?? 'night';
+}
+
+const WASH: Record<Scene, string> = {
+  night: 'rgba(28,35,80,0.08)', dawn: 'rgba(226,162,58,0.16)', garden: 'rgba(30,122,108,0.13)', mountain: 'rgba(110,104,170,0.10)',
+};
 
 /** Knot size and rug size that fit a box: as big as possible, never stretched. */
 export function rugLayout(days: number, maxW: number, maxH: number): { k: number; w: number; h: number } {
@@ -84,25 +93,37 @@ export function drawKnotRug(g: CanvasRenderingContext2D, rug: RugLike, ox: numbe
 }
 
 /** A pointed Persian arch: straight sides from `bottom` up to the springing line `sp`, meeting at `top`. */
-function archPath(g: CanvasRenderingContext2D, cx: number, top: number, hw: number, sp: number, bottom: number): void {
+type ArchShape = 'pointed' | 'round' | 'onion';
+
+function archPath(g: CanvasRenderingContext2D, cx: number, top: number, hw: number, sp: number, bottom: number, shape: ArchShape = 'pointed'): void {
   g.beginPath();
   g.moveTo(cx - hw, bottom);
-  g.lineTo(cx - hw, sp);
-  g.bezierCurveTo(cx - hw, sp - (sp - top) * 0.55, cx - hw * 0.35, top + (sp - top) * 0.18, cx, top);
-  g.bezierCurveTo(cx + hw * 0.35, top + (sp - top) * 0.18, cx + hw, sp - (sp - top) * 0.55, cx + hw, sp);
+  if (shape === 'round') {
+    const r = hw, cy = Math.max(sp, top + r);
+    g.lineTo(cx - hw, cy); g.arc(cx, cy, r, Math.PI, 0);
+  } else if (shape === 'onion') {
+    g.lineTo(cx - hw, sp);
+    const h = sp - top;
+    g.bezierCurveTo(cx - hw - 14, sp - h * 0.55, cx - hw * 0.15, top + h * 0.5, cx, top);
+    g.bezierCurveTo(cx + hw * 0.15, top + h * 0.5, cx + hw + 14, sp - h * 0.55, cx + hw, sp);
+  } else {
+    g.lineTo(cx - hw, sp);
+    g.bezierCurveTo(cx - hw, sp - (sp - top) * 0.55, cx - hw * 0.35, top + (sp - top) * 0.18, cx, top);
+    g.bezierCurveTo(cx + hw * 0.35, top + (sp - top) * 0.18, cx + hw, sp - (sp - top) * 0.55, cx + hw, sp);
+  }
   g.lineTo(cx + hw, bottom);
 }
 
 /** The arch in fine ink: an outer line, a dotted tile line, an inner line, and the faintest wash inside. */
-function drawArch(g: CanvasRenderingContext2D, cx: number, top: number, hw: number, sp: number, bottom: number): void {
-  archPath(g, cx, top + 12, hw - 12, sp + 4, bottom); g.closePath();
-  g.fillStyle = 'rgba(30,122,108,0.05)'; g.fill();
+function drawArch(g: CanvasRenderingContext2D, cx: number, top: number, hw: number, sp: number, bottom: number, wash: string, shape: ArchShape): void {
+  archPath(g, cx, top + 12, hw - 12, sp + 4, bottom, shape); g.closePath();
+  g.fillStyle = wash; g.fill();
   g.lineWidth = 1.4; g.strokeStyle = 'rgba(28,35,80,0.42)';
-  archPath(g, cx, top, hw, sp, bottom); g.stroke();
+  archPath(g, cx, top, hw, sp, bottom, shape); g.stroke();
   g.save(); g.setLineDash([0.1, 6]); g.lineCap = 'round'; g.lineWidth = 2.4; g.strokeStyle = 'rgba(168,35,43,0.4)';
-  archPath(g, cx, top + 6, hw - 6, sp + 2, bottom); g.stroke(); g.restore();
+  archPath(g, cx, top + 6, hw - 6, sp + 2, bottom, shape); g.stroke(); g.restore();
   g.lineWidth = 1; g.strokeStyle = 'rgba(28,35,80,0.24)';
-  archPath(g, cx, top + 12, hw - 12, sp + 4, bottom); g.stroke();
+  archPath(g, cx, top + 12, hw - 12, sp + 4, bottom, shape); g.stroke();
 }
 
 /** A cypress in outline, with a herringbone of branches. */
@@ -147,6 +168,90 @@ function drawNight(g: CanvasRenderingContext2D, cx: number, top: number): void {
   }
 }
 
+/** Dawn: a sun rising behind the loom, with soft rays. */
+function drawSun(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+  g.strokeStyle = 'rgba(226,162,58,0.85)'; g.lineWidth = 1.4;
+  g.beginPath(); g.arc(cx, cy, 20, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(226,162,58,0.5)'; g.lineWidth = 1.1;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, r0 = 26, r1 = i % 2 ? 34 : 40;
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke();
+  }
+}
+
+/** Dawn: a swallow in flight, two curved strokes. */
+function drawSwallow(g: CanvasRenderingContext2D, x: number, y: number, s: number): void {
+  g.strokeStyle = 'rgba(28,35,80,0.5)'; g.lineWidth = 1.3;
+  g.beginPath(); g.moveTo(x - 9 * s, y - 2 * s); g.quadraticCurveTo(x - 4 * s, y - 6 * s, x, y);
+  g.quadraticCurveTo(x + 4 * s, y - 6 * s, x + 9 * s, y - 2 * s); g.stroke();
+}
+
+/** Dawn: a pomegranate tree in outline, with a few red fruits. */
+function drawPomegranate(g: CanvasRenderingContext2D, cx: number, base: number, h: number): void {
+  g.strokeStyle = 'rgba(30,122,108,0.5)'; g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(cx, base); g.lineTo(cx, base - h * 0.45); g.moveTo(cx, base - h * 0.35); g.lineTo(cx - 8, base - h * 0.5); g.stroke();
+  const cy = base - h * 0.7;
+  g.beginPath();
+  for (let i = 0; i <= 10; i++) {
+    const a = (i / 10) * Math.PI * 2, r = (i % 2 ? 17 : 20);
+    const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 1.15;
+    if (i === 0) g.moveTo(x, y); else g.quadraticCurveTo(cx + Math.cos(a - 0.3) * (r + 5), cy + Math.sin(a - 0.3) * (r + 5) * 1.15, x, y);
+  }
+  g.stroke();
+  g.fillStyle = 'rgba(168,35,43,0.7)';
+  for (const [dx, dy] of [[-7, -6], [6, 2], [-2, 10], [9, -12]]) { g.beginPath(); g.arc(cx + dx, cy + dy, 2.8, 0, Math.PI * 2); g.fill(); }
+}
+
+/** Garden: water channels running in front of the loom. */
+function drawWater(g: CanvasRenderingContext2D, cx: number, bottom: number): void {
+  g.strokeStyle = 'rgba(30,122,108,0.45)'; g.lineWidth = 1.1;
+  for (let j = 0; j < 3; j++) {
+    const y = bottom - 6 - j * 6, w = 110 - j * 18;
+    g.beginPath();
+    for (let x = -w; x <= w; x += 2) { const yy = y + Math.sin((x + j * 7) / 6) * 1.4; if (x === -w) g.moveTo(cx + x, yy); else g.lineTo(cx + x, yy); }
+    g.stroke();
+  }
+}
+
+/** Garden: a few tulips in outline at the foot of the arch. */
+function drawTulips(g: CanvasRenderingContext2D, cx: number, bottom: number): void {
+  for (const dx of [-132, -118, 118, 132]) {
+    const x = cx + dx, y = bottom - 2;
+    g.strokeStyle = 'rgba(30,122,108,0.5)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 22); g.moveTo(x, y - 8); g.quadraticCurveTo(x + 6, y - 12, x + 7, y - 18); g.stroke();
+    g.strokeStyle = 'rgba(168,35,43,0.6)'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(x - 5, y - 32); g.lineTo(x - 5, y - 24); g.quadraticCurveTo(x, y - 18, x + 5, y - 24); g.lineTo(x + 5, y - 32);
+    g.lineTo(x + 2, y - 28); g.lineTo(x, y - 33); g.lineTo(x - 2, y - 28); g.closePath(); g.stroke();
+  }
+}
+
+/** Mountain: a long range of hills running behind the arch, out to both edges. */
+function drawRange(g: CanvasRenderingContext2D, bottom: number): void {
+  g.strokeStyle = 'rgba(28,35,80,0.28)'; g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(0, bottom - 70);
+  for (const [x, y] of [[30, 108], [58, 84], [86, 120], [120, 90], [270, 96], [300, 122], [332, 82], [362, 104], [390, 74]] as const) g.lineTo(x, bottom - y);
+  g.stroke();
+  g.strokeStyle = 'rgba(28,35,80,0.16)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, bottom - 36);
+  for (const [x, y] of [[44, 62], [90, 40], [300, 44], [346, 66], [390, 40]] as const) g.lineTo(x, bottom - y);
+  g.stroke();
+}
+
+/** Mountain: a snow-capped peak and two small clouds behind the loom. */
+function drawMountain(g: CanvasRenderingContext2D, cx: number, top: number): void {
+  const base = top + 118, px = cx + 8, py = top + 34;
+  g.strokeStyle = 'rgba(28,35,80,0.22)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(cx - 122, base - 8); g.lineTo(cx - 74, base - 46); g.lineTo(cx - 44, base - 26); g.stroke();
+  g.strokeStyle = 'rgba(28,35,80,0.45)'; g.lineWidth = 1.3;
+  g.beginPath(); g.moveTo(cx - 112, base); g.lineTo(px, py); g.lineTo(cx + 122, base); g.stroke();
+  g.strokeStyle = 'rgba(28,35,80,0.35)'; g.lineWidth = 1.1;
+  g.beginPath(); g.moveTo(px - 18, py + 18); g.lineTo(px - 10, py + 12); g.lineTo(px - 2, py + 21); g.lineTo(px + 7, py + 12); g.lineTo(px + 15, py + 20); g.lineTo(px + 22, py + 15); g.stroke();
+  g.strokeStyle = 'rgba(28,35,80,0.25)'; g.lineWidth = 1;
+  for (const [x, y, s] of [[cx - 74, top + 64, 1], [cx + 70, top + 46, 0.8]]) {
+    g.beginPath(); g.moveTo(x - 14 * s, y); g.arc(x - 6 * s, y, 8 * s, Math.PI, Math.PI * 1.9); g.arc(x + 6 * s, y, 7 * s, Math.PI * 1.15, Math.PI * 2); g.lineTo(x - 14 * s, y); g.stroke();
+  }
+}
+
 // The loom stage, in CSS pixels. The canvas is drawn at this size and scaled to the screen width.
 export const STAGE_W = 390;
 export const STAGE_H = 420;
@@ -177,11 +282,25 @@ export interface StageOptions extends RevealOptions {
 export function drawLoomStage(g: CanvasRenderingContext2D, habit: RugLike, opts: StageOptions = {}): void {
   g.clearRect(0, 0, STAGE_W, STAGE_H);
   const { cx, top, hw, sp, bottom } = ARCH;
-  drawCypress(g, 22, bottom, 190, 26);
-  drawCypress(g, STAGE_W - 22, bottom, 190, 26);
-  drawArch(g, cx, top, hw, sp, bottom);
-  drawNight(g, cx, top);
-  drawBird(g, cx + 2, top);
+  const scene = sceneOf(habit);
+  if (scene === 'mountain') drawRange(g, bottom);
+  const shape: ArchShape = scene === 'dawn' ? 'round' : scene === 'garden' ? 'onion' : 'pointed';
+  const narrow = scene === 'mountain' ? 14 : 0;
+  drawArch(g, cx, top + (scene === 'dawn' ? 18 : 0), hw - narrow, sp, bottom, WASH[scene], shape);
+  if (scene === 'night') {
+    drawCypress(g, 22, bottom, 190, 26); drawCypress(g, STAGE_W - 22, bottom, 190, 26);
+    drawNight(g, cx, top); drawBird(g, cx + 2, top);
+  } else if (scene === 'dawn') {
+    drawPomegranate(g, 24, bottom, 150); drawPomegranate(g, STAGE_W - 24, bottom, 120);
+    drawSun(g, cx, top + 70); drawSwallow(g, cx - 66, top + 52, 1); drawSwallow(g, cx - 44, top + 66, 0.7);
+  } else if (scene === 'garden') {
+    drawCypress(g, 16, bottom, 210, 20); drawCypress(g, 34, bottom, 150, 18);
+    drawCypress(g, STAGE_W - 16, bottom, 210, 20); drawCypress(g, STAGE_W - 34, bottom, 150, 18);
+    drawWater(g, cx, bottom); drawTulips(g, cx, bottom); drawBird(g, cx + 2, top);
+  } else {
+    drawCypress(g, 14, bottom, 150, 10); drawCypress(g, STAGE_W - 14, bottom, 150, 10);
+    drawMountain(g, cx, top);
+  }
   g.fillStyle = 'rgba(28,35,80,0.35)'; g.fillRect(14, bottom, STAGE_W - 28, 1.2);
 
   const l = loomLayout(habit.days);

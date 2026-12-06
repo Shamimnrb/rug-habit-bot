@@ -6,6 +6,8 @@ export interface HabitView {
   id: number; step: string; days: number; startDate: string; reminder: string; colorway: Colorway; kind: Kind;
   status: 'weaving' | 'finished'; today: number; rows: RowStatus[]; checkable: number[];
   woven: number; gaps: number; toGo: number; finishedAt: number | null;
+  /** Which setting the rug is shown in (see SCENES). */
+  scene: number;
 }
 
 export interface UserView { lang: Lang; tz: string; tzSet: boolean; lastCall: boolean }

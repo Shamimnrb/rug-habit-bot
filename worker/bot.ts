@@ -18,7 +18,7 @@ export function appLink(env: Env, route: string): string {
 }
 
 export async function sendRugPicture(env: Env, userId: number, habit: HabitView, caption: string, lang: Lang): Promise<void> {
-  const png = await encodePng(drawLoomPicture(habit.rows, habit.days, habit.colorway), PICTURE_SCALE);
+  const png = await encodePng(drawLoomPicture(habit.rows, habit.days, habit.colorway, habit.scene), PICTURE_SCALE);
   await getApi(env).sendPhoto(userId, new InputFile(png, `rug-${habit.id}.png`), {
     caption,
     reply_markup: new InlineKeyboard().webApp(t(lang, 'open_rug'), appLink(env, `rug/${habit.id}`)),

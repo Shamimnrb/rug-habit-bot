@@ -1,5 +1,5 @@
 // Every database query lives here. D1 is SQLite run by Cloudflare; we talk to it in SQL.
-import type { Colorway, Kind, Lang } from '../shared/types';
+import { SCENE_COUNT, type Colorway, type Kind, type Lang } from '../shared/types';
 
 export interface User {
   id: number;
@@ -15,6 +15,8 @@ export interface User {
 
 export interface HabitRow {
   id: number;
+  /** Which setting the rug is shown in: 0 night, 1 dawn, 2 garden, 3 mountain. */
+  scene: number;
   user_id: number;
   step: string;
   days: number;
@@ -48,11 +50,24 @@ export async function updateUser(db: D1Database, id: number, patch: UserPatch): 
   await db.prepare(sql).bind(...keys.map((k) => patch[k] ?? null), id).run();
 }
 
-export async function insertHabit(db: D1Database, h: NewHabit): Promise<number> {
+/** The setting the weaver's current rugs use least (lowest first on a tie), so rugs side by side look different. */
+async function leastUsedScene(db: D1Database, userId: number): Promise<number> {
   const r = await db
-    .prepare(`INSERT INTO habits (user_id, step, days, start_date, reminder_min, colorway, kind, next_reminder_at, finish_at, created_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-    .bind(h.user_id, h.step, h.days, h.start_date, h.reminder_min, h.colorway, h.kind, h.next_reminder_at, h.finish_at, h.created_at)
+    .prepare(`SELECT scene, COUNT(*) AS n FROM habits WHERE user_id = ? AND deleted = 0 AND status = 'weaving' GROUP BY scene`)
+    .bind(userId)
+    .all<{ scene: number; n: number }>();
+  const used = new Map(r.results.map((x) => [x.scene, x.n]));
+  let best = 0;
+  for (let s = 1; s < SCENE_COUNT; s++) if ((used.get(s) ?? 0) < (used.get(best) ?? 0)) best = s;
+  return best;
+}
+
+export async function insertHabit(db: D1Database, h: NewHabit): Promise<number> {
+  const scene = await leastUsedScene(db, h.user_id);
+  const r = await db
+    .prepare(`INSERT INTO habits (user_id, step, days, start_date, reminder_min, colorway, kind, next_reminder_at, finish_at, created_at, scene)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+    .bind(h.user_id, h.step, h.days, h.start_date, h.reminder_min, h.colorway, h.kind, h.next_reminder_at, h.finish_at, h.created_at, scene)
     .first<{ id: number }>();
   return r!.id;
 }

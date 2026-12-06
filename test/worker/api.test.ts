@@ -53,6 +53,16 @@ describe('Mini App API', () => {
     expect(r.json.checkable).toEqual([1]);
   });
 
+  it('gives each new rug the setting its weaver uses least, so rugs side by side look different', async () => {
+    const scenes = [];
+    for (let i = 0; i < 5; i++) scenes.push((await call('POST', '/api/habits', valid)).json.scene);
+    expect(scenes).toEqual([0, 1, 2, 3, 0]);
+    const first = (await call('GET', '/api/me')).json.habits[0];
+    await call('DELETE', `/api/habits/${first.id}`);
+    expect((await call('POST', '/api/habits', valid)).json.scene).toBe(0);
+    expect((await call('POST', '/api/habits', valid, auth2)).json.scene).toBe(0);
+  });
+
   it('rejects lengths outside 7–90 days', async () => {
     expect((await call('POST', '/api/habits', { ...valid, days: 6 })).status).toBe(400);
     expect((await call('POST', '/api/habits', { ...valid, days: 91 })).status).toBe(400);

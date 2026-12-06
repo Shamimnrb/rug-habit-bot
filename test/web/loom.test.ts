@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HabitView } from '../../shared/views';
-import { rugLayout } from '../../web/src/poster';
+import { rugLayout, sceneOf } from '../../web/src/poster';
 import { renderLoom } from '../../web/src/screens/loom';
 import { animations } from '../../web/src/weave';
 import { applyLang } from '../../web/src/lang';
@@ -11,7 +11,7 @@ function habit(over: Partial<HabitView> = {}): HabitView {
   const rows = Array.from({ length: 30 }, (_, i) => (i < 11 ? 'done' : i === 11 ? 'open' : 'future')) as HabitView['rows'];
   return {
     id: 7, step: 'Read 10 pages', days: 30, startDate: '2026-11-24', reminder: '20:00', colorway: 'madder', kind: 'reading',
-    status: 'weaving', today: 12, rows, checkable: [12], woven: 11, gaps: 0, toGo: 19, finishedAt: null, ...over,
+    status: 'weaving', today: 12, rows, checkable: [12], woven: 11, gaps: 0, toGo: 19, finishedAt: null, scene: 0, ...over,
   };
 }
 
@@ -28,6 +28,12 @@ describe('the loom screen', () => {
     applyLang('en');
     state.user = { lang: 'en', tz: 'Asia/Tehran', tzSet: true, lastCall: true };
     state.habits = [habit()];
+  });
+
+  it('shows each rug in its own setting, falling back to night for anything unknown', () => {
+    expect([0, 1, 2, 3].map((scene) => sceneOf({ scene }))).toEqual(['night', 'dawn', 'garden', 'mountain']);
+    expect(sceneOf({ scene: 9 })).toBe('night');
+    expect(sceneOf({})).toBe('night');
   });
 
   it('fits the rug to the loom: knots as big as fit, the pattern never squashed', () => {
