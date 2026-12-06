@@ -12,8 +12,10 @@ let calls: { method: string; payload: any }[] = [];
 async function call(method: string, path: string, userId = 1, body?: unknown) {
   const auth = await signInitData({ id: userId }, TOKEN, Math.floor(NOW / 1000));
   const ctx = createExecutionContext();
+  const png = body instanceof Uint8Array;
   const res = await handleApi(new Request(`https://rug.example${path}`, {
-    method, headers: { 'X-Telegram-Init-Data': auth, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
+    method, headers: { 'X-Telegram-Init-Data': auth, 'content-type': png ? 'image/png' : 'application/json' },
+    body: (body === undefined ? undefined : png ? body : JSON.stringify(body)) as any,
   }), env as any, ctx, NOW);
   await waitOnExecutionContext(ctx);
   return res;
@@ -67,5 +69,45 @@ describe('sending my rug to a friend', () => {
     const habit = await makeHabit();
     await call('POST', `/api/habits/${habit.id}/checkins`, 1, { day: 1 });
     expect((await call('POST', `/api/habits/${habit.id}/share`, 2, {})).status).toBe(404);
+  });
+
+  /** The start of a PNG: its signature and a header saying how wide and tall it is. */
+  function pngOf(width: number, height: number, extra = 64): Uint8Array {
+    const b = new Uint8Array(33 + extra);
+    b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    new DataView(b.buffer).setUint32(16, width); new DataView(b.buffer).setUint32(20, height);
+    return b;
+  }
+
+  async function finishedRug() {
+    const habit = await makeHabit();
+    await call('POST', `/api/habits/${habit.id}/checkins`, 1, { day: 1 });
+    await env.DB.prepare("UPDATE habits SET status = 'finished', finished_at = 1 WHERE id = ?").bind(habit.id).run();
+    calls = [];
+    return habit;
+  }
+
+  it("sends the app's own picture of a finished rug when it comes with one", async () => {
+    const habit = await finishedRug();
+    const card = pngOf(1080, 1350);
+    const res = await call('POST', `/api/habits/${habit.id}/share`, 1, card);
+    expect(res.status).toBe(200);
+    const file = calls.find((c) => c.method === 'sendPhoto')!.payload.photo;
+    const sent = new Uint8Array(await new Response((file as any).fileData).arrayBuffer());
+    expect(Array.from(sent)).toEqual(Array.from(card));
+  });
+
+  it('refuses a picture that is not a share card, or a card for a rug still on the loom', async () => {
+    const habit = await finishedRug();
+    for (const bad of [pngOf(500, 500), new Uint8Array(100), pngOf(1080, 1350, 3 * 1024 * 1024)]) {
+      const res = await call('POST', `/api/habits/${habit.id}/share`, 1, bad);
+      expect(res.status).toBe(400);
+      expect((await res.json<any>()).error).toBe('image_invalid');
+    }
+    const weaving = await makeHabit();
+    await call('POST', `/api/habits/${weaving.id}/checkins`, 1, { day: 1 });
+    calls = [];
+    expect((await call('POST', `/api/habits/${weaving.id}/share`, 1, pngOf(1080, 1350))).status).toBe(409);
+    expect(calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(0);
   });
 });

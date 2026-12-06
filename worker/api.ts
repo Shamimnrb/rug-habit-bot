@@ -5,7 +5,7 @@ import { COLORWAYS, KINDS, type Lang } from '../shared/types';
 import { validateInitData } from './auth';
 import * as db from './db';
 import { adminStats, isAdmin } from './admin';
-import { prepareRugShare } from './share';
+import { isShareCard, prepareRugShare } from './share';
 import { getApi } from './telegram';
 import type { Env } from './env';
 import { habitFinishAt, nextReminderAt, rescheduleUser } from './schedule';
@@ -83,7 +83,10 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
   const method = request.method;
-  const body = method === 'POST' || method === 'PATCH' ? ((await request.json().catch(() => null)) as any) : null;
+  // A share card arrives as a picture; everything else as JSON.
+  const isPicture = request.headers.get('content-type')?.startsWith('image/png') ?? false;
+  const picture = isPicture && method === 'POST' ? new Uint8Array(await request.arrayBuffer()) : null;
+  const body = !isPicture && (method === 'POST' || method === 'PATCH') ? ((await request.json().catch(() => null)) as any) : null;
 
   if (parts[0] === 'me' && parts.length === 1) {
     if (method === 'GET') {
@@ -153,7 +156,11 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
     if (parts[2] === 'share' && parts.length === 3 && method === 'POST') {
       const view = (await habitView(env, id, user.tz, now))!;
       if (view.woven < 1) return error(409, 'nothing_woven');
-      return json({ id: await prepareRugShare(env, user.id, view, user.lang) });
+      if (picture) {
+        if (!isShareCard(picture)) return error(400, 'image_invalid');
+        if (view.status !== 'finished') return error(409, 'not_finished');
+      }
+      return json({ id: await prepareRugShare(env, user.id, view, user.lang, picture ?? undefined) });
     }
     if (parts[2] === 'checkins' && parts.length === 4 && method === 'DELETE') {
       const r = await setCheckin(env, user.id, id, Number(parts[3]), false, now);

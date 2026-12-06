@@ -11,6 +11,8 @@ import { go } from '../router';
 import { webApp } from '../telegram';
 import { sound } from '../sound';
 import { animations } from '../weave';
+import { celebration, drawGallery } from '../gallery';
+import { cards } from '../shareCard';
 
 const backIcon = () => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -51,9 +53,10 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   root.replaceChildren();
   const canvas = h('canvas', { 'aria-hidden': 'true', class: 'loom-canvas' });
   const g = sharpCanvas(canvas, STAGE_W, STAGE_H);
-  if (g) drawLoomStage(g, habit);
+  const finished = habit.status === 'finished';
+  if (g) { if (finished) drawGallery(g, habit); else drawLoomStage(g, habit); }
 
-  const firstOpen = habit.rows.indexOf('open') + 1;
+  const firstOpen = finished ? 0 : habit.rows.indexOf('open') + 1;
   const l = loomLayout(habit.days);
   const pointer = firstOpen
     ? h('div', { class: 'today-pointer', style: `top:${((dayTop(l, habit.days, firstOpen) + (l.rowH * l.k) / 2) / STAGE_H) * 100}%;left:${((l.x + l.w + 22) / STAGE_W) * 100}%` }, tr('today_marker'))
@@ -112,7 +115,11 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
       busy(true);
       status.textContent = '';
       try {
-        const { id } = await api.post<{ id: string }>(`/api/habits/${habit.id}/share`);
+        // The app draws the share card itself (fonts, gold, soft shadows); without a canvas the Worker paints a plain one.
+        const card = await cards.make(habit, lang()).catch(() => null);
+        const { id } = card
+          ? await api.upload<{ id: string }>(`/api/habits/${habit.id}/share`, card)
+          : await api.post<{ id: string }>(`/api/habits/${habit.id}/share`);
         tg.shareMessage(id, () => {});
       } catch {
         status.textContent = tr('err_generic');
@@ -125,6 +132,23 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   };
   if (habit.status === 'finished' && habit.woven >= 1) {
     buttons.push(h('button', { class: 'btn secondary', 'data-action': 'send-rug', onclick: () => void sendRug() }, tr('send_rug')));
+  }
+
+  // A finished rug hangs in the gallery. The first time it's seen, the lights come on and people clap; a tap plays it again.
+  const stage = h('section', { class: 'loom-stage', dir: 'ltr' }, canvas, pointer);
+  const message = finished ? h('p', { class: 'celebrate-msg' }, tr('celebrate_msg')) : null;
+  const celebrate = () => {
+    message?.classList.remove('shown');
+    const reveal = setTimeout(() => message?.classList.add('shown'), 1800);
+    return celebration.play(g, habit).then(() => { clearTimeout(reveal); message?.classList.add('shown'); });
+  };
+  if (finished) {
+    stage.classList.add('gallery');
+    stage.addEventListener('click', () => { sound.unlock(); void celebrate(); });
+    const key = `raj.celebrated.${habit.id}`;
+    let seen = false;
+    try { seen = localStorage.getItem(key) === '1'; localStorage.setItem(key, '1'); } catch { /* private mode: celebrate every time */ }
+    if (seen) message!.classList.add('shown'); else void celebrate();
   }
 
   const dayLine = habit.status === 'finished'
@@ -140,8 +164,9 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
     h('div', { class: 'heading' },
       h('div', { class: 'eyebrow' }, dayLine),
       h('h1', { dir: 'auto' }, habit.step)),
-    h('section', { class: 'loom-stage', dir: 'ltr' }, canvas, pointer),
+    stage,
     h('section', { class: 'panel' },
+      message,
       stats(habit),
       ...buttons,
       status,

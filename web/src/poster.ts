@@ -92,6 +92,55 @@ export function drawKnotRug(g: CanvasRenderingContext2D, rug: RugLike, ox: numbe
   }
 }
 
+export interface FineRugOptions { warp: string; fringe: string; fringeLen: number; shadow?: { color: string; blur: number; y: number } }
+
+/** A finished rug drawn finely, for the gallery and the shared picture: each knot a little soft lump of wool,
+ *  and any skipped row left as bare warp threads, so the gaps stay honest without dark bands. */
+export function drawFineRug(g: CanvasRenderingContext2D, rug: RugLike, ox: number, oy: number, k: number, o: FineRugOptions): void {
+  const grid = fullPattern(rug.days, rug.colorway);
+  const { rowH } = rugGeometry(rug.days);
+  const W = grid.w, H = grid.h;
+  const rowOf = (y: number) => Math.floor((H - 1 - y) / rowH) + 1;
+  // Runs of woven rows cast one shadow together.
+  if (o.shadow) {
+    g.save();
+    g.shadowColor = o.shadow.color; g.shadowBlur = o.shadow.blur; g.shadowOffsetY = o.shadow.y;
+    g.fillStyle = '#2a1512';
+    for (let y = 0; y < H;) {
+      if (rug.rows[rowOf(y) - 1] !== 'done') { y++; continue; }
+      let end = y;
+      while (end < H && rug.rows[rowOf(end) - 1] === 'done') end++;
+      g.fillRect(ox, oy + y * k, W * k, (end - y) * k);
+      y = end;
+    }
+    g.restore();
+  }
+  // The warp: one thread for every second knot, running the full length and out into the fringes.
+  const tw = Math.max(0.8, k * 0.22);
+  g.fillStyle = o.warp;
+  for (let x = 1; x < W; x += 2) g.fillRect(ox + x * k + k / 2 - tw / 2, oy - o.fringeLen, tw, H * k + o.fringeLen * 2);
+  for (let y = 0; y < H; y++) {
+    if (rug.rows[rowOf(y) - 1] !== 'done') continue;
+    for (let x = 0; x < W; x++) {
+      const px = ox + x * k, py = oy + y * k;
+      g.fillStyle = getColor(grid, x, y) ?? '#2a1512';
+      g.fillRect(px, py, k + 0.3, k + 0.3);
+      if (k >= 3) {
+        // Light catching the top of the knot, shade at its foot: wool, not tiles.
+        g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(px + k * 0.12, py + k * 0.1, k * 0.6, k * 0.3);
+        g.fillStyle = 'rgba(0,0,0,0.13)'; g.fillRect(px, py + k * 0.72, k, k * 0.28);
+      }
+    }
+  }
+  // Fringe ends, tied off.
+  g.fillStyle = o.fringe;
+  for (let x = 1; x < W; x += 2) {
+    const fx = ox + x * k + k / 2 - tw / 2;
+    g.fillRect(fx, oy - o.fringeLen, tw, o.fringeLen - 1);
+    g.fillRect(fx, oy + H * k + 1, tw, o.fringeLen - 1);
+  }
+}
+
 /** A pointed Persian arch: straight sides from `bottom` up to the springing line `sp`, meeting at `top`. */
 type ArchShape = 'pointed' | 'round' | 'onion';
 

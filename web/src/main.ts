@@ -3,6 +3,7 @@ import type { HabitView, UserView } from '../../shared/views';
 import { api, ApiError } from './api';
 import { applyLang, tr } from './lang';
 import { go, parseRoute, type Route } from './router';
+import { sound } from './sound';
 import { webApp } from './telegram';
 
 export const state: { user: UserView | null; habits: HabitView[] } = { user: null, habits: [] };
@@ -18,6 +19,9 @@ export async function refresh(): Promise<void> {
   state.habits = r.habits;
   applyLang(r.user.lang);
 }
+
+// Phones only let sound start from a tap: the first touch anywhere wakes the audio for the weaving and the applause.
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', () => sound.unlock(), { once: true, capture: true });
 
 export function render(): void {
   const root = document.getElementById('app');

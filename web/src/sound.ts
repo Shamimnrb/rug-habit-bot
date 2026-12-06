@@ -77,6 +77,26 @@ export const sound = {
     noise(a, t, 70, 'lowpass', 700, 1, 0.5);
     noise(a, t, 18, 'bandpass', 1500, 2, 0.15);
   },
+  /** A gallery spotlight switching on: a small dry click. */
+  lamp(): void {
+    const a = audio();
+    if (!a) return;
+    noise(a, a.currentTime, 12, 'highpass', 3000, 0.7, 0.25);
+    tone(a, a.currentTime, 1800, 0.04, 0.05);
+  },
+  /** Applause from a handful of people: each clap is a short bright burst, everyone at their own pace, swelling then fading. */
+  applause(seconds: number): void {
+    const a = audio();
+    if (!a) return;
+    const t0 = a.currentTime;
+    for (let p = 0; p < 6; p++) {
+      const pace = 0.17 + Math.random() * 0.08;
+      for (let at = Math.random() * 0.2; at < seconds; at += pace * (0.85 + Math.random() * 0.3)) {
+        const shape = Math.min(1, at / 0.4, (seconds - at) / 0.9);
+        noise(a, t0 + at, 22 + Math.random() * 14, 'bandpass', 1100 + Math.random() * 1300, 0.9, 0.09 * shape);
+      }
+    }
+  },
   /** The row is done: two warm plucked notes, like a santur. */
   finish(): void {
     const a = audio();

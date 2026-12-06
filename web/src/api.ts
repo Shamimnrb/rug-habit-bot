@@ -17,7 +17,16 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T;
 }
 
+/** Sends a picture as it is (used for the share card). */
+async function upload<T>(path: string, blob: Blob): Promise<T> {
+  const res = await fetch(path, { method: 'POST', headers: { 'X-Telegram-Init-Data': webApp()?.initData ?? '', 'Content-Type': 'image/png' }, body: blob });
+  const data: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? 'error');
+  return data as T;
+}
+
 export const api = {
+  upload,
   get: <T>(path: string) => call<T>('GET', path),
   post: <T>(path: string, body?: unknown) => call<T>('POST', path, body ?? {}),
   patch: <T>(path: string, body: unknown) => call<T>('PATCH', path, body),

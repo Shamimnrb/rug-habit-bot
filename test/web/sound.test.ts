@@ -93,4 +93,40 @@ describe('a drawing error mid-animation', () => {
     expect(finish).toHaveBeenCalled();
     vi.unstubAllGlobals();
   }, 2000);
+
+  it('ends a celebration on the lit gallery even if something fails along the way', async () => {
+    const { playCelebration } = await import('../../web/src/gallery');
+    (globalThis as any).Telegram = { WebApp: { initData: 'note', HapticFeedback: { impactOccurred() {} } } }; // no notificationOccurred
+    const ops: string[] = [];
+    const g = new Proxy({}, { get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : typeof k === 'string' && /^(fill|stroke|clear|begin|move|line|close|arc|ellipse|bezier|quadratic|save|restore)/.test(k) ? (...a: any[]) => ops.push(String(k)) : undefined), set: () => true }) as any;
+    let t = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => t);
+    vi.stubGlobal('requestAnimationFrame', (cb: (n: number) => void) => { t += 400; setTimeout(() => cb(t), 0); return 0; });
+    const rug = { days: 30, rows: Array(30).fill('done'), colorway: 'madder' } as any;
+    await expect(playCelebration(g, rug)).resolves.toBeUndefined();
+    expect(t).toBeGreaterThanOrEqual(4900);
+    vi.unstubAllGlobals();
+  });
+
+  it('makes applause from many small claps, and stays silent when sound is off', async () => {
+    vi.resetModules();
+    localStorage.clear();
+    const { sound } = await import('../../web/src/sound'); // a fresh copy, so no audio context is left over from other tests
+    const start = vi.fn();
+    (globalThis as any).AudioContext = class {
+      state = 'running'; currentTime = 0; sampleRate = 8000; destination = {};
+      resume() { return Promise.resolve(); }
+      createOscillator() { return { connect: (n: any) => n, start, stop() {}, frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, type: '' }; }
+      createGain() { return { connect: (n: any) => n, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } }; }
+      createBuffer(_c: number, n: number) { return { getChannelData: () => new Float32Array(n) }; }
+      createBufferSource() { return { connect: (n: any) => n, start, stop() {}, buffer: null }; }
+      createBiquadFilter() { return { connect: (n: any) => n, frequency: { setValueAtTime() {} }, Q: { setValueAtTime() {} }, type: '' }; }
+    };
+    sound.applause(3);
+    expect(start.mock.calls.length).toBeGreaterThan(40);
+    start.mockClear();
+    sound.setEnabled(false);
+    sound.applause(3); sound.lamp();
+    expect(start).not.toHaveBeenCalled();
+  });
 });

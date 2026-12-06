@@ -50,6 +50,10 @@ h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 32px; 
 .stat-label { font-size: 13px; color: var(--ink-soft); }
 .stat.madder .stat-num { color: var(--madder); }
 .stat.firuzeh .stat-num { color: var(--firuzeh); }
+.loom-stage.gallery { cursor: pointer; }
+.celebrate-msg { margin: 2px 8px 4px; text-align: center; font-family: var(--display); font-size: 21px; line-height: 1.35; color: var(--madder);
+  opacity: 0; transform: translateY(6px); transition: opacity 0.9s ease, transform 0.9s ease; }
+.celebrate-msg.shown { opacity: 1; transform: none; }
 .panel-times { text-align: center; font-size: 14px; color: var(--ink-soft); }
 
 /* My rugs: warm kraft, rugs hanging on a cord, hairline cards. */

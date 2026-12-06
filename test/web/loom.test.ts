@@ -4,6 +4,8 @@ import { rugLayout, sceneOf } from '../../web/src/poster';
 import { loomScreen, renderLoom } from '../../web/src/screens/loom';
 import { parseRoute } from '../../web/src/router';
 import { animations } from '../../web/src/weave';
+import { celebration } from '../../web/src/gallery';
+import { cards } from '../../web/src/shareCard';
 import { applyLang } from '../../web/src/lang';
 import { state } from '../../web/src/main';
 import { MESSAGES } from '../../shared/i18n';
@@ -181,5 +183,46 @@ describe('the loom screen', () => {
     await flush();
     expect(globalThis.fetch).not.toHaveBeenCalled();
     expect(root.querySelector('.loom-canvas')).toBeTruthy();
+  });
+
+  it('celebrates a finished rug in the gallery the first time it is opened, and again on a tap', async () => {
+    localStorage.clear();
+    const play = vi.spyOn(celebration, 'play').mockResolvedValue();
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit({ status: 'finished', finishedAt: 5, today: 30, todayRow: 0, yesterdayRow: 0, checkable: [], rows: habit().rows.map((r, i) => (i < 25 ? 'done' : 'gap')) as HabitView['rows'], woven: 25, gaps: 5, toGo: 0 }));
+    await flush();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('.celebrate-msg')!.textContent).toBe('Your patience and persistence made something beautiful. Something to be proud of.');
+    renderLoom(root, habit({ status: 'finished', finishedAt: 5, today: 30, todayRow: 0, yesterdayRow: 0, checkable: [], rows: habit().rows.map((r, i) => (i < 25 ? 'done' : 'gap')) as HabitView['rows'], woven: 25, gaps: 5, toGo: 0 }));
+    await flush();
+    expect(play).toHaveBeenCalledTimes(1);
+    root.querySelector<HTMLElement>('.loom-stage')!.click();
+    await flush();
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('never celebrates a rug still on the loom', async () => {
+    localStorage.clear();
+    const play = vi.spyOn(celebration, 'play').mockResolvedValue();
+    renderLoom(document.getElementById('app')!, habit());
+    await flush();
+    expect(play).not.toHaveBeenCalled();
+    expect(document.querySelector('.celebrate-msg')).toBeNull();
+  });
+
+  it('sends the share card picture the app drew, as a PNG', async () => {
+    (globalThis as any).Telegram.WebApp.shareMessage = vi.fn();
+    (globalThis as any).Telegram.WebApp.isVersionAtLeast = () => true;
+    const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+    vi.spyOn(cards, 'make').mockResolvedValue(blob);
+    vi.spyOn(celebration, 'play').mockResolvedValue();
+    const sent: any[] = [];
+    globalThis.fetch = vi.fn(async (url: any, init: any = {}) => { sent.push([init.method, String(url), init.headers['Content-Type'], init.body]); return Response.json({ id: 'prep-1' }); }) as any;
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit({ status: 'finished', finishedAt: 5, today: 30, todayRow: 0, yesterdayRow: 0, checkable: [], rows: habit().rows.map((r, i) => (i < 25 ? 'done' : 'gap')) as HabitView['rows'], woven: 25, gaps: 5, toGo: 0 }));
+    root.querySelector<HTMLButtonElement>('[data-action="send-rug"]')!.click();
+    await flush(); await flush(); await flush();
+    expect(sent).toEqual([['POST', '/api/habits/7/share', 'image/png', blob]]);
+    expect((globalThis as any).Telegram.WebApp.shareMessage).toHaveBeenCalledWith('prep-1', expect.any(Function));
   });
 });
