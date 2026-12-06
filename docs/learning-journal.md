@@ -119,3 +119,36 @@ We write the behaviour in **TypeScript** (JavaScript plus labels that catch mist
 **Why that split keeps it free.** Cloudflare's free plan counts how many times our Worker wakes and how much thinking it does each time. Because the heavy painting happens on the phone and the screens are plain files, the Worker only does small jobs: check the note, read or write a few rows, answer. The one heavier job, painting the PNG for the chat, takes about 3 milliseconds, well under the free plan's limit.
 
 **My rugs, New rug, Settings.** My rugs is the bazaar: up to three rugs hang from the rail (finished ones get their fringes tied). New rug asks for one small daily step, how many days (7 to 90), a reminder time, the colours and the kind of habit; inside Telegram the big button at the bottom says "Start weaving". Settings switches the language (the whole page flips), the time zone and the 23:00 last call.
+
+## 9. From a working bot to one you can share (6 December)
+
+Today the bot got a new look and a voice, and learned to find new people.
+
+**Saving your work: Git and GitHub.** Every change is saved as a **commit**: a snapshot with a short note, like "Name the habit in each rug picture". The commits live in a **repository** (the project's folder plus its whole history). GitHub keeps a copy online, so nothing is lost if this computer disappears. We worked on a side **branch** (`build/v1`), then **merged** it into `main`. `main` is now the one true version, and it's what runs on Cloudflare.
+
+**Changing the database without losing anything: migrations.** When rugs got their own settings (night, dawn, garden, mountain), the database needed a new column. You can't just redraw a table that already holds people's rugs. So each change is a small numbered file in `migrations/` ("add a `scene` column, give existing rugs their turns"). Cloudflare runs each file once, in order, and remembers which ones it has run. Today we wrote four: scenes, remembering each chat picture, invite codes, and who invited whom.
+
+**Secrets live outside the code.** The code is public on GitHub, so anything private stays out of it. The bot's password (`BOT_TOKEN`), the webhook secret and your Telegram ID (`ADMIN_ID`, which unlocks the dashboard) are stored as Cloudflare **secrets**. The code only says "use the secret called ADMIN_ID". It never knows the value.
+
+**Text that a person typed is never trusted as code.** Captions now show the habit in bold, using Telegram's small set of HTML tags (`<b>…</b>`). If someone names their habit `Tea & <cake>`, the `<` could be read as the start of a tag and break the message. So we **escape** it: `<` becomes `&lt;`, which Telegram shows as a plain `<`. There's a test for exactly that habit name.
+
+**Undo that cleans up after itself.** To delete a message later, you need its number. So when the bot sends a rug picture, it now writes the message's number next to that day's row. Undo the row, and the bot asks Telegram to delete that message. Telegram only lets bots delete their own messages for 48 hours. That's fine here, because undo is only possible today or yesterday.
+
+**The bot writes its own profile.** The description ("Raj by Raj. Do it small. Do it every day.") is now in the code, with a separate English version. When the bot is set up, it sends both to Telegram. One language can't quietly drift away from the other, and the text has a history like everything else.
+
+**Sharing a finished rug.** Telegram only lets a Mini App share a message the bot has prepared, containing a picture Telegram already has. So "Send my rug" works in three steps:
+1. The Worker uploads the rug quietly to your own chat, to get Telegram's copy, and deletes it right away.
+2. It prepares a message with that picture and a "Weave your own rug" button.
+3. Telegram opens its chat picker. Nothing is sent until you choose a chat.
+
+On older Telegram versions there's a plain link instead.
+
+**Invites, privately.** Each person gets a random 8-character code, made the first time it's needed. A link like `t.me/RajHabitBot?start=inv_…` carries it. Telegram user numbers aren't secret, but they aren't ours to put in links either, so the code stands in for you. When someone new taps Start, the bot reads the code, remembers who invited them, and thanks the inviter by the friend's first name. Only brand-new people count, and your own link counts for nothing.
+
+**Your dashboard, and only yours.** The dashboard page asks the Worker for numbers. Before answering, the Worker checks the signed note from Telegram: is this the person whose ID is stored in `ADMIN_ID`? Anyone else gets "403 Forbidden". The numbers are **aggregates** (totals and counts per day), and people appear only as #1, #2, … in the order they joined. Names, Telegram IDs and habit text never leave the database. That way you can see how the bot is used without reading anyone's habits.
+
+**The day's lesson: let the tests guard the door.** Once today, a test failed and I didn't notice. The commands were chained in a way that hid the failure, so the change went live with a bug: the weaving animation froze on some phones (the drawing tool it used doesn't exist everywhere). Two fixes came out of it:
+- The animation now stops cleanly if drawing ever fails, instead of freezing.
+- Every save and every deploy now runs behind `set -e`, a shell setting that stops everything the moment one step fails.
+
+By the end of the day there were 128 tests, and each change went live only after all of them passed.
