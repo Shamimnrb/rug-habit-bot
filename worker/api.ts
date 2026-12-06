@@ -3,6 +3,7 @@ import { localDate, isValidTimeZone } from '../shared/time';
 import { COLORWAYS, KINDS, type Lang } from '../shared/types';
 import { validateInitData } from './auth';
 import * as db from './db';
+import { getApi } from './telegram';
 import type { Env } from './env';
 import { habitFinishAt, nextReminderAt, rescheduleUser } from './schedule';
 import { toHabitView, toUserView, type HabitView } from './views';
@@ -27,16 +28,17 @@ export const checkinHooks: { onWoven: ((env: Env, userId: number, habit: HabitVi
 
 /** Shared by the app and the chat: weave (or undo) a day if its loom is still open. */
 export async function setCheckin(env: Env, userId: number, habitId: number, day: number, woven: boolean, now: number):
-  Promise<{ ok: true; habit: HabitView; newlyWoven: boolean } | { ok: false; status: number; code: string }> {
+  Promise<{ ok: true; habit: HabitView; newlyWoven: boolean; pictureMsgId?: number | null } | { ok: false; status: number; code: string }> {
   const user = await db.getUser(env.DB, userId);
   const row = await db.getHabit(env.DB, habitId);
   if (!user || !row || row.user_id !== userId) return { ok: false, status: 404, code: 'not_found' };
   const before = toHabitView(row, (await db.getCheckins(env.DB, [habitId])).get(habitId)!, user.tz, now);
   if (!Number.isInteger(day) || !before.checkable.includes(day)) return { ok: false, status: 409, code: 'day_closed' };
   let newlyWoven = false;
+  let pictureMsgId: number | null = null;
   if (woven) newlyWoven = await db.addCheckin(env.DB, habitId, day, now);
-  else await db.removeCheckin(env.DB, habitId, day);
-  return { ok: true, habit: (await habitView(env, habitId, user.tz, now))!, newlyWoven };
+  else pictureMsgId = await db.removeCheckin(env.DB, habitId, day);
+  return { ok: true, habit: (await habitView(env, habitId, user.tz, now))!, newlyWoven, pictureMsgId };
 }
 
 function parseNewHabit(b: any): { ok: true; v: { step: string; days: number; reminderMin: number; colorway: any; kind: any } } | { ok: false; code: string } {
@@ -107,6 +109,8 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
     if (parts[2] === 'checkins' && parts.length === 4 && method === 'DELETE') {
       const r = await setCheckin(env, user.id, id, Number(parts[3]), false, now);
       if (!r.ok) return error(r.status, r.code);
+      // The row is gone, so its picture in the chat goes too (Telegram may refuse after 48 hours; that's fine).
+      if (r.pictureMsgId) ctx.waitUntil(getApi(env).deleteMessage(user.id, r.pictureMsgId).then(() => {}, () => {}));
       return json(r.habit);
     }
   }

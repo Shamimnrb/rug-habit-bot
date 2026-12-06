@@ -17,12 +17,23 @@ export function appLink(env: Env, route: string): string {
   return `${env.APP_URL.replace(/\/$/, '')}/#/${route}`;
 }
 
-export async function sendRugPicture(env: Env, userId: number, habit: HabitView, caption: string, lang: Lang): Promise<void> {
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Sends the rug as a picture, captioned with the habit's name in bold so it's clear which rug it is. Returns the message id. */
+export async function sendRugPicture(env: Env, userId: number, habit: HabitView, line: string, lang: Lang): Promise<number> {
   const png = await encodePng(drawLoomPicture(habit.rows, habit.days, habit.colorway, habit.scene), PICTURE_SCALE);
-  await getApi(env).sendPhoto(userId, new InputFile(png, `rug-${habit.id}.png`), {
-    caption,
+  const msg = await getApi(env).sendPhoto(userId, new InputFile(png, `rug-${habit.id}.png`), {
+    caption: `<b>${escapeHtml(habit.step)}</b>\n${line}`,
+    parse_mode: 'HTML',
     reply_markup: new InlineKeyboard().webApp(t(lang, 'open_rug'), appLink(env, `rug/${habit.id}`)),
   });
+  return msg.message_id;
+}
+
+/** The picture for a newly woven row, remembered so undoing the row can take it away. */
+export async function sendRowPicture(env: Env, userId: number, habit: HabitView, day: number, lang: Lang): Promise<void> {
+  const msgId = await sendRugPicture(env, userId, habit, t(lang, 'row_woven', { day, days: habit.days }), lang);
+  await db.setCheckinPicture(env.DB, habit.id, day, msgId);
 }
 
 export function reminderKeyboard(env: Env, lang: Lang, items: { habit: Pick<HabitView, 'id' | 'step'>; day: number; yesterday: boolean }[]): InlineKeyboard {
@@ -70,9 +81,9 @@ function createBot(env: Env, now: number): Bot {
       await ctx.answerCallbackQuery();
       return;
     }
-    const caption = t(lang, 'row_woven', { day: Number(ctx.match[2]) });
-    await ctx.answerCallbackQuery({ text: caption });
-    await sendRugPicture(env, ctx.from.id, r.habit, caption, lang);
+    const day = Number(ctx.match[2]);
+    await ctx.answerCallbackQuery({ text: t(lang, 'row_woven', { day, days: r.habit.days }) });
+    await sendRowPicture(env, ctx.from.id, r.habit, day, lang);
     await afterWoven.run(env, ctx.from.id, r.habit, now);
   });
 

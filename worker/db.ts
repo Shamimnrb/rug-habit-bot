@@ -102,8 +102,14 @@ export async function addCheckin(db: D1Database, habitId: number, day: number, a
   return r.meta.changes > 0;
 }
 
-export async function removeCheckin(db: D1Database, habitId: number, day: number): Promise<void> {
-  await db.prepare('DELETE FROM checkins WHERE habit_id = ? AND day = ?').bind(habitId, day).run();
+/** Returns the chat picture sent for that row, if there was one, so it can be taken away too. */
+export async function removeCheckin(db: D1Database, habitId: number, day: number): Promise<number | null> {
+  const r = await db.prepare('DELETE FROM checkins WHERE habit_id = ? AND day = ? RETURNING msg_id').bind(habitId, day).first<{ msg_id: number | null }>();
+  return r?.msg_id ?? null;
+}
+
+export async function setCheckinPicture(db: D1Database, habitId: number, day: number, msgId: number): Promise<void> {
+  await db.prepare('UPDATE checkins SET msg_id = ? WHERE habit_id = ? AND day = ?').bind(msgId, habitId, day).run();
 }
 
 export async function setHabitSchedule(db: D1Database, id: number, nextReminderAt: number | null, finishAt: number): Promise<void> {

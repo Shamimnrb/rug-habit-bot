@@ -30,13 +30,22 @@ const from = (id: number, language_code = 'en') => ({ id, is_bot: false, first_n
 const callback = (userId: number, data: string) =>
   update({ callback_query: { id: String(Math.random()), from: from(userId), chat_instance: '1', data, message: { message_id: 5, date: 0, chat: { id: userId, type: 'private' } } } });
 
-async function makeHabit(userId = 1) {
+async function makeHabit(userId = 1, step = 'Read 10 pages') {
   const auth = await signInitData({ id: userId }, TOKEN, Math.floor(NOW / 1000));
   const req = new Request('https://rug.example/api/habits', {
     method: 'POST', headers: { 'X-Telegram-Init-Data': auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ step: 'Read 10 pages', days: 30, reminder: '08:00', colorway: 'madder', kind: 'reading' }),
+    body: JSON.stringify({ step, days: 30, reminder: '08:00', colorway: 'madder', kind: 'reading' }),
   });
   return { habit: await (await handleApi(req, env as any, createExecutionContext(), NOW)).json<any>(), auth };
+}
+
+async function undo(habitId: number, day: number, auth: string) {
+  const ctx = createExecutionContext();
+  const res = await handleApi(new Request(`https://rug.example/api/habits/${habitId}/checkins/${day}`, {
+    method: 'DELETE', headers: { 'X-Telegram-Init-Data': auth },
+  }), env as any, ctx, NOW);
+  await waitOnExecutionContext(ctx);
+  return res;
 }
 
 describe('bot', () => {
@@ -44,7 +53,7 @@ describe('bot', () => {
     calls = [];
     telegramTestHooks.transformers = [async (_prev, method, payload) => {
       calls.push({ method, payload });
-      return { ok: true, result: method === 'sendPhoto' || method === 'sendMessage' ? { message_id: 1 } : true } as any;
+      return { ok: true, result: method === 'sendPhoto' ? { message_id: 42 } : method === 'sendMessage' ? { message_id: 1 } : true } as any;
     }];
     await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM users;');
     await env.DB.prepare("INSERT INTO users (id, lang, tz, tz_set, created_at) VALUES (1, 'en', ?, 1, 0)").bind(TZ).run();
@@ -64,7 +73,8 @@ describe('bot', () => {
     await send(callback(1, `c:${habit.id}:1`));
     const photos = calls.filter((c) => c.method === 'sendPhoto');
     expect(photos).toHaveLength(1);
-    expect(photos[0].payload.caption).toBe('Row 1 woven.');
+    expect(photos[0].payload.caption).toBe('<b>Read 10 pages</b>\nRow 1 of 30 woven.');
+    expect(photos[0].payload.parse_mode).toBe('HTML');
     const file = photos[0].payload.photo as InputFile;
     const bytes = new Uint8Array(await new Response((file as any).fileData).arrayBuffer());
     expect(Array.from(bytes.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
@@ -99,6 +109,46 @@ describe('bot', () => {
     const photos = calls.filter((c) => c.method === 'sendPhoto');
     expect(photos).toHaveLength(1);
     expect(photos[0].payload.chat_id).toBe(1);
+  });
+
+  it('names the habit safely in the caption, whatever the weaver typed', async () => {
+    const { habit } = await makeHabit(1, 'Tea & <cake>');
+    await send(callback(1, `c:${habit.id}:1`));
+    expect(calls.find((c) => c.method === 'sendPhoto')!.payload.caption).toBe('<b>Tea &amp; &lt;cake&gt;</b>\nRow 1 of 30 woven.');
+  });
+
+  it('takes the picture away when a row woven from the chat is undone', async () => {
+    const { habit, auth } = await makeHabit();
+    await send(callback(1, `c:${habit.id}:1`));
+    await undo(habit.id, 1, auth);
+    const del = calls.filter((c) => c.method === 'deleteMessage');
+    expect(del).toHaveLength(1);
+    expect(del[0].payload).toMatchObject({ chat_id: 1, message_id: 42 });
+  });
+
+  it('takes the picture away when a row woven in the app is undone', async () => {
+    expect(worker).toBeDefined();
+    const { habit, auth } = await makeHabit();
+    const ctx = createExecutionContext();
+    await handleApi(new Request(`https://rug.example/api/habits/${habit.id}/checkins`, {
+      method: 'POST', headers: { 'X-Telegram-Init-Data': auth, 'content-type': 'application/json' }, body: JSON.stringify({ day: 1 }),
+    }), env as any, ctx, NOW);
+    await waitOnExecutionContext(ctx);
+    await undo(habit.id, 1, auth);
+    expect(calls.filter((c) => c.method === 'deleteMessage').map((c) => c.payload.message_id)).toEqual([42]);
+  });
+
+  it('undoes quietly when the picture is already gone', async () => {
+    const { habit, auth } = await makeHabit();
+    await send(callback(1, `c:${habit.id}:1`));
+    telegramTestHooks.transformers = [async (_p, method, payload) => {
+      calls.push({ method, payload });
+      if (method === 'deleteMessage') return { ok: false, error_code: 400, description: 'Bad Request: message to delete not found' } as any;
+      return { ok: true, result: true } as any;
+    }];
+    const res = await undo(habit.id, 1, auth);
+    expect(res.status).toBe(200);
+    expect(await env.DB.prepare('SELECT count(*) AS n FROM checkins').first<any>()).toEqual({ n: 0 });
   });
 
   it('refuses webhook calls without the secret', async () => {

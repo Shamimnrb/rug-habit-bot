@@ -120,7 +120,7 @@ describe('the clock', () => {
     expect((await db.getHabit(env.DB, id))!.status).toBe('finished');
     const photos = calls.filter((c) => c.method === 'sendPhoto');
     expect(photos).toHaveLength(1);
-    expect(photos[0].payload.caption).toBe('1 of 7 rows woven. Here\'s your rug.');
+    expect(photos[0].payload.caption).toMatch(/\n1 of 7 rows woven\. Here's your rug\.$/);
     await runCron(env as any, at('2026-12-08', 12, 1));
     expect(calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(1);
   });
@@ -146,6 +146,6 @@ describe('the clock', () => {
     await handleTelegram(req, env as any, ctx, at('2026-12-05', 20));
     await waitOnExecutionContext(ctx);
     expect((await db.getHabit(env.DB, id))!.status).toBe('finished');
-    expect(calls.filter((c) => c.method === 'sendPhoto').map((c) => c.payload.caption)).toEqual(['Row 7 woven.', "1 of 7 rows woven. Here's your rug."]);
+    expect(calls.filter((c) => c.method === 'sendPhoto').map((c) => c.payload.caption)).toEqual([`<b>Read 10 pages</b>\nRow 7 of 7 woven.`, `<b>Read 10 pages</b>\n1 of 7 rows woven. Here's your rug.`]);
   });
 });

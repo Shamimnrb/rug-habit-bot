@@ -45,7 +45,7 @@ export async function finishRug(env: Env, habitId: number, now: number): Promise
   const view = (await habitView(env, habitId, user.tz, now))!;
   if (!user.blocked) {
     await forUser(env, user.id, now, () =>
-      sendRugPicture(env, user.id, view, t(user.lang, 'finished', { woven: view.woven, days: view.days }), user.lang));
+      sendRugPicture(env, user.id, view, t(user.lang, 'finished', { woven: view.woven, days: view.days }), user.lang).then(() => {}));
   }
   return true;
 }

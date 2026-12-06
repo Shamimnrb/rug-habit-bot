@@ -3,8 +3,8 @@ import { MESSAGES, faDigits, formatDate, t } from '../../shared/i18n';
 
 describe('i18n', () => {
   it('fills variables and uses Persian digits in Persian', () => {
-    expect(t('fa', 'row_woven', { day: 12 })).toBe('رج ۱۲ بافته شد.');
-    expect(t('en', 'row_woven', { day: 12 })).toBe('Row 12 woven.');
+    expect(t('fa', 'row_woven', { day: 12, days: 30 })).toBe('رج ۱۲ از ۳۰ بافته شد.');
+    expect(t('en', 'row_woven', { day: 12, days: 30 })).toBe('Row 12 of 30 woven.');
   });
   it('has every key in both languages', () => {
     expect(Object.keys(MESSAGES.fa).sort()).toEqual(Object.keys(MESSAGES.en).sort());

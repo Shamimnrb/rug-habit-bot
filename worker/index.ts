@@ -1,7 +1,6 @@
 // The Worker's front door: every event Cloudflare wakes us for arrives here.
-import { t } from '../shared/i18n';
 import { checkinHooks, handleApi } from './api';
-import { afterWoven, handleSetup, handleTelegram, sendRugPicture } from './bot';
+import { afterWoven, handleSetup, handleTelegram, sendRowPicture } from './bot';
 import { runCron } from './cron';
 import * as db from './db';
 import appPage from '../web/dist/app.html';
@@ -10,7 +9,7 @@ import type { Env } from './env';
 // A row woven in the app also sends the rug picture to the chat, so both always match.
 checkinHooks.onWoven.push(async (env, userId, habit, day, now) => {
   const lang = (await db.getUser(env.DB, userId))?.lang ?? 'en';
-  await sendRugPicture(env, userId, habit, t(lang, 'row_woven', { day }), lang);
+  await sendRowPicture(env, userId, habit, day, lang);
   await afterWoven.run(env, userId, habit, now);
 });
 

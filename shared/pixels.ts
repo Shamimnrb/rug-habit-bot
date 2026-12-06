@@ -202,7 +202,7 @@ function drawSetting(g: PixelGrid, scene: number, W: number, floor: number): voi
   const bird = () => BIRD.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') set(g, cx - 7 + x, archTop - 10 + y, ch === '1' ? ink(0.6) : SAFFRON); }));
   const treeH = Math.min(130, floor - 90);
   if (scene === 1) {
-    pomegranate(g, 12, floor, Math.min(100, floor - 100)); pomegranate(g, W - 13, floor, Math.min(80, floor - 110));
+    pomegranate(g, 16, floor, Math.min(100, floor - 100)); pomegranate(g, W - 16, floor, Math.min(80, floor - 110));
     circle(g, cx, top + 44, 10, mix(SAFFRON, PAPER, 0.9));
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, r1 = i % 2 ? 17 : 20; line(g, cx + Math.cos(a) * 13, top + 44 + Math.sin(a) * 13, cx + Math.cos(a) * r1, top + 44 + Math.sin(a) * r1, mix(SAFFRON, PAPER, 0.55)); }
     for (const [x, y] of [[cx - 52, top + 34], [cx - 38, top + 44]]) { line(g, x - 5, y - 2, x, y, ink(0.5)); line(g, x, y, x + 5, y - 2, ink(0.5)); }
