@@ -1,6 +1,6 @@
 // Works out the next moment something must happen: a reminder, the 23:00 last call, a rug finishing.
 // We store these moments in the database so the clock only has to ask "what is due now?".
-import { finishAt } from '../shared/rules';
+import { finishAt, parseSchedule } from '../shared/rules';
 import { nextOccurrence } from '../shared/time';
 import * as db from './db';
 
@@ -14,8 +14,8 @@ export function nextLastCallAt(tz: string, after: number): number {
   return nextOccurrence(tz, LAST_CALL_MINUTES, after);
 }
 
-export function habitFinishAt(h: Pick<db.HabitRow, 'id' | 'days' | 'start_date'>, tz: string): number {
-  return finishAt({ id: h.id, days: h.days, startDate: h.start_date, checkins: new Set() }, tz);
+export function habitFinishAt(h: Pick<db.HabitRow, 'id' | 'days' | 'start_date'> & { schedule?: string }, tz: string): number {
+  return finishAt({ id: h.id, days: h.days, startDate: h.start_date, checkins: new Set(), schedule: parseSchedule(h.schedule) }, tz);
 }
 
 export async function rescheduleHabit(d: D1Database, h: db.HabitRow, tz: string, now: number): Promise<void> {

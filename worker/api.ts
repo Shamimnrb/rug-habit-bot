@@ -1,5 +1,6 @@
 // The API: the addresses the in-app screen calls to read and change your rugs.
-import { localDate, isValidTimeZone } from '../shared/time';
+import { changeWeekdays, DAILY, isWeekdayMask, parseSchedule } from '../shared/rules';
+import { addDays, localDate, isValidTimeZone } from '../shared/time';
 import { COLORWAYS, KINDS, type Lang } from '../shared/types';
 import { validateInitData } from './auth';
 import * as db from './db';
@@ -47,16 +48,31 @@ export async function setCheckin(env: Env, userId: number, habitId: number, day:
   return { ok: true, habit: (await habitView(env, habitId, user.tz, now))!, newlyWoven, pictureMsgId };
 }
 
-function parseNewHabit(b: any): { ok: true; v: { step: string; days: number; reminderMin: number; colorway: any; kind: any } } | { ok: false; code: string } {
-  const step = typeof b?.step === 'string' ? b.step.trim() : '';
+type Parsed<T> = { ok: true; v: T } | { ok: false; code: string };
+
+function parseStep(v: unknown): Parsed<string> {
+  const step = typeof v === 'string' ? v.trim() : '';
   if (!step) return { ok: false, code: 'step_required' };
   if (Array.from(step).length > MAX_STEP_CHARS) return { ok: false, code: 'step_too_long' };
+  return { ok: true, v: step };
+}
+
+function parseReminder(v: unknown): Parsed<number> {
+  const m = typeof v === 'string' ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(v) : null;
+  return m ? { ok: true, v: Number(m[1]) * 60 + Number(m[2]) } : { ok: false, code: 'reminder_invalid' };
+}
+
+function parseNewHabit(b: any): Parsed<{ step: string; days: number; reminderMin: number; colorway: any; kind: any; weekdays: number }> {
+  const step = parseStep(b?.step);
+  if (!step.ok) return step;
   if (!Number.isInteger(b.days) || b.days < 7 || b.days > 90) return { ok: false, code: 'days_out_of_range' };
-  const m = typeof b.reminder === 'string' ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(b.reminder) : null;
-  if (!m) return { ok: false, code: 'reminder_invalid' };
+  const reminder = parseReminder(b.reminder);
+  if (!reminder.ok) return reminder;
   if (!COLORWAYS.includes(b.colorway)) return { ok: false, code: 'colorway_invalid' };
   if (!KINDS.includes(b.kind)) return { ok: false, code: 'kind_invalid' };
-  return { ok: true, v: { step, days: b.days, reminderMin: Number(m[1]) * 60 + Number(m[2]), colorway: b.colorway, kind: b.kind } };
+  const weekdays = b.weekdays === undefined ? DAILY : b.weekdays;
+  if (!isWeekdayMask(weekdays)) return { ok: false, code: 'weekdays_invalid' };
+  return { ok: true, v: { step: step.v, days: b.days, reminderMin: reminder.v, colorway: b.colorway, kind: b.kind, weekdays } };
 }
 
 export async function handleApi(request: Request, env: Env, ctx: ExecutionContext, now = Date.now()): Promise<Response> {
@@ -96,17 +112,34 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       const p = parseNewHabit(body);
       if (!p.ok) return error(400, p.code);
       const start = localDate(user.tz, now);
+      const schedule = p.v.weekdays === DAILY ? '' : JSON.stringify([{ from: start, mask: p.v.weekdays }]);
       const id = await db.insertHabit(env.DB, {
         user_id: user.id, step: p.v.step, days: p.v.days, start_date: start, reminder_min: p.v.reminderMin,
-        colorway: p.v.colorway, kind: p.v.kind, created_at: now,
+        colorway: p.v.colorway, kind: p.v.kind, created_at: now, schedule,
         next_reminder_at: nextReminderAt(user.tz, p.v.reminderMin, now),
-        finish_at: habitFinishAt({ id: 0, days: p.v.days, start_date: start }, user.tz),
+        finish_at: habitFinishAt({ id: 0, days: p.v.days, start_date: start, schedule }, user.tz),
       });
       return json(await habitView(env, id, user.tz, now), 201);
     }
     const id = Number(parts[1]);
     const row = Number.isInteger(id) ? await db.getHabit(env.DB, id) : null;
     if (!row || row.user_id !== user.id) return error(404, 'not_found');
+    if (parts.length === 2 && method === 'PATCH') {
+      // Edit: the name any time; the reminder and the weekdays only while the rug is on the loom.
+      const patch: db.HabitPatch = {};
+      if (body?.step !== undefined) { const s = parseStep(body.step); if (!s.ok) return error(400, s.code); patch.step = s.v; }
+      if (body?.reminder !== undefined) { const r = parseReminder(body.reminder); if (!r.ok) return error(400, r.code); patch.reminder_min = r.v; }
+      if (body?.weekdays !== undefined) {
+        if (!isWeekdayMask(body.weekdays)) return error(400, 'weekdays_invalid');
+        // New days start tomorrow, so today's row and every row before it stay where they were.
+        patch.schedule = JSON.stringify(changeWeekdays(parseSchedule(row.schedule), row.start_date, addDays(localDate(user.tz, now), 1), body.weekdays));
+      }
+      if (row.status !== 'weaving' && (patch.reminder_min !== undefined || patch.schedule !== undefined)) return error(409, 'finished');
+      if (patch.schedule !== undefined) patch.finish_at = habitFinishAt({ ...row, schedule: patch.schedule }, user.tz);
+      if (patch.reminder_min !== undefined && !user.blocked) patch.next_reminder_at = nextReminderAt(user.tz, patch.reminder_min, now);
+      await db.updateHabit(env.DB, id, patch);
+      return json(await habitView(env, id, user.tz, now));
+    }
     if (parts.length === 2 && method === 'DELETE') {
       await db.softDeleteHabit(env.DB, id);
       return new Response(null, { status: 204 });

@@ -32,9 +32,12 @@ export interface HabitRow {
   created_at: number;
   finished_at: number | null;
   deleted: number;
+  /** Which weekdays it's woven on, as JSON (see shared/rules parseSchedule). Empty = every day. */
+  schedule: string;
 }
 
-export type NewHabit = Pick<HabitRow, 'user_id' | 'step' | 'days' | 'start_date' | 'reminder_min' | 'colorway' | 'kind' | 'next_reminder_at' | 'finish_at' | 'created_at'>;
+export type NewHabit = Pick<HabitRow, 'user_id' | 'step' | 'days' | 'start_date' | 'reminder_min' | 'colorway' | 'kind' | 'next_reminder_at' | 'finish_at' | 'created_at'> & { schedule?: string };
+export type HabitPatch = Partial<Pick<HabitRow, 'step' | 'reminder_min' | 'schedule' | 'next_reminder_at' | 'finish_at'>>;
 export type UserPatch = Partial<Pick<User, 'lang' | 'tz' | 'tz_set' | 'last_call' | 'blocked' | 'next_lastcall_at'>>;
 
 export async function upsertUser(db: D1Database, id: number, lang: Lang, now: number): Promise<void> {
@@ -98,11 +101,17 @@ async function leastUsedScene(db: D1Database, userId: number): Promise<number> {
 export async function insertHabit(db: D1Database, h: NewHabit): Promise<number> {
   const scene = await leastUsedScene(db, h.user_id);
   const r = await db
-    .prepare(`INSERT INTO habits (user_id, step, days, start_date, reminder_min, colorway, kind, next_reminder_at, finish_at, created_at, scene)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-    .bind(h.user_id, h.step, h.days, h.start_date, h.reminder_min, h.colorway, h.kind, h.next_reminder_at, h.finish_at, h.created_at, scene)
+    .prepare(`INSERT INTO habits (user_id, step, days, start_date, reminder_min, colorway, kind, next_reminder_at, finish_at, created_at, scene, schedule)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+    .bind(h.user_id, h.step, h.days, h.start_date, h.reminder_min, h.colorway, h.kind, h.next_reminder_at, h.finish_at, h.created_at, scene, h.schedule ?? '')
     .first<{ id: number }>();
   return r!.id;
+}
+
+export async function updateHabit(db: D1Database, id: number, patch: HabitPatch): Promise<void> {
+  const keys = Object.keys(patch) as (keyof HabitPatch)[];
+  if (!keys.length) return;
+  await db.prepare(`UPDATE habits SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...keys.map((k) => patch[k] ?? null), id).run();
 }
 
 export async function getHabit(db: D1Database, id: number): Promise<HabitRow | null> {

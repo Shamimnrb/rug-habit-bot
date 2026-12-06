@@ -24,9 +24,9 @@ export function orderRugs(habits: HabitView[]): HabitView[] {
 
 function rugItem(rug: HabitView): HTMLAnchorElement {
   const finished = rug.status === 'finished';
-  const todayOpen = !finished && rug.today >= 1 && rug.today <= rug.days && rug.rows[rug.today - 1] === 'open';
+  const todayOpen = !finished && rug.todayRow > 0 && rug.rows[rug.todayRow - 1] === 'open';
   const time = lang() === 'fa' ? faDigits(rug.reminder) : rug.reminder;
-  const meta = finished ? tr('finished_meta', { days: rug.days, woven: rug.woven }) : tr('card_meta', { day: Math.min(rug.today, rug.days), days: rug.days, time });
+  const meta = finished ? tr('finished_meta', { days: rug.days, woven: rug.woven }) : tr('card_meta', { day: Math.max(1, Math.min(rug.today, rug.days)), days: rug.days, time });
   return h('a', { class: 'rug-item', href: `#/rug/${rug.id}` },
     h('span', { class: 'thumb' }, rugThumb(rug, 30, 46, 'mini-rug', true)),
     h('span', { class: 'rug-text' },

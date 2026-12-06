@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkableDays, finishAt, isFinished, rowStatuses, summary, type HabitCore } from '../../shared/rules';
+import { checkableDays, DAILY, finishAt, isFinished, rowDates, rowPlace, rowStatuses, summary, type HabitCore } from '../../shared/rules';
 import { zonedTimeToUtc } from '../../shared/time';
 
 const TZ = 'Asia/Tehran';
@@ -37,5 +37,52 @@ describe('rug rules', () => {
   });
   it('summarises woven, gaps and rows to go', () => {
     expect(summary(['done', 'gap', 'open', 'future'])).toEqual({ woven: 1, gaps: 1, toGo: 2 });
+  });
+});
+
+// Weekday bits follow JavaScript's day numbers: Sunday 0 … Saturday 6. 1 December 2026 is a Tuesday.
+const SAT = 1 << 6, MON = 1 << 1, WED = 1 << 3;
+const weekly = (checkins: number[], days = 7, schedule = [{ from: '2026-12-01', mask: SAT | MON | WED }]): HabitCore =>
+  ({ ...habit(checkins, days), schedule });
+
+describe('rugs that are not woven every day', () => {
+  it('puts one row on each chosen weekday, starting from the first one on or after the start', () => {
+    expect(rowDates(weekly([])).slice(0, 4)).toEqual(['2026-12-02', '2026-12-05', '2026-12-07', '2026-12-09']);
+    expect(rowDates(weekly([]))).toHaveLength(7);
+  });
+
+  it('treats a rug with no schedule as every day', () => {
+    expect(rowDates(habit([], 3))).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+    expect(DAILY).toBe(127);
+  });
+
+  it('has nothing to weave on a rest day, except yesterday\'s row until noon', () => {
+    const thuMorning = at('2026-12-03', 10);
+    expect(checkableDays(weekly([]), TZ, thuMorning)).toEqual([1]);
+    expect(rowPlace(weekly([]), TZ, thuMorning)).toEqual({ reached: 1, todayRow: 0, yesterdayRow: 1 });
+    expect(checkableDays(weekly([]), TZ, at('2026-12-03', 13))).toEqual([]);
+    expect(rowStatuses(weekly([]), TZ, at('2026-12-03', 13)).slice(0, 2)).toEqual(['gap', 'future']);
+  });
+
+  it('opens the row on its own day and never counts rest days as gaps', () => {
+    const sat = at('2026-12-05', 9);
+    expect(rowPlace(weekly([1]), TZ, sat)).toEqual({ reached: 2, todayRow: 2, yesterdayRow: 0 });
+    expect(checkableDays(weekly([1]), TZ, sat)).toEqual([2]);
+    expect(summary(rowStatuses(weekly([1]), TZ, sat))).toEqual({ woven: 1, gaps: 0, toGo: 6 });
+  });
+
+  it('knows how far along it is before the first row', () => {
+    expect(rowPlace(weekly([]), TZ, at('2026-12-01', 9))).toEqual({ reached: 0, todayRow: 0, yesterdayRow: 0 });
+  });
+
+  it('finishes at noon the day after its last row', () => {
+    const last = rowDates(weekly([])).at(-1)!;
+    expect(last).toBe('2026-12-16');
+    expect(finishAt(weekly([]), TZ)).toBe(at('2026-12-17', 12));
+  });
+
+  it('keeps past rows where they were when the days change, and follows the new days after', () => {
+    const changed = weekly([], 5, [{ from: '2026-12-01', mask: SAT | MON | WED }, { from: '2026-12-06', mask: DAILY }]);
+    expect(rowDates(changed)).toEqual(['2026-12-02', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08']);
   });
 });

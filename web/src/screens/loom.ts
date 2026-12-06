@@ -19,6 +19,13 @@ const backIcon = () => {
   return s;
 };
 
+const pencilIcon = () => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('width', '20'); s.setAttribute('height', '20'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+  return s;
+};
+
 const local = (s: string) => (lang() === 'fa' ? faDigits(s) : s);
 
 function replaceHabit(next: HabitView): void {
@@ -53,9 +60,10 @@ export function renderLoom(root: HTMLElement, habit: HabitView): void {
     : null;
 
   const status = h('p', { class: 'error', role: 'status', 'aria-live': 'polite' });
-  const todayRow = habit.today >= 1 && habit.today <= habit.days ? habit.rows[habit.today - 1] : null;
-  const yesterday = habit.today - 1;
-  const yesterdayOpen = habit.checkable.includes(yesterday) && habit.rows[yesterday - 1] === 'open';
+  // Rows are numbered by weaving day: on a rest day there is no row for today.
+  const todayRow = habit.todayRow ? habit.rows[habit.todayRow - 1] : null;
+  const yesterday = habit.yesterdayRow;
+  const yesterdayOpen = !!yesterday && habit.checkable.includes(yesterday) && habit.rows[yesterday - 1] === 'open';
 
   const buttons: HTMLButtonElement[] = [];
   const busy = (on: boolean) => buttons.forEach((b) => (b.disabled = on));
@@ -79,7 +87,7 @@ export function renderLoom(root: HTMLElement, habit: HabitView): void {
     if (!(await confirmUndo())) return;
     busy(true);
     try {
-      const next = await api.del<HabitView>(`/api/habits/${habit.id}/checkins/${habit.today}`);
+      const next = await api.del<HabitView>(`/api/habits/${habit.id}/checkins/${habit.todayRow}`);
       replaceHabit(next);
       renderLoom(root, next);
     } catch (e) {
@@ -88,8 +96,8 @@ export function renderLoom(root: HTMLElement, habit: HabitView): void {
     }
   };
 
-  if (habit.status === 'weaving' && todayRow === 'open' && habit.checkable.includes(habit.today)) {
-    buttons.push(h('button', { class: 'btn', 'data-action': 'weave-today', onclick: () => void weave(habit.today) }, tr('weave_today')));
+  if (habit.status === 'weaving' && todayRow === 'open' && habit.checkable.includes(habit.todayRow)) {
+    buttons.push(h('button', { class: 'btn', 'data-action': 'weave-today', onclick: () => void weave(habit.todayRow) }, tr('weave_today')));
   } else if (habit.status === 'weaving' && todayRow === 'done') {
     buttons.push(h('button', { class: 'btn done', 'data-action': 'undo-today', onclick: () => void undo() }, tr('today_woven')));
   }
@@ -121,12 +129,13 @@ export function renderLoom(root: HTMLElement, habit: HabitView): void {
 
   const dayLine = habit.status === 'finished'
     ? tr('finished_meta', { days: habit.days, woven: habit.woven })
-    : tr('day_of', { day: Math.min(habit.today, habit.days), days: habit.days });
+    : tr('day_of', { day: Math.max(1, Math.min(habit.today, habit.days)), days: habit.days }) + (habit.todayRow ? '' : ` · ${tr('rest_day')}`);
 
   root.append(
     h('header', { class: 'topbar' },
       h('button', { class: 'icon-btn flip', 'aria-label': tr('my_rugs'), onclick: () => go('rugs') }, backIcon()),
       h('span', { class: 'brand' }, habit.status === 'finished' ? tr('finished_tag') : tr('workshop')),
+      h('a', { class: 'icon-btn', href: `#/rug/${habit.id}/edit`, 'aria-label': tr('edit') }, pencilIcon()),
     ),
     h('div', { class: 'heading' },
       h('div', { class: 'eyebrow' }, dayLine),

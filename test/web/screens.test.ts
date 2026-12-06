@@ -5,12 +5,14 @@ import { state } from '../../web/src/main';
 import { renderRugs } from '../../web/src/screens/rugs';
 import { renderNewRug } from '../../web/src/screens/newRug';
 import { renderSettings } from '../../web/src/screens/settings';
+import { renderEditRug } from '../../web/src/screens/editRug';
+import { parseRoute } from '../../web/src/router';
 
 function habit(id: number, over: Partial<HabitView> = {}): HabitView {
   const rows = Array.from({ length: 21 }, (_, i) => (i < 5 ? 'done' : i === 5 ? 'open' : 'future')) as HabitView['rows'];
   return {
     id, step: `Rug ${id}`, days: 21, startDate: '2026-12-01', reminder: '08:00', colorway: 'madder', kind: 'reading',
-    status: 'weaving', today: 6, rows, checkable: [6], woven: 5, gaps: 0, toGo: 16, finishedAt: null, scene: 0, ...over,
+    status: 'weaving', today: 6, todayRow: 6, yesterdayRow: 5, weekdays: 127, rows, checkable: [6], woven: 5, gaps: 0, toGo: 16, finishedAt: null, scene: 0, ...over,
   };
 }
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -103,10 +105,84 @@ describe('the other screens', () => {
     root.querySelector<HTMLFormElement>('form')!.requestSubmit();
     await flush(); await flush();
     expect(calls.filter((c) => c.method === 'POST')).toEqual([
-      { method: 'POST', url: '/api/habits', body: { step: 'Read 10 pages', days: 21, reminder: '08:00', colorway: 'firuzeh', kind: 'movement' } },
+      { method: 'POST', url: '/api/habits', body: { step: 'Read 10 pages', days: 21, reminder: '08:00', colorway: 'firuzeh', kind: 'movement', weekdays: 127 } },
     ]);
     expect(location.hash).toBe('#/rug/42');
     expect(state.habits.map((x) => x.id)).toContain(42);
+  });
+
+  it('chooses the weaving days: every day to start with, at least one day always', async () => {
+    renderNewRug(root);
+    const days = [...root.querySelectorAll<HTMLInputElement>('input[name="weekday"]')];
+    expect(days.map((d) => d.closest('label')!.textContent)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(days.every((d) => d.checked)).toBe(true);
+    const step = root.querySelector<HTMLInputElement>('[name="step"]')!;
+    step.value = 'Run';
+    step.dispatchEvent(new Event('input', { bubbles: true }));
+    for (const d of days) if (!['Mon', 'Wed', 'Sat'].includes(d.closest('label')!.textContent!)) d.click();
+    root.querySelector<HTMLFormElement>('form')!.requestSubmit();
+    await flush(); await flush();
+    expect(calls.find((c) => c.method === 'POST')!.body.weekdays).toBe(2 | 8 | 64);
+    renderNewRug(root);
+    for (const d of root.querySelectorAll<HTMLInputElement>('input[name="weekday"]')) d.click();
+    expect(root.querySelector<HTMLButtonElement>('[type="submit"]')!.disabled).toBe(true);
+    expect(root.querySelector('.weekdays-hint')!.textContent).toBe('Pick at least one day.');
+  });
+
+  it('starts the Persian week on Saturday', () => {
+    applyLang('fa');
+    renderNewRug(root);
+    expect([...root.querySelectorAll('input[name="weekday"]')].map((d) => d.closest('label')!.textContent)).toEqual(['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']);
+  });
+
+  it('edits a rug: its name, reminder and weaving days', async () => {
+    expect(parseRoute('#/rug/7/edit')).toEqual({ screen: 'edit', id: 7 });
+    state.habits = [habit(7, { weekdays: 2 | 8 | 64, reminder: '20:00' })];
+    globalThis.fetch = vi.fn(async (url: any, init: any = {}) => {
+      calls.push({ method: init.method, url: String(url), body: init.body ? JSON.parse(init.body) : null });
+      return Response.json(habit(7, { step: 'Run 3 km', reminder: '07:15', weekdays: 2 | 64 }));
+    }) as any;
+    renderEditRug(root, 7);
+    const name = root.querySelector<HTMLInputElement>('[name="step"]')!;
+    expect(name.value).toBe('Rug 7');
+    expect(root.querySelector<HTMLInputElement>('[name="reminder"]')!.value).toBe('20:00');
+    expect([...root.querySelectorAll<HTMLInputElement>('input[name="weekday"]:checked')].map((d) => d.closest('label')!.textContent)).toEqual(['Mon', 'Wed', 'Sat']);
+    expect(root.textContent).toContain('New days start tomorrow.');
+    name.value = 'Run 3 km';
+    root.querySelector<HTMLInputElement>('[name="reminder"]')!.value = '07:15';
+    root.querySelector<HTMLInputElement>('input[name="weekday"][value="3"]')!.click(); // Wednesday off
+    root.querySelector<HTMLFormElement>('form')!.requestSubmit();
+    await flush(); await flush();
+    expect(calls).toEqual([{ method: 'PATCH', url: '/api/habits/7', body: { step: 'Run 3 km', reminder: '07:15', weekdays: 2 | 64 } }]);
+    expect(state.habits[0].step).toBe('Run 3 km');
+    expect(location.hash).toBe('#/rug/7');
+  });
+
+  it('lets a finished rug only be renamed', () => {
+    state.habits = [habit(7, { status: 'finished', finishedAt: 5 })];
+    renderEditRug(root, 7);
+    expect(root.querySelector('[name="step"]')).toBeTruthy();
+    expect(root.querySelector('[name="reminder"]')).toBeNull();
+    expect(root.querySelector('input[name="weekday"]')).toBeNull();
+  });
+
+  it('deletes a rug only after asking', async () => {
+    state.habits = [habit(7), habit(8)];
+    const answers = [false, true];
+    (globalThis as any).Telegram.WebApp.showConfirm = vi.fn((msg: string, cb: (ok: boolean) => void) => cb(answers.shift()!));
+    globalThis.fetch = vi.fn(async (url: any, init: any = {}) => { calls.push({ method: init.method, url: String(url), body: null }); return new Response(null, { status: 204 }); }) as any;
+    renderEditRug(root, 7);
+    const del = root.querySelector<HTMLButtonElement>('[data-action="delete"]')!;
+    expect(del.textContent).toBe('Delete this rug');
+    del.click();
+    await flush();
+    expect(calls).toEqual([]);
+    del.click();
+    await flush(); await flush();
+    expect((globalThis as any).Telegram.WebApp.showConfirm).toHaveBeenCalledWith("Delete this rug? This can't be undone.", expect.any(Function));
+    expect(calls).toEqual([{ method: 'DELETE', url: '/api/habits/7', body: null }]);
+    expect(state.habits.map((x) => x.id)).toEqual([8]);
+    expect(location.hash).toBe('#/rugs');
   });
 
   it('switches the whole app to Persian, right to left', async () => {

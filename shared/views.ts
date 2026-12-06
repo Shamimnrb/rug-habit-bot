@@ -8,6 +8,10 @@ export interface HabitView {
   woven: number; gaps: number; toGo: number; finishedAt: number | null;
   /** Which setting the rug is shown in (see SCENES). */
   scene: number;
+  /** Weekdays it's woven on now, as bits (Sunday 0 … Saturday 6); 127 = every day. */
+  weekdays: number;
+  /** Today's row number, or 0 on a rest day; yesterday's row number, or 0. `today` counts rows whose day has come. */
+  todayRow: number; yesterdayRow: number;
 }
 
 export interface UserView {

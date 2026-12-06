@@ -126,4 +126,61 @@ describe('Mini App API', () => {
     expect((await call('DELETE', `/api/habits/${h.id}`)).status).toBe(204);
     expect((await call('GET', '/api/me')).json.habits).toEqual([]);
   });
+
+  // 5 December 2026 is a Saturday. Weekday bits: Sunday 0 … Saturday 6.
+  const MON = 1 << 1, WED = 1 << 3;
+
+  it('creates a rug woven on chosen weekdays, with nothing to weave on a rest day', async () => {
+    const r = await call('POST', '/api/habits', { ...valid, weekdays: MON | WED });
+    expect(r.status).toBe(201);
+    expect(r.json).toMatchObject({ weekdays: MON | WED, todayRow: 0, yesterdayRow: 0, today: 0, checkable: [], woven: 0, gaps: 0 });
+    expect((await call('POST', `/api/habits/${r.json.id}/checkins`, { day: 1 })).status).toBe(409);
+    expect((await call('POST', '/api/habits', valid)).json).toMatchObject({ weekdays: 127, todayRow: 1, today: 1 });
+  });
+
+  it('refuses a rug with no weekdays or nonsense days', async () => {
+    for (const weekdays of [0, 128, 'mon', 1.5]) {
+      const r = await call('POST', '/api/habits', { ...valid, weekdays });
+      expect(r.status).toBe(400);
+      expect(r.json.error).toBe('weekdays_invalid');
+    }
+  });
+
+  it('renames a rug and moves its reminder', async () => {
+    const h = (await call('POST', '/api/habits', valid)).json;
+    const r = await call('PATCH', `/api/habits/${h.id}`, { step: '  Read 20 pages ', reminder: '21:30' });
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ step: 'Read 20 pages', reminder: '21:30' });
+    const row = await env.DB.prepare('SELECT next_reminder_at FROM habits WHERE id = ?').bind(h.id).first<any>();
+    expect(row.next_reminder_at).toBe(zonedTimeToUtc(TZ, '2026-12-05', 21 * 60 + 30));
+  });
+
+  it('changes the weekdays from tomorrow on, keeping the rows already woven', async () => {
+    const h = (await call('POST', '/api/habits', valid)).json;
+    await call('POST', `/api/habits/${h.id}/checkins`, { day: 1 });
+    const r = await call('PATCH', `/api/habits/${h.id}`, { weekdays: MON });
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ weekdays: MON, woven: 1, todayRow: 1, rows: expect.arrayContaining(['done']) });
+    expect(r.json.rows[0]).toBe('done');
+    // Row 1 stays today (Saturday); rows 2–30 fall on the 29 Mondays from 7 December, the last on 21 June 2027.
+    const row = await env.DB.prepare('SELECT finish_at FROM habits WHERE id = ?').bind(h.id).first<any>();
+    expect(row.finish_at).toBe(zonedTimeToUtc(TZ, '2027-06-22', 12 * 60));
+  });
+
+  it('checks every edit and only lets the owner make it', async () => {
+    const h = (await call('POST', '/api/habits', valid)).json;
+    expect((await call('PATCH', `/api/habits/${h.id}`, { step: '   ' })).json.error).toBe('step_required');
+    expect((await call('PATCH', `/api/habits/${h.id}`, { step: 'x'.repeat(81) })).json.error).toBe('step_too_long');
+    expect((await call('PATCH', `/api/habits/${h.id}`, { reminder: '25:00' })).json.error).toBe('reminder_invalid');
+    expect((await call('PATCH', `/api/habits/${h.id}`, { weekdays: 0 })).json.error).toBe('weekdays_invalid');
+    expect((await call('PATCH', `/api/habits/${h.id}`, { step: 'Mine now' }, auth2)).status).toBe(404);
+    expect((await call('GET', '/api/me')).json.habits[0].step).toBe('Read 10 pages');
+  });
+
+  it('lets a finished rug be renamed, but not rescheduled', async () => {
+    const h = (await call('POST', '/api/habits', valid)).json;
+    await env.DB.prepare("UPDATE habits SET status = 'finished', finished_at = 1 WHERE id = ?").bind(h.id).run();
+    expect((await call('PATCH', `/api/habits/${h.id}`, { step: 'Read, done' })).status).toBe(200);
+    expect((await call('PATCH', `/api/habits/${h.id}`, { weekdays: MON })).json.error).toBe('finished');
+  });
 });

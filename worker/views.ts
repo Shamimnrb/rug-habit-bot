@@ -1,6 +1,5 @@
 // Turns a database row into what the screens and the bot need: the rug's rows and counts, worked out for "now".
-import { checkableDays, rowStatuses, summary } from '../shared/rules';
-import { dayNumber, localDate } from '../shared/time';
+import { checkableDays, currentWeekdays, parseSchedule, rowPlace, rowStatuses, summary } from '../shared/rules';
 import type { HabitView, UserView } from '../shared/views';
 import type { HabitRow, User } from './db';
 
@@ -9,13 +8,15 @@ export type { HabitView, UserView };
 export const minutesToHHMM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 export function toHabitView(row: HabitRow, checkins: Set<number>, tz: string, now: number): HabitView {
-  const core = { id: row.id, days: row.days, startDate: row.start_date, checkins };
+  const schedule = parseSchedule(row.schedule);
+  const core = { id: row.id, days: row.days, startDate: row.start_date, checkins, schedule };
   const rows = rowStatuses(core, tz, now);
+  const place = rowPlace(core, tz, now);
   const finished = row.status === 'finished';
   return {
     id: row.id, step: row.step, days: row.days, startDate: row.start_date, reminder: minutesToHHMM(row.reminder_min),
     colorway: row.colorway, kind: row.kind, status: row.status,
-    today: dayNumber(row.start_date, localDate(tz, now)),
+    today: place.reached, todayRow: place.todayRow, yesterdayRow: place.yesterdayRow, weekdays: currentWeekdays(schedule),
     rows: finished ? rows.map((r) => (r === 'done' ? 'done' : 'gap')) : rows,
     checkable: finished ? [] : checkableDays(core, tz, now),
     ...summary(finished ? rows.map((r) => (r === 'done' ? 'done' : 'gap')) : rows),

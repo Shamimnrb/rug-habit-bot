@@ -8,6 +8,7 @@ import { tr } from '../lang';
 import { state } from '../main';
 import { rugThumb } from '../poster';
 import { go } from '../router';
+import { weekdayPicker } from '../weekdays';
 
 const PRESETS = [21, 30, 40, 66];
 const MAX_STEP = 80;
@@ -24,12 +25,14 @@ export function renderNewRug(root: HTMLElement): void {
   const reminder = h('input', { name: 'reminder', type: 'time', value: '08:00', required: true });
   const status = h('p', { class: 'error', role: 'status', 'aria-live': 'polite' });
   const submit = h('button', { class: 'btn', type: 'submit' }, tr('start_weaving'));
+  const weekdays = weekdayPicker(127);
 
   const radio = (name: string, value: string, checked: boolean, ...label: (Node | string)[]) =>
     h('label', { class: `choice ${name}-choice` }, h('input', { type: 'radio', name, value, checked }), ...label);
 
   const form = h('form', { class: 'panel form', novalidate: true },
     h('label', { class: 'field' }, h('span', {}, tr('step_label')), step, count),
+    weekdays.field,
     h('fieldset', { class: 'field' }, h('legend', {}, tr('days_label')),
       h('div', { class: 'choices' }, ...PRESETS.map((n) => radio('days', String(n), n === 30, tr('days_value', { n }))), custom),
       hint),
@@ -44,7 +47,7 @@ export function renderNewRug(root: HTMLElement): void {
 
   const picked = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value;
   const days = () => (custom.value !== '' ? Number(custom.value) : Number(picked('days')));
-  const values = () => ({ step: step.value.trim(), days: days(), reminder: reminder.value, colorway: picked('colorway')!, kind: picked('kind')! });
+  const values = () => ({ step: step.value.trim(), days: days(), reminder: reminder.value, colorway: picked('colorway')!, kind: picked('kind')!, weekdays: weekdays.value() });
 
   const update = () => {
     const v = values();
@@ -52,7 +55,7 @@ export function renderNewRug(root: HTMLElement): void {
     count.textContent = tr('step_count', { n: stepLen });
     const daysOk = Number.isInteger(v.days) && v.days >= 7 && v.days <= 90;
     hint.textContent = daysOk ? '' : tr('days_hint');
-    const ok = stepLen > 0 && stepLen <= MAX_STEP && daysOk && /^\d\d:\d\d$/.test(v.reminder);
+    const ok = stepLen > 0 && stepLen <= MAX_STEP && daysOk && v.weekdays > 0 && /^\d\d:\d\d$/.test(v.reminder);
     submit.disabled = !ok;
     return ok;
   };

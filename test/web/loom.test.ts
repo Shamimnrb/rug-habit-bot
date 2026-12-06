@@ -11,7 +11,7 @@ function habit(over: Partial<HabitView> = {}): HabitView {
   const rows = Array.from({ length: 30 }, (_, i) => (i < 11 ? 'done' : i === 11 ? 'open' : 'future')) as HabitView['rows'];
   return {
     id: 7, step: 'Read 10 pages', days: 30, startDate: '2026-11-24', reminder: '20:00', colorway: 'madder', kind: 'reading',
-    status: 'weaving', today: 12, rows, checkable: [12], woven: 11, gaps: 0, toGo: 19, finishedAt: null, scene: 0, ...over,
+    status: 'weaving', today: 12, todayRow: 12, yesterdayRow: 11, weekdays: 127, rows, checkable: [12], woven: 11, gaps: 0, toGo: 19, finishedAt: null, scene: 0, ...over,
   };
 }
 
@@ -135,5 +135,21 @@ describe('the loom screen', () => {
     const root = document.getElementById('app')!;
     renderLoom(root, habit());
     expect(root.querySelector('[data-action="send-rug"]')).toBeNull();
+  });
+
+  it('rests on a day the rug is not woven, still offering yesterday until noon', () => {
+    const root = document.getElementById('app')!;
+    // Woven Sat · Mon · Wed: 11 rows reached, the 11th was yesterday and is still open; today is a rest day.
+    const rows = habit().rows.map((r, i) => (i < 10 ? 'done' : i === 10 ? 'open' : 'future')) as HabitView['rows'];
+    renderLoom(root, habit({ weekdays: 2 | 8 | 64, today: 11, todayRow: 0, yesterdayRow: 11, rows, checkable: [11] }));
+    expect(root.querySelector('[data-action="weave-today"]')).toBeNull();
+    expect(root.querySelector('.eyebrow')!.textContent).toBe('Row 11 of 30 · rest day');
+    expect(root.querySelector('[data-action="weave-yesterday"]')).toBeTruthy();
+  });
+
+  it('opens the editor from the loom', () => {
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit());
+    expect(root.querySelector('a[href="#/rug/7/edit"]')!.getAttribute('aria-label')).toBe('Edit');
   });
 });

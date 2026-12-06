@@ -49,6 +49,18 @@ describe('the clock', () => {
     expect(buttons.map((b: any) => b.callback_data)).toHaveLength(2);
   });
 
+  it('stays quiet on a rest day and reminds again on the next weaving day', async () => {
+    await user(1);
+    // Mondays only (bit 1); 5 December 2026 is a Saturday.
+    const id = await habit(1, { start_date: '2026-12-05', schedule: JSON.stringify([{ from: '2026-12-05', mask: 2 }]) } as any);
+    await runCron(env as any, at('2026-12-05', 8));
+    expect(calls.filter((c) => c.method === 'sendMessage')).toHaveLength(0);
+    await db.setHabitSchedule(env.DB, id, at('2026-12-07', 8), at('2027-03-01', 12));
+    await runCron(env as any, at('2026-12-07', 8));
+    const data = calls.find((c) => c.method === 'sendMessage')!.payload.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data).filter(Boolean);
+    expect(data).toEqual([`c:${id}:1`]);
+  });
+
   it('adds a yesterday button while yesterday is still open', async () => {
     await user(1);
     const id = await habit(1);

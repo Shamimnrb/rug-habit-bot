@@ -5,9 +5,11 @@ import { renderNewRug } from './screens/newRug';
 import { renderRugs } from './screens/rugs';
 import { renderSettings } from './screens/settings';
 import { renderDashboard } from './screens/dashboard';
+import { renderEditRug } from './screens/editRug';
 
 screens.rugs = (root) => renderRugs(root);
 screens.loom = (root, route) => { if (route.screen === 'loom') loomScreen(root, route.id); };
 screens.new = (root) => renderNewRug(root);
 screens.settings = (root) => renderSettings(root);
 screens.dashboard = (root) => renderDashboard(root);
+screens.edit = (root, route) => { if (route.screen === 'edit') renderEditRug(root, route.id); };

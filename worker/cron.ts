@@ -34,7 +34,7 @@ async function forUser(env: Env, userId: number, now: number, send: () => Promis
 
 /** Rows still waiting: today's, and yesterday's while it can still be woven (until noon). */
 function openItems(h: HabitView) {
-  return h.checkable.filter((d) => h.rows[d - 1] === 'open').map((day) => ({ habit: h, day, yesterday: day < h.today }));
+  return h.checkable.filter((d) => h.rows[d - 1] === 'open').map((day) => ({ habit: h, day, yesterday: day !== h.todayRow }));
 }
 
 /** Finish a rug exactly once and send the finished picture. */
