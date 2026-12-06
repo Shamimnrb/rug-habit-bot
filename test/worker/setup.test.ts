@@ -41,6 +41,8 @@ describe('connecting the bot to Telegram', () => {
     expect(main).toContain('Raj by Raj. Do it small. Do it every day.');
     expect(main).toContain('رج به رج.');
     expect(main).toContain('@shamimnrb');
+    expect(main).toContain('یک رج به قالیت اضافه می‌شه');
+    expect(main).toContain('کمکت کنه');
     expect(main.length).toBeLessThanOrEqual(512);
     // No older per-language text may hide it.
     expect(desc.filter((c) => c.payload.language_code).map((c) => [c.payload.language_code, c.payload.description])).toEqual([['en', ''], ['fa', '']]);

@@ -116,11 +116,12 @@ export async function handleTelegram(request: Request, env: Env, _ctx: Execution
 /** The text on the bot's profile in Telegram: what people read before they press Start. */
 export const BOT_DESCRIPTION = `Raj by Raj. Do it small. Do it every day.
 رج به رج.
-کوچیک انجامش بده. ولی هرروز انجامش بده.
+کوچیک انجامش بده. ولی هر روز انجامش بده.
 ------------------------------
-این مینی اپ فقط قراره یک همراه ساده باشه که کمک کنی عادت های جدید بسازی. اگر ایده ای داری برای بهتر کردنش بهم پیام بده. @shamimnrb`;
+هر روز که کارت رو انجام بدی، یک رج به قالیت اضافه می‌شه.
+این مینی‌اپ فقط قراره یک همراه ساده باشه که کمکت کنه عادت‌های جدید بسازی. اگر ایده‌ای برای بهتر کردنش داری، بهم پیام بده. @shamimnrb`;
 export const BOT_SHORT_DESCRIPTION = `Raj by Raj. Do it small. Do it every day.
-رج به رج. کوچیک انجامش بده. ولی هرروز انجامش بده.`;
+رج به رج. کوچیک انجامش بده. ولی هر روز انجامش بده.`;
 
 export async function handleSetup(request: Request, env: Env): Promise<Response> {
   if (request.headers.get('X-Setup-Secret') !== env.WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
