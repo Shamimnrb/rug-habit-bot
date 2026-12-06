@@ -419,22 +419,25 @@ export function drawWeaver(g: CanvasRenderingContext2D, l: LoomLayout, rowY: num
     for (let x = cx - 30; x <= cx + 30; x += 4) g.fillRect(x, handY + 2, 1.5, 6);
   }
   // The headscarf: round over her head, its folded point hanging down her back.
-  const scarf = new Path2D();
-  scarf.moveTo(cx, headY - 14);
-  scarf.bezierCurveTo(cx + 13, headY - 14, cx + 15, headY - 2, cx + 14, headY + 8);
-  scarf.quadraticCurveTo(cx + 18, sh, cx + 21, sh + 4);
-  scarf.lineTo(cx, sh + 36);
-  scarf.lineTo(cx - 21, sh + 4);
-  scarf.quadraticCurveTo(cx - 18, sh, cx - 14, headY + 8);
-  scarf.bezierCurveTo(cx - 15, headY - 2, cx - 13, headY - 14, cx, headY - 14);
-  g.fillStyle = MADDER; g.fill(scarf);
-  g.save(); g.clip(scarf);
+  const scarf = () => {
+    g.beginPath();
+    g.moveTo(cx, headY - 14);
+    g.bezierCurveTo(cx + 13, headY - 14, cx + 15, headY - 2, cx + 14, headY + 8);
+    g.quadraticCurveTo(cx + 18, sh, cx + 21, sh + 4);
+    g.lineTo(cx, sh + 36);
+    g.lineTo(cx - 21, sh + 4);
+    g.quadraticCurveTo(cx - 18, sh, cx - 14, headY + 8);
+    g.bezierCurveTo(cx - 15, headY - 2, cx - 13, headY - 14, cx, headY - 14);
+    g.closePath();
+  };
+  scarf(); g.fillStyle = MADDER; g.fill();
+  g.save(); g.clip();
   g.fillStyle = 'rgba(240,228,201,0.9)';
   for (let y = headY - 10, row = 0; y < sh + 36; y += 7, row++) for (let x = cx - 24 + (row % 2) * 3.5; x < cx + 24; x += 7) {
     g.beginPath(); g.arc(x, y, 0.9, 0, Math.PI * 2); g.fill();
   }
   g.restore();
-  g.strokeStyle = 'rgba(28,35,80,0.5)'; g.lineWidth = 1; g.stroke(scarf);
+  scarf(); g.strokeStyle = 'rgba(28,35,80,0.5)'; g.lineWidth = 1; g.stroke();
   // A saffron border along the scarf's two lower edges.
   g.strokeStyle = SAFFRON; g.lineWidth = 1.4;
   g.beginPath(); g.moveTo(cx - 20, sh + 5); g.lineTo(cx, sh + 34); g.lineTo(cx + 20, sh + 5); g.stroke();

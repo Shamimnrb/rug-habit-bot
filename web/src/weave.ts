@@ -20,6 +20,9 @@ export async function playWeave(g: CanvasRenderingContext2D | null, habit: Habit
     await new Promise<void>((resolve) => {
       const start = performance.now();
       const frame = (now: number) => {
+        try { step(now); } catch { resolve(); } // a drawing error must never leave the button stuck
+      };
+      const step = (now: number) => {
         const t = now - start;
         const p = Math.min(1, Math.max(0, (t - ENTER) / (TIE - ENTER)));
         const cols = Math.round(p * RUG_WIDTH);

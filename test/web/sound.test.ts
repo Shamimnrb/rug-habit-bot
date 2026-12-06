@@ -82,3 +82,15 @@ describe('the weaving animation', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('a drawing error mid-animation', () => {
+  it('ends the animation instead of freezing the button, and still closes the row with its note', async () => {
+    const finish = vi.spyOn(sound, 'finish').mockImplementation(() => {});
+    vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => setTimeout(() => cb(performance.now()), 0));
+    const g: any = new Proxy({}, { get: (_t, k) => (k === 'clearRect' ? () => { throw new Error('boom'); } : () => g), set: () => true });
+    const habit = { days: 30, rows: Array(30).fill('future'), colorway: 'madder', scene: 0 } as unknown as HabitView;
+    await expect(playWeave(g, habit, 1)).resolves.toBeUndefined();
+    expect(finish).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  }, 2000);
+});
