@@ -152,3 +152,31 @@ On older Telegram versions there's a plain link instead.
 - Every save and every deploy now runs behind `set -e`, a shell setting that stops everything the moment one step fails.
 
 By the end of the day there were 128 tests, and each change went live only after all of them passed.
+
+## 10. Rewards, rhythms and pictures (6 December, later)
+
+After the bot learned to find people, it learned to reward them: a gallery for a finished rug, a moment at the halfway row, and rugs that don't have to be woven every day.
+
+**Rugs that rest on some days: storing a rule, not a list.** "Mondays, Wednesdays and Fridays" is stored as a 7-bit number, one bit per weekday (Sunday is bit 0, Saturday bit 6). Every day is 127, all seven bits on. A rug keeps a short list of `{from, mask}` pieces: "from this date, these weekdays". Changing the days adds a new piece starting tomorrow, so the rows already woven never move. From that list the code works out which date each row belongs to. "Row 12" means the 12th weaving day, not the 12th calendar day.
+
+**One rule, one place.** "Is this the halfway row?" is needed in two places: the app (to play the moment) and the Worker (to add the cheer to the chat picture). The rule is written once, in `shared/rules.ts`, and both sides use it. If the two sides each had their own copy, one day they would disagree. It's the same reason the rug's colours and patterns live in `shared/`.
+
+**Animations are a timeline.** The gallery and the halfway moment are not videos. They're drawn about 60 times a second with `requestAnimationFrame`. Each frame asks "how many milliseconds since the start?" and draws everything for that moment: lamps on at 500 ms, applause from 1700 ms, the last petal landing by 6400 ms. Because every frame is worked out from the clock, a slow phone skips frames but never falls behind.
+
+**Sound made on the spot.** There are no sound files. The applause is six "people", each clapping at their own pace. Every clap is a tiny burst of noise through a filter, and the volume swells and fades. The santur notes are sine and triangle waves that fade like a plucked string. Phones only allow sound to start from a tap, so the app wakes the sound system on your first tap anywhere.
+
+**Never trust what arrives from outside.** The share card is drawn by the app on your phone, then sent to the Worker as a PNG. Anyone could send the Worker any file, so it checks before passing it to Telegram:
+- the file starts with the PNG signature
+- its header says exactly 1080×1350
+- it's under 3 MB
+- the rug is really finished
+
+Anything else gets "400" or "409", and nothing is sent.
+
+**Pictures inside the program.** Your three painted frames needed a home on the internet. Cloudflare has a separate "static files" service, but its upload uses a one-time key, and this work environment's proxy replaces every key with its own, so the upload was refused. So the pictures now travel inside the Worker itself, as raw bytes (a **Data module**), the same way the app page already does. That adds 550 KB, still far under the free 3 MB limit. A picture can still fail to load on a weak connection, so the app waits up to 8 seconds and then shows the simpler drawn gallery. The screen is never left empty.
+
+**Test first, watch it fail.** Most changes today started with a test that described the wish, for example "with four rugs, the hall scrolls and all four hang on the cord". The test was run before any code existed, and it failed. Then came the code, until it passed. Seeing the test fail first proves it can actually catch the problem. The test browser can't load real pictures or play sound, so tests swap those parts for stand-ins ("pretend the frame loaded") and check everything else for real. By the end there were 170 tests.
+
+**Two lessons in care.**
+- **A missing piece stopped the show.** In the test browser, the finished-rug gallery stayed dark. The code called Telegram's "success vibration", which doesn't exist on every phone. The error quietly ended the animation before the lights came on. The fix has two parts. Call it only if it exists (`notificationOccurred?.()`). And if anything goes wrong mid-animation, draw the finished, lit picture anyway.
+- **Look before you delete.** While moving your three frames to a new folder, one combined command "moved" them in a way that silently did nothing, and the next step deleted the old folder with the pictures inside. The originals were still in the upload folder, so nothing was lost. Since then, I check that a move really happened before removing anything.
