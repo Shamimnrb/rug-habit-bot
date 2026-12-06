@@ -1,30 +1,26 @@
 // "A new rug": the daily step, how many days, the reminder time, the colours and the kind of habit.
 import type { MessageKey } from '../../../shared/i18n';
-import { createGrid, drawRug } from '../../../shared/pixels';
 import { COLORWAYS, KINDS } from '../../../shared/types';
 import type { HabitView } from '../../../shared/views';
 import { api, ApiError } from '../api';
 import { h } from '../dom';
 import { tr } from '../lang';
 import { state } from '../main';
-import { gridToCanvas } from '../paint';
+import { rugThumb } from '../poster';
 import { go } from '../router';
 
 const PRESETS = [21, 30, 40, 66];
 const MAX_STEP = 80;
 
 function miniRug(colorway: (typeof COLORWAYS)[number]): HTMLElement {
-  const grid = createGrid(52, 90);
-  drawRug(grid, 0, 89, 30, Array(30).fill('done'), colorway);
-  const c = gridToCanvas(grid);
-  return c ? Object.assign(c, { className: 'mini-rug' }) : h('span', { class: 'mini-rug' });
+  return rugThumb({ days: 30, rows: Array(30).fill('done'), colorway }, 34, 58, 'mini-rug');
 }
 
 export function renderNewRug(root: HTMLElement): void {
   const step = h('input', { name: 'step', type: 'text', dir: 'auto', maxlength: String(MAX_STEP), placeholder: tr('step_placeholder'), autocomplete: 'off', required: true });
-  const count = h('span', { class: 'label counter', 'aria-live': 'polite' }, tr('step_count', { n: 0 }));
+  const count = h('span', { class: 'counter', 'aria-live': 'polite' }, tr('step_count', { n: 0 }));
   const custom = h('input', { name: 'custom-days', type: 'number', min: '7', max: '90', inputmode: 'numeric', placeholder: tr('days_custom'), 'aria-label': tr('days_custom') });
-  const hint = h('p', { class: 'days-hint label' });
+  const hint = h('p', { class: 'days-hint' });
   const reminder = h('input', { name: 'reminder', type: 'time', value: '08:00', required: true });
   const status = h('p', { class: 'error', role: 'status', 'aria-live': 'polite' });
   const submit = h('button', { class: 'btn', type: 'submit' }, tr('start_weaving'));
@@ -39,7 +35,7 @@ export function renderNewRug(root: HTMLElement): void {
       hint),
     h('label', { class: 'field' }, h('span', {}, tr('reminder_label')), reminder),
     h('fieldset', { class: 'field' }, h('legend', {}, tr('colorway_label')),
-      h('div', { class: 'choices swatches' }, ...COLORWAYS.map((c) => radio('colorway', c, c === 'madder', miniRug(c), h('span', { class: 'label' }, tr(`colorway_${c}` as MessageKey)))))),
+      h('div', { class: 'choices swatches' }, ...COLORWAYS.map((c) => radio('colorway', c, c === 'madder', miniRug(c), h('span', {}, tr(`colorway_${c}` as MessageKey)))))),
     h('fieldset', { class: 'field' }, h('legend', {}, tr('kind_label')),
       h('div', { class: 'choices chips' }, ...KINDS.map((k) => radio('kind', k, k === 'other', tr(`kind_${k}` as MessageKey))))),
     status,
@@ -86,7 +82,8 @@ export function renderNewRug(root: HTMLElement): void {
   form.addEventListener('submit', (e) => { e.preventDefault(); void send(); });
 
   root.replaceChildren(
-    h('header', { class: 'topbar' }, h('div', { class: 'titles' }, h('div', { class: 'eyebrow label' }, tr('workshop')), h('h1', {}, tr('new_title')))),
+    h('header', { class: 'topbar' }, h('span', { class: 'brand' }, tr('workshop'))),
+    h('div', { class: 'heading' }, h('h1', {}, tr('new_title'))),
     form,
   );
 

@@ -43,8 +43,8 @@ describe('the other screens', () => {
     renderRugs(root);
     const items = [...root.querySelectorAll<HTMLAnchorElement>('.rug-item')];
     expect(items.map((a) => a.getAttribute('href'))).toEqual(['#/rug/2', '#/rug/1']);
-    expect(items[0].querySelector('.pill')!.textContent).toBe("TODAY'S ROW");
-    expect(items[1].querySelector('.pill')!.textContent).toBe('FINISHED');
+    expect(items[0].querySelector('.pill')!.textContent).toBe("Today's row");
+    expect(items[1].querySelector('.pill')!.textContent).toBe('Finished');
     expect(root.querySelector('[dir="auto"]')!.textContent).toBe('Rug 2');
   });
 

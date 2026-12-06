@@ -44,8 +44,8 @@ export async function boot(): Promise<void> {
   const tg = webApp();
   tg?.ready();
   tg?.expand();
-  tg?.setHeaderColor?.('#1e2747');
-  tg?.setBackgroundColor?.('#1e2747');
+  tg?.setHeaderColor?.('#f0e4c9');
+  tg?.setBackgroundColor?.('#f0e4c9');
   tg?.BackButton.onClick(() => go('rugs')); // every other screen sits one step away from "My rugs"
   try {
     await refresh();

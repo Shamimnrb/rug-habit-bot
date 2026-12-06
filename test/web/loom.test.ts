@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HabitView } from '../../shared/views';
-import { sceneFor } from '../../web/src/scenes';
+import { rugLayout } from '../../web/src/poster';
 import { renderLoom } from '../../web/src/screens/loom';
 import { animations } from '../../web/src/weave';
 import { applyLang } from '../../web/src/lang';
@@ -30,11 +30,24 @@ describe('the loom screen', () => {
     state.habits = [habit()];
   });
 
-  it('picks the garden for morning habits and the workshop for evening ones', () => {
-    expect(sceneFor(habit({ reminder: '07:30' }))).toBe('garden');
-    expect(sceneFor(habit({ reminder: '11:59' }))).toBe('garden');
-    expect(sceneFor(habit({ reminder: '12:00' }))).toBe('workshop');
-    expect(sceneFor(habit({ reminder: '20:00' }))).toBe('workshop');
+  it('fits the rug to the loom: knots as big as fit, the pattern never squashed', () => {
+    expect(rugLayout(30, 240, 300)).toEqual({ k: 300 / 90, w: 52 * (300 / 90), h: 300 });
+    const short = rugLayout(7, 240, 300);
+    expect(short.k).toBeCloseTo(240 / 52);
+    expect(short.w).toBeCloseTo(240);
+    expect(short.h).toBeCloseTo(42 * (240 / 52));
+    expect(rugLayout(90, 240, 300).h).toBeLessThanOrEqual(300);
+  });
+
+  it('shows the three counts as big numbers with small labels, in Persian digits for Persian', () => {
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit({ gaps: 1, woven: 10 }));
+    const nums = () => [...root.querySelectorAll('.stat-num')].map((e) => e.textContent);
+    expect(nums()).toEqual(['10', '1', '19']);
+    expect([...root.querySelectorAll('.stat-label')].map((e) => e.textContent)).toEqual(['rows woven', 'gap', 'to go']);
+    applyLang('fa');
+    renderLoom(root, habit({ gaps: 1, woven: 10 }));
+    expect(nums()).toEqual(['۱۰', '۱', '۱۹']);
   });
 
   it("weaves today's row: asks the Worker, plays the animation once, then shows the new rug", async () => {
@@ -54,7 +67,7 @@ describe('the loom screen', () => {
     expect(order).toEqual(['fetch POST /api/habits/7/checkins {"day":12}', 'play 12']);
     expect(play).toHaveBeenCalledTimes(1);
     expect(root.querySelector('[data-action="undo-today"]')!.textContent).toBe("Today's row is woven");
-    expect(root.textContent).toContain('12 rows woven');
+    expect(root.querySelector('.stat-num')!.textContent).toBe('12');
     expect(state.habits[0].woven).toBe(12);
   });
 

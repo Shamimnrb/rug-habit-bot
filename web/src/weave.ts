@@ -1,7 +1,7 @@
 // The reward: the new row is woven across the loom, thread by thread, while the comb and shuttle move.
 import { RUG_WIDTH } from '../../shared/pixels';
 import type { HabitView } from '../../shared/views';
-import { paintLoom } from './paint';
+import { drawLoomStage } from './poster';
 import { webApp } from './telegram';
 
 export async function playWeave(g: CanvasRenderingContext2D | null, habit: HabitView, day: number, ms = 900): Promise<void> {
@@ -13,7 +13,7 @@ export async function playWeave(g: CanvasRenderingContext2D | null, habit: Habit
       const frame = (now: number) => {
         const p = Math.min(1, (now - start) / duration);
         const cols = Math.round(p * RUG_WIDTH);
-        paintLoom(g, habit, { revealDay: day, revealCols: cols, combDay: day, shuttle: cols });
+        drawLoomStage(g, habit, { revealDay: day, revealCols: cols, combDay: day, shuttle: cols });
         if (p < 1) requestAnimationFrame(frame); else resolve();
       };
       requestAnimationFrame(frame);

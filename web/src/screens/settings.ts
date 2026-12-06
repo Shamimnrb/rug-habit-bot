@@ -38,7 +38,8 @@ export function renderSettings(root: HTMLElement): void {
   lastCall.addEventListener('change', () => void save({ lastCall: lastCall.checked }));
 
   root.replaceChildren(
-    h('header', { class: 'topbar' }, h('div', { class: 'titles' }, h('div', { class: 'eyebrow label' }, tr('workshop')), h('h1', {}, tr('settings')))),
+    h('header', { class: 'topbar' }, h('span', { class: 'brand' }, tr('workshop'))),
+    h('div', { class: 'heading' }, h('h1', {}, tr('settings'))),
     h('section', { class: 'panel form' },
       h('div', { class: 'field' }, h('span', {}, tr('language_label')), h('div', { class: 'choices' }, langButton('en', 'English'), langButton('fa', 'فارسی'))),
       h('label', { class: 'field' }, h('span', {}, tr('timezone_label')), tz),
