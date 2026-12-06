@@ -1,5 +1,6 @@
 // The loom screen: your rug on its loom in its scene, and the button that weaves today's row.
 import { faDigits } from '../../../shared/i18n';
+import { BOT_USERNAME } from '../../../shared/types';
 import type { HabitView } from '../../../shared/views';
 import { api, ApiError } from '../api';
 import { h } from '../dom';
@@ -94,6 +95,28 @@ export function renderLoom(root: HTMLElement, habit: HabitView): void {
   }
   if (habit.status === 'weaving' && yesterdayOpen) {
     buttons.push(h('button', { class: 'btn secondary', 'data-action': 'weave-yesterday', onclick: () => void weave(yesterday) }, tr('weave_yesterday')));
+  }
+
+  // Send my rug: newer Telegram shares the rug picture itself; older Telegram shares a link to the bot.
+  const sendRug = async () => {
+    const tg = webApp();
+    if (tg?.shareMessage && tg.isVersionAtLeast?.('8.0')) {
+      busy(true);
+      status.textContent = '';
+      try {
+        const { id } = await api.post<{ id: string }>(`/api/habits/${habit.id}/share`);
+        tg.shareMessage(id, () => {});
+      } catch {
+        status.textContent = tr('err_generic');
+      }
+      busy(false);
+      return;
+    }
+    const link = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${BOT_USERNAME}?start=rug`)}&text=${encodeURIComponent(tr('share_text'))}`;
+    tg?.openTelegramLink ? tg.openTelegramLink(link) : window.open(link, '_blank');
+  };
+  if (habit.woven >= 1) {
+    buttons.push(h('button', { class: 'btn secondary', 'data-action': 'send-rug', onclick: () => void sendRug() }, tr('send_rug')));
   }
 
   const dayLine = habit.status === 'finished'

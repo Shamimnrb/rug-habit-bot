@@ -1,6 +1,8 @@
 import type { LocalDate } from './time';
 
 export type Lang = 'en' | 'fa';
+/** The bot's Telegram username, for links people can follow to it. */
+export const BOT_USERNAME = 'RajHabitBot';
 export type Colorway = 'madder' | 'ivory' | 'indigo' | 'firuzeh';
 export type Kind = 'reading' | 'writing' | 'movement' | 'music' | 'prayer' | 'cooking' | 'study' | 'art' | 'other';
 export const COLORWAYS: Colorway[] = ['madder', 'ivory', 'indigo', 'firuzeh'];

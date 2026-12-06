@@ -3,6 +3,7 @@ import { localDate, isValidTimeZone } from '../shared/time';
 import { COLORWAYS, KINDS, type Lang } from '../shared/types';
 import { validateInitData } from './auth';
 import * as db from './db';
+import { prepareRugShare } from './share';
 import { getApi } from './telegram';
 import type { Env } from './env';
 import { habitFinishAt, nextReminderAt, rescheduleUser } from './schedule';
@@ -105,6 +106,11 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       if (!r.ok) return error(r.status, r.code);
       if (r.newlyWoven) for (const hook of checkinHooks.onWoven) ctx.waitUntil(hook(env, user.id, r.habit, Number(body?.day), now).catch((e) => console.error('after-weave failed', e)));
       return json({ habit: r.habit, newlyWoven: r.newlyWoven });
+    }
+    if (parts[2] === 'share' && parts.length === 3 && method === 'POST') {
+      const view = (await habitView(env, id, user.tz, now))!;
+      if (view.woven < 1) return error(409, 'nothing_woven');
+      return json({ id: await prepareRugShare(env, user.id, view, user.lang) });
     }
     if (parts[2] === 'checkins' && parts.length === 4 && method === 'DELETE') {
       const r = await setCheckin(env, user.id, id, Number(parts[3]), false, now);

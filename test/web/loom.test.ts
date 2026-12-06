@@ -101,4 +101,39 @@ describe('the loom screen', () => {
     const step = [...root.querySelectorAll('[dir="auto"]')].find((e) => e.textContent === 'هر روز ده صفحه بخوانم');
     expect(step).toBeTruthy();
   });
+
+  it('sends my rug through Telegram: the Worker prepares the message, Telegram lets me pick the chat', async () => {
+    const shareMessage = vi.fn();
+    (globalThis as any).Telegram.WebApp.shareMessage = shareMessage;
+    (globalThis as any).Telegram.WebApp.isVersionAtLeast = (v: string) => Number(v) <= 8;
+    const posts: string[] = [];
+    globalThis.fetch = vi.fn(async (url: any, init: any = {}) => { posts.push(`${init.method} ${url}`); return Response.json({ id: 'prep-1' }); }) as any;
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit());
+    const btn = root.querySelector<HTMLButtonElement>('[data-action="send-rug"]')!;
+    expect(btn.textContent).toBe('Send my rug');
+    btn.click();
+    await flush(); await flush();
+    expect(posts).toEqual(['POST /api/habits/7/share']);
+    expect(shareMessage).toHaveBeenCalledWith('prep-1', expect.any(Function));
+  });
+
+  it('falls back to sharing a link on an older Telegram', async () => {
+    const openTelegramLink = vi.fn();
+    (globalThis as any).Telegram.WebApp.openTelegramLink = openTelegramLink;
+    (globalThis as any).Telegram.WebApp.isVersionAtLeast = (v: string) => Number(v) <= 7;
+    globalThis.fetch = vi.fn() as any;
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit());
+    root.querySelector<HTMLButtonElement>('[data-action="send-rug"]')!.click();
+    await flush();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(openTelegramLink.mock.calls[0][0]).toMatch(/^https:\/\/t\.me\/share\/url\?url=https%3A%2F%2Ft\.me%2FRajHabitBot/);
+  });
+
+  it('offers no rug to send before the first row', () => {
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit({ woven: 0, rows: habit().rows.map(() => 'future') as HabitView['rows'] }));
+    expect(root.querySelector('[data-action="send-rug"]')).toBeNull();
+  });
 });

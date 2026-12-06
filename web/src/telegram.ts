@@ -6,6 +6,10 @@ export interface WebApp {
   setHeaderColor?(c: string): void;
   setBackgroundColor?(c: string): void;
   showConfirm?(msg: string, cb: (ok: boolean) => void): void;
+  isVersionAtLeast?(v: string): boolean;
+  /** Telegram 8.0+: opens a chat picker for a message the bot prepared. */
+  shareMessage?(id: string, cb?: (sent: boolean) => void): void;
+  openTelegramLink?(url: string): void;
   HapticFeedback?: { impactOccurred(s: 'light' | 'medium' | 'heavy'): void; notificationOccurred(s: 'success' | 'warning' | 'error'): void };
   BackButton: { show(): void; hide(): void; onClick(cb: () => void): void };
   MainButton?: {

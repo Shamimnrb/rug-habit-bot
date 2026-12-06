@@ -1,8 +1,6 @@
 // The bot's brain: answers /start, handles the "Done ✓" buttons and sends rug pictures.
 import { Bot, InlineKeyboard, InputFile, type Context } from 'grammy';
 import { t } from '../shared/i18n';
-import { drawLoomPicture } from '../shared/pixels';
-import { encodePng } from '../shared/png';
 import type { Lang } from '../shared/types';
 import { langFromCode, setCheckin } from './api';
 import * as db from './db';
@@ -11,17 +9,16 @@ import { rescheduleUser } from './schedule';
 import { getApi, telegramTestHooks } from './telegram';
 import type { HabitView } from './views';
 
-export const PICTURE_SCALE = 2;
+export { PICTURE_SCALE } from './picture';
+import { escapeHtml, rugPng } from './picture';
 
 export function appLink(env: Env, route: string): string {
   return `${env.APP_URL.replace(/\/$/, '')}/#/${route}`;
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
 /** Sends the rug as a picture, captioned with the habit's name in bold so it's clear which rug it is. Returns the message id. */
 export async function sendRugPicture(env: Env, userId: number, habit: HabitView, line: string, lang: Lang): Promise<number> {
-  const png = await encodePng(drawLoomPicture(habit.rows, habit.days, habit.colorway, habit.scene), PICTURE_SCALE);
+  const png = await rugPng(habit);
   const msg = await getApi(env).sendPhoto(userId, new InputFile(png, `rug-${habit.id}.png`), {
     caption: `<b>${escapeHtml(habit.step)}</b>\n${line}`,
     parse_mode: 'HTML',
