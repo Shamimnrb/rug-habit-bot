@@ -91,7 +91,7 @@ describe('the loom screen', () => {
     await flush(); await flush(); await flush();
     expect(order).toEqual(['weave', 'halfway']);
     expect(half.mock.calls[0][1]).toEqual(after);
-    expect(root.querySelector('.milestone-msg')!.textContent).toBe('Halfway there! Half your rug is woven.');
+    expect(root.querySelector('.milestone-msg')!.textContent).toBe('Halfway there! Greaaat!');
   });
 
   it('keeps an ordinary row ordinary', async () => {
