@@ -21,3 +21,8 @@ crons = ["* * * * *"]
 [[rules]]
 type = "Text"
 globs = ["**/*.html"]
+
+# The painted frames finished rugs hang in, carried inside the Worker as raw bytes.
+[[rules]]
+type = "Data"
+globs = ["**/*.webp"]

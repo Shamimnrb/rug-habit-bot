@@ -108,6 +108,29 @@ describe('a drawing error mid-animation', () => {
     vi.unstubAllGlobals();
   });
 
+  it('plays the celebration inside a painted frame and ends on it, lit, with the petals gone', async () => {
+    const { playCelebration } = await import('../../web/src/gallery');
+    (globalThis as any).Telegram = { WebApp: { initData: 'note' } };
+    const drawn: any[] = [];
+    const fills: string[] = [];
+    const g = new Proxy({}, { get: (_t, k) => (k === 'drawImage' ? (...a: any[]) => drawn.push(a[0]) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : typeof k === 'string' && /^(fill|stroke|clear|begin|move|line|close|arc|ellipse|save|restore|translate|rotate)/.test(k) ? () => {} : undefined), set: (_t, k, v) => { if (k === 'fillStyle') fills.push(String(v)); return true; } }) as any;
+    let t = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => t);
+    vi.stubGlobal('requestAnimationFrame', (cb: (n: number) => void) => { t += 250; setTimeout(() => cb(t), 0); return 0; });
+    const img = {} as CanvasImageSource;
+    const rug = { days: 30, rows: Array(30).fill('done'), colorway: 'madder' } as any;
+    await playCelebration(g, rug, { img, lamps: [{ x: 100, y: 60 }, { x: 290, y: 60 }] });
+    expect(t).toBeGreaterThanOrEqual(6400); // long enough for the last petal to land
+    expect(drawn.every((d) => d === img)).toBe(true);
+    // The last frame: no dusk veil left over the room.
+    fills.length = 0; drawn.length = 0;
+    const { drawGallery } = await import('../../web/src/gallery');
+    drawGallery(g, rug, undefined, 0, { img, lamps: [] });
+    expect(drawn).toEqual([img]);
+    expect(fills.some((f) => f.startsWith('rgba(48,36,28'))).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
   it('makes applause from many small claps, and stays silent when sound is off', async () => {
     vi.resetModules();
     localStorage.clear();

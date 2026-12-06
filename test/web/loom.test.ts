@@ -4,7 +4,7 @@ import { rugLayout, sceneOf } from '../../web/src/poster';
 import { loomScreen, renderLoom } from '../../web/src/screens/loom';
 import { parseRoute } from '../../web/src/router';
 import { animations } from '../../web/src/weave';
-import { celebration } from '../../web/src/gallery';
+import { art, celebration, frameFor } from '../../web/src/gallery';
 import { cards } from '../../web/src/shareCard';
 import { applyLang } from '../../web/src/lang';
 import { state } from '../../web/src/main';
@@ -188,10 +188,13 @@ describe('the loom screen', () => {
   it('celebrates a finished rug in the gallery the first time it is opened, and again on a tap', async () => {
     localStorage.clear();
     const play = vi.spyOn(celebration, 'play').mockResolvedValue();
+    const painted = { img: document.createElement('canvas'), lamps: [] };
+    vi.spyOn(art, 'load').mockResolvedValue(painted);
     const root = document.getElementById('app')!;
     renderLoom(root, habit({ status: 'finished', finishedAt: 5, today: 30, todayRow: 0, yesterdayRow: 0, checkable: [], rows: habit().rows.map((r, i) => (i < 25 ? 'done' : 'gap')) as HabitView['rows'], woven: 25, gaps: 5, toGo: 0 }));
     await flush();
     expect(play).toHaveBeenCalledTimes(1);
+    expect(play.mock.calls[0][2]).toBe(painted); // played inside the painted frame
     expect(root.querySelector('.celebrate-msg')!.textContent).toBe('Your patience and persistence made something beautiful. Something to be proud of.');
     renderLoom(root, habit({ status: 'finished', finishedAt: 5, today: 30, todayRow: 0, yesterdayRow: 0, checkable: [], rows: habit().rows.map((r, i) => (i < 25 ? 'done' : 'gap')) as HabitView['rows'], woven: 25, gaps: 5, toGo: 0 }));
     await flush();
@@ -199,6 +202,24 @@ describe('the loom screen', () => {
     root.querySelector<HTMLElement>('.loom-stage')!.click();
     await flush();
     expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('still celebrates, in the drawn gallery, when the painted frame cannot be loaded', async () => {
+    localStorage.clear();
+    const play = vi.spyOn(celebration, 'play').mockResolvedValue();
+    vi.spyOn(art, 'load').mockResolvedValue(null);
+    renderLoom(document.getElementById('app')!, habit({ status: 'finished', finishedAt: 5, today: 30, todayRow: 0, yesterdayRow: 0, checkable: [], rows: habit().rows.map(() => 'done') as HabitView['rows'], woven: 30, gaps: 0, toGo: 0 }));
+    await flush();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(play.mock.calls[0][2]).toBeNull();
+  });
+
+  it('picks the painted frame whose colours suit the rug, and the same one every time', () => {
+    expect(frameFor({ id: 1, colorway: 'indigo' })).toBe(0);
+    expect(frameFor({ id: 1, colorway: 'madder' })).toBe(1);
+    expect(frameFor({ id: 1, colorway: 'firuzeh' })).toBe(2);
+    expect(frameFor({ id: 4, colorway: 'ivory' })).toBe(frameFor({ id: 4, colorway: 'ivory' }));
+    expect([0, 1, 2]).toContain(frameFor({ id: 5, colorway: 'ivory' }));
   });
 
   it('never celebrates a rug still on the loom', async () => {
@@ -216,6 +237,7 @@ describe('the loom screen', () => {
     const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
     vi.spyOn(cards, 'make').mockResolvedValue(blob);
     vi.spyOn(celebration, 'play').mockResolvedValue();
+    vi.spyOn(art, 'load').mockResolvedValue(null);
     const sent: any[] = [];
     globalThis.fetch = vi.fn(async (url: any, init: any = {}) => { sent.push([init.method, String(url), init.headers['Content-Type'], init.body]); return Response.json({ id: 'prep-1' }); }) as any;
     const root = document.getElementById('app')!;

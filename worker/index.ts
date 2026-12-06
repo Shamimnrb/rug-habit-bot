@@ -4,7 +4,13 @@ import { afterWoven, handleSetup, handleTelegram, sendRowPicture } from './bot';
 import { runCron } from './cron';
 import * as db from './db';
 import appPage from '../web/dist/app.html';
+import frame1 from '../web/art/frame-1.webp';
+import frame2 from '../web/art/frame-2.webp';
+import frame3 from '../web/art/frame-3.webp';
 import type { Env } from './env';
+
+/** The painted frames for finished rugs. They never change under the same name, so phones may keep them a long time. */
+const ART: Record<string, ArrayBuffer> = { '/art/frame-1.webp': frame1, '/art/frame-2.webp': frame2, '/art/frame-3.webp': frame3 };
 
 // A row woven in the app also sends the rug picture to the chat, so both always match.
 checkinHooks.onWoven.push(async (env, userId, habit, day, now) => {
@@ -21,6 +27,9 @@ export default {
     if (path === '/telegram/setup' && request.method === 'POST') return handleSetup(request, env);
     if (request.method === 'GET' && (path === '/' || path === '/index.html')) {
       return new Response(appPage, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
+    }
+    if (request.method === 'GET' && ART[path]) {
+      return new Response(ART[path], { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=2592000' } });
     }
     return new Response('not found', { status: 404 });
   },

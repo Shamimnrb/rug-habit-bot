@@ -1,5 +1,6 @@
-// The finished rug's reward: it hangs in a dark gallery, two spotlights click on, a few people come to look,
-// and they clap. Drawn on the same 390×420 stage as the loom, so it takes the loom's place on screen.
+// The finished rug's reward: it hangs in a painted Persian frame, the lamps come on, the people sitting below
+// look up, there is applause and petals fall. If the painting can't be loaded, a simpler drawn gallery stands in.
+// Drawn on the same 390×420 stage as the loom, so it takes the loom's place on screen.
 import type { HabitView } from '../../shared/views';
 import { drawFineRug, rugLayout, STAGE_H, STAGE_W } from './poster';
 import { sound } from './sound';
@@ -7,8 +8,50 @@ import { webApp } from './telegram';
 
 type RugLike = Pick<HabitView, 'days' | 'rows' | 'colorway'>;
 
-/** How far along the moment is: each lamp's light, the visitors, and the clap (0 = hands apart, 1 = together). */
-export interface GalleryPose { lamps: [number, number]; people: number; clap: number }
+/**
+ * The painted frames a finished rug hangs in: Persian-miniature borders with people sitting below, looking up.
+ * Each is 1199×1312; `lamps` are where the shades hang, in the picture's own pixels (the second frame has none).
+ */
+const ART_W = 1199, ART_H = 1312;
+export const FRAMES = [
+  { src: '/art/frame-1.webp', lamps: [[323, 191], [875, 191]] },
+  { src: '/art/frame-2.webp', lamps: [] },
+  { src: '/art/frame-3.webp', lamps: [[355, 190], [835, 190]] },
+] as const;
+
+/** A frame ready to draw: the loaded picture and its lamps, already in stage units. */
+export interface GalleryArt { img: CanvasImageSource; lamps: { x: number; y: number }[] }
+
+const ART_K = STAGE_W / ART_W;
+const ART_Y = (STAGE_H - ART_H * ART_K) / 2; // the picture is a touch taller than the stage: trim it evenly
+
+/** The frame whose colours sit best with the rug: red borders for madder, blue for indigo, green for firuzeh. */
+export function frameFor(habit: { id: number; colorway: string }): number {
+  const by: Record<string, number> = { indigo: 0, madder: 1, firuzeh: 2 };
+  return by[habit.colorway] ?? habit.id % FRAMES.length;
+}
+
+const loading = new Map<number, Promise<GalleryArt | null>>();
+function loadArt(i: number): Promise<GalleryArt | null> {
+  if (!loading.has(i)) {
+    loading.set(i, new Promise((resolve) => {
+      const f = FRAMES[i];
+      const img = new Image();
+      const timer = setTimeout(() => resolve(null), 8000);
+      img.onload = () => { clearTimeout(timer); resolve({ img, lamps: f.lamps.map(([x, y]) => ({ x: x * ART_K, y: ART_Y + y * ART_K })) }); };
+      img.onerror = () => { clearTimeout(timer); loading.delete(i); resolve(null); };
+      img.src = f.src;
+    }));
+  }
+  return loading.get(i)!;
+}
+
+/** Kept on an object so tests can replace it (pictures never load in the test browser). */
+export const art = { load: loadArt };
+
+/** How far along the moment is: each lamp's light, the visitors, the clap (0 = hands apart, 1 = together),
+ *  and, in a painted frame, how many seconds the falling petals have been falling. */
+export interface GalleryPose { lamps: [number, number]; people: number; clap: number; petals?: number }
 export const GALLERY_DONE: GalleryPose = { lamps: [1, 1], people: 1, clap: 0 };
 
 const FLOOR = 352;
@@ -103,7 +146,8 @@ function visitor(g: CanvasRenderingContext2D, x: number, s: number, tone: string
   g.restore();
 }
 
-export function drawGallery(g: CanvasRenderingContext2D, rug: RugLike, pose: GalleryPose = GALLERY_DONE, t = 0): void {
+export function drawGallery(g: CanvasRenderingContext2D, rug: RugLike, pose: GalleryPose = GALLERY_DONE, t = 0, frame: GalleryArt | null = null): void {
+  if (frame) { drawPainted(g, rug, frame, pose); return; }
   const box = galleryRugBox(rug.days);
   const light = Math.max(pose.lamps[0], pose.lamps[1]);
   g.clearRect(0, 0, STAGE_W, STAGE_H);
@@ -119,14 +163,87 @@ export function drawGallery(g: CanvasRenderingContext2D, rug: RugLike, pose: Gal
   });
 }
 
+// ---- The painted frame -------------------------------------------------------------------------------------
+
+export function paintedRugBox(days: number) {
+  const { k, w, h } = rugLayout(days, 160, 192);
+  return { k, w, h, x: STAGE_W / 2 - w / 2, y: 98 + (192 - h) / 2 };
+}
+
+const PETAL_COLOURS = ['#d9865a', '#e2a23a', '#c4574a', '#8ea2c2', '#f0d9a8', '#9bb08a'];
+const PETALS = Array.from({ length: 34 }, (_, i) => {
+  let seed = i * 7919 + 17;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  return { x: 70 + rnd() * 250, delay: rnd() * 1.3, speed: 85 + rnd() * 55, sway: 6 + rnd() * 12, spin: rnd() * 6, size: 2.2 + rnd() * 1.8, colour: PETAL_COLOURS[i % PETAL_COLOURS.length] };
+});
+
+/** Petals falling over the rug and the people, as when something lovely is celebrated. */
+function petals(g: CanvasRenderingContext2D, seconds: number): void {
+  for (const p of PETALS) {
+    const s = seconds - p.delay;
+    if (s <= 0) continue;
+    const y = 40 + s * p.speed;
+    if (y > 345) continue;
+    const x = p.x + Math.sin(s * 2.2 + p.spin) * p.sway;
+    g.save();
+    g.globalAlpha = Math.min(1, s * 3, (345 - y) / 50) * 0.9;
+    g.translate(x, y); g.rotate(p.spin + s * 2.4);
+    g.fillStyle = p.colour;
+    g.beginPath(); g.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+}
+
+function drawPainted(g: CanvasRenderingContext2D, rug: RugLike, frame: GalleryArt, pose: GalleryPose): void {
+  const box = paintedRugBox(rug.days);
+  const light = frame.lamps.length ? Math.max(pose.lamps[0], pose.lamps[1]) : pose.lamps[0];
+  g.clearRect(0, 0, STAGE_W, STAGE_H);
+  g.drawImage(frame.img, 0, ART_Y, STAGE_W, ART_H * ART_K);
+  // A thin gilt rod with its cord, then the rug itself, casting a soft shadow on the paper.
+  g.strokeStyle = 'rgba(150,108,48,0.75)'; g.lineWidth = 0.7;
+  g.beginPath(); g.moveTo(box.x + 8, box.y - 12); g.lineTo(STAGE_W / 2, box.y - 26); g.lineTo(box.x + box.w - 8, box.y - 12); g.stroke();
+  g.fillStyle = '#b48a46'; g.fillRect(box.x - 8, box.y - 14, box.w + 16, 2.6);
+  g.beginPath(); g.arc(box.x - 8, box.y - 12.7, 2, 0, Math.PI * 2); g.arc(box.x + box.w + 8, box.y - 12.7, 2, 0, Math.PI * 2); g.fill();
+  drawFineRug(g, rug, box.x, box.y, box.k, { warp: '#e2d2ae', fringe: '#d3bf96', fringeLen: 10, shadow: { color: 'rgba(110,75,25,0.34)', blur: 14, y: 6 } });
+  // Before the lamps, the room is in the dusk; as they come on it clears.
+  if (light < 1) { g.fillStyle = `rgba(48,36,28,${0.55 * (1 - light)})`; g.fillRect(0, 0, STAGE_W, STAGE_H); }
+  // Warm light: from each lamp down onto the rug, or (with no lamps in the picture) a glow from above.
+  g.save();
+  const cx = STAGE_W / 2;
+  const sources = frame.lamps.length ? frame.lamps.map((l, i) => ({ ...l, on: pose.lamps[i] })) : [{ x: cx, y: 40, on: light }];
+  for (const l of sources) {
+    if (l.on <= 0) continue;
+    const cone = g.createLinearGradient(0, l.y, 0, box.y + box.h + 30);
+    cone.addColorStop(0, `rgba(255,214,140,${0.30 * l.on})`); cone.addColorStop(1, 'rgba(255,214,140,0)');
+    g.fillStyle = cone;
+    g.beginPath(); g.moveTo(l.x - 5, l.y); g.lineTo(l.x + 5, l.y);
+    const far = l.x < cx ? box.x + box.w + 18 : box.x - 18, near = l.x < cx ? box.x - 14 : box.x + box.w + 14;
+    g.lineTo(l.x < cx ? far : near, box.y + box.h + 30); g.lineTo(l.x < cx ? near : far, box.y + box.h + 30);
+    g.closePath(); g.fill();
+    if (frame.lamps.length) {
+      const bulb = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, 11);
+      bulb.addColorStop(0, `rgba(255,240,200,${0.95 * l.on})`); bulb.addColorStop(1, 'rgba(255,240,200,0)');
+      g.fillStyle = bulb; g.fillRect(l.x - 11, l.y - 11, 22, 22);
+    }
+  }
+  const pool = g.createRadialGradient(cx, box.y + box.h / 2, 8, cx, box.y + box.h / 2, Math.max(box.w, box.h) * 0.75);
+  pool.addColorStop(0, `rgba(255,226,170,${0.16 * light})`); pool.addColorStop(1, 'rgba(255,226,170,0)');
+  g.fillStyle = pool; g.fillRect(0, 0, STAGE_W, STAGE_H);
+  g.restore();
+  if (pose.petals !== undefined && pose.petals > 0) petals(g, pose.petals);
+}
+
 // The timeline, in milliseconds.
 const LAMP_ON = [500, 850], PEOPLE = [1100, 1900], CLAP = [1700, 4600], END = 4900;
 
-export async function playCelebration(g: CanvasRenderingContext2D | null, rug: RugLike): Promise<void> {
+export async function playCelebration(g: CanvasRenderingContext2D | null, rug: RugLike, frame: GalleryArt | null = null): Promise<void> {
+  // In a painted frame the people are part of the picture, so petals fall instead, and need a little longer to land.
+  const end = frame ? 6400 : END;
+  const lamps = frame && !frame.lamps.length ? 1 : LAMP_ON.length;
   const haptic = webApp()?.HapticFeedback;
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!g || reduce) {
-    if (g) drawGallery(g, rug);
+    if (g) drawGallery(g, rug, GALLERY_DONE, 0, frame);
     sound.applause(2.4);
     haptic?.notificationOccurred?.('success');
     return;
@@ -135,24 +252,28 @@ export async function playCelebration(g: CanvasRenderingContext2D | null, rug: R
   await new Promise<void>((resolve) => {
     const start = performance.now();
     const ramp = (t: number, a: number, b: number) => Math.max(0, Math.min(1, (t - a) / (b - a)));
-    const frame = (now: number) => {
+    const step = (now: number) => {
       try {
         const t = now - start;
-        while (clicked < LAMP_ON.length && t >= LAMP_ON[clicked]) {
+        while (clicked < lamps && t >= LAMP_ON[clicked]) {
           clicked++; sound.lamp();
           if (clicked === 1) haptic?.notificationOccurred?.('success');
         }
         if (!clapping && t >= CLAP[0]) { clapping = true; sound.applause((CLAP[1] - CLAP[0]) / 1000); }
         const clap = t < CLAP[0] ? 0 : t < CLAP[1] ? Math.min(1, (t - CLAP[0]) / 300, (CLAP[1] - t) / 500) : 0;
-        drawGallery(g, rug, { lamps: [ramp(t, LAMP_ON[0], LAMP_ON[0] + 160), ramp(t, LAMP_ON[1], LAMP_ON[1] + 160)], people: ramp(t, PEOPLE[0], PEOPLE[1]), clap }, t);
-        if (t < END) requestAnimationFrame(frame); else resolve();
+        const on = frame && !frame.lamps.length ? ramp(t, LAMP_ON[0], LAMP_ON[0] + 700) : null;
+        drawGallery(g, rug, {
+          lamps: on !== null ? [on, on] : [ramp(t, LAMP_ON[0], LAMP_ON[0] + 160), ramp(t, LAMP_ON[1], LAMP_ON[1] + 160)],
+          people: ramp(t, PEOPLE[0], PEOPLE[1]), clap, petals: (t - CLAP[0] + 300) / 1000,
+        }, t, frame);
+        if (t < end) requestAnimationFrame(step); else resolve();
       } catch {
         // Whatever went wrong, end on the lit gallery rather than a dark or half-drawn one.
-        try { drawGallery(g, rug); } catch { /* nothing more we can do */ }
+        try { drawGallery(g, rug, GALLERY_DONE, 0, frame); } catch { /* nothing more we can do */ }
         resolve();
       }
     };
-    requestAnimationFrame(frame);
+    requestAnimationFrame(step);
   });
 }
 

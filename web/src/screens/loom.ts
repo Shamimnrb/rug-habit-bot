@@ -11,7 +11,7 @@ import { go } from '../router';
 import { webApp } from '../telegram';
 import { sound } from '../sound';
 import { animations } from '../weave';
-import { celebration, drawGallery } from '../gallery';
+import { art, celebration, drawGallery, frameFor, GALLERY_DONE, type GalleryArt } from '../gallery';
 import { cards } from '../shareCard';
 
 const backIcon = () => {
@@ -54,7 +54,8 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   const canvas = h('canvas', { 'aria-hidden': 'true', class: 'loom-canvas' });
   const g = sharpCanvas(canvas, STAGE_W, STAGE_H);
   const finished = habit.status === 'finished';
-  if (g) { if (finished) drawGallery(g, habit); else drawLoomStage(g, habit); }
+  if (g && !finished) drawLoomStage(g, habit);
+  if (g && finished) { g.fillStyle = '#f8ecdc'; g.fillRect(0, 0, STAGE_W, STAGE_H); } // paper, until the painted frame arrives
 
   const firstOpen = finished ? 0 : habit.rows.indexOf('open') + 1;
   const l = loomLayout(habit.days);
@@ -137,18 +138,22 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   // A finished rug hangs in the gallery. The first time it's seen, the lights come on and people clap; a tap plays it again.
   const stage = h('section', { class: 'loom-stage', dir: 'ltr' }, canvas, pointer);
   const message = finished ? h('p', { class: 'celebrate-msg' }, tr('celebrate_msg')) : null;
+  let frame: GalleryArt | null = null;
   const celebrate = () => {
     message?.classList.remove('shown');
     const reveal = setTimeout(() => message?.classList.add('shown'), 1800);
-    return celebration.play(g, habit).then(() => { clearTimeout(reveal); message?.classList.add('shown'); });
+    return celebration.play(g, habit, frame).then(() => { clearTimeout(reveal); message?.classList.add('shown'); });
   };
   if (finished) {
     stage.classList.add('gallery');
-    stage.addEventListener('click', () => { sound.unlock(); void celebrate(); });
     const key = `raj.celebrated.${habit.id}`;
     let seen = false;
     try { seen = localStorage.getItem(key) === '1'; localStorage.setItem(key, '1'); } catch { /* private mode: celebrate every time */ }
-    if (seen) message!.classList.add('shown'); else void celebrate();
+    void art.load(frameFor(habit)).then((loaded) => {
+      frame = loaded;
+      stage.addEventListener('click', () => { sound.unlock(); void celebrate(); });
+      if (seen) { if (g) drawGallery(g, habit, GALLERY_DONE, 0, frame); message!.classList.add('shown'); } else void celebrate();
+    });
   }
 
   const dayLine = habit.status === 'finished'

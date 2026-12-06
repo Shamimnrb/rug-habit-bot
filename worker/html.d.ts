@@ -3,3 +3,9 @@ declare module '*.html' {
   const text: string;
   export default text;
 }
+
+// A .webp picture comes in as its raw bytes.
+declare module '*.webp' {
+  const bytes: ArrayBuffer;
+  export default bytes;
+}
