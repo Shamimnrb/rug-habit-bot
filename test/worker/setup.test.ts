@@ -33,4 +33,19 @@ describe('connecting the bot to Telegram', () => {
     expect(by.setChatMenuButton.menu_button).toMatchObject({ type: 'web_app', web_app: { url: 'https://rug.example/#/rugs' } });
     expect(calls.find((c) => c.method === 'setMyCommands')!.payload.commands.map((c: any) => c.command)).toEqual(['start', 'new']);
   });
+
+  it("writes the bot's description and short description, for every language", async () => {
+    await post('/telegram/setup', 'test-secret');
+    const desc = calls.filter((c) => c.method === 'setMyDescription');
+    const main = desc.find((c) => !c.payload.language_code)!.payload.description;
+    expect(main).toContain('Raj by Raj. Do it small. Do it every day.');
+    expect(main).toContain('رج به رج.');
+    expect(main).toContain('@shamimnrb');
+    expect(main.length).toBeLessThanOrEqual(512);
+    // No older per-language text may hide it.
+    expect(desc.filter((c) => c.payload.language_code).map((c) => [c.payload.language_code, c.payload.description])).toEqual([['en', ''], ['fa', '']]);
+    const short = calls.find((c) => c.method === 'setMyShortDescription' && !c.payload.language_code)!.payload.short_description;
+    expect(short).toContain('Raj by Raj.');
+    expect(short.length).toBeLessThanOrEqual(120);
+  });
 });

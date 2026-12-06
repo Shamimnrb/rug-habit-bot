@@ -113,6 +113,15 @@ export async function handleTelegram(request: Request, env: Env, _ctx: Execution
  * One-time connection to Telegram, called after each deploy (see docs/deploy.md).
  * The Worker uses its own stored bot token, so the token never has to leave Cloudflare.
  */
+/** The text on the bot's profile in Telegram: what people read before they press Start. */
+export const BOT_DESCRIPTION = `Raj by Raj. Do it small. Do it every day.
+رج به رج.
+کوچیک انجامش بده. ولی هرروز انجامش بده.
+------------------------------
+این مینی اپ فقط قراره یک همراه ساده باشه که کمک کنی عادت های جدید بسازی. اگر ایده ای داری برای بهتر کردنش بهم پیام بده. @shamimnrb`;
+export const BOT_SHORT_DESCRIPTION = `Raj by Raj. Do it small. Do it every day.
+رج به رج. کوچیک انجامش بده. ولی هرروز انجامش بده.`;
+
 export async function handleSetup(request: Request, env: Env): Promise<Response> {
   if (request.headers.get('X-Setup-Secret') !== env.WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
   const origin = new URL(request.url).origin;
@@ -121,5 +130,12 @@ export async function handleSetup(request: Request, env: Env): Promise<Response>
   await api.setChatMenuButton({ menu_button: { type: 'web_app', text: t('en', 'open_rugs'), web_app: { url: `${origin}/#/rugs` } } });
   await api.setMyCommands([{ command: 'start', description: 'Open the workshop' }, { command: 'new', description: 'Start a new rug' }]);
   await api.setMyCommands([{ command: 'start', description: 'کارگاه را باز کن' }, { command: 'new', description: 'یک قالی تازه' }], { language_code: 'fa' });
+  await api.setMyDescription(BOT_DESCRIPTION);
+  await api.setMyShortDescription(BOT_SHORT_DESCRIPTION);
+  // Clear any per-language text set earlier (e.g. in BotFather), which would hide the text above.
+  for (const language_code of ['en', 'fa'] as const) {
+    await api.setMyDescription('', { language_code });
+    await api.setMyShortDescription('', { language_code });
+  }
   return Response.json({ ok: true, webhook: `${origin}/telegram/webhook` });
 }
