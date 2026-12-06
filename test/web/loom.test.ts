@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HabitView } from '../../shared/views';
 import { rugLayout, sceneOf } from '../../web/src/poster';
-import { renderLoom } from '../../web/src/screens/loom';
+import { loomScreen, renderLoom } from '../../web/src/screens/loom';
+import { parseRoute } from '../../web/src/router';
 import { animations } from '../../web/src/weave';
 import { applyLang } from '../../web/src/lang';
 import { state } from '../../web/src/main';
@@ -151,5 +152,34 @@ describe('the loom screen', () => {
     const root = document.getElementById('app')!;
     renderLoom(root, habit());
     expect(root.querySelector('a[href="#/rug/7/edit"]')!.getAttribute('aria-label')).toBe('Edit');
+  });
+
+  it("weaves the row straight away when opened from a reminder's Done button", async () => {
+    expect(parseRoute('#/rug/7/weave/12')).toEqual({ screen: 'loom', id: 7, weave: 12 });
+    expect(parseRoute('#/rug/7')).toEqual({ screen: 'loom', id: 7 });
+    const after = habit({ rows: habit().rows.map((r, i) => (i === 11 ? 'done' : r)), woven: 12, toGo: 18 });
+    const posts: any[] = [];
+    globalThis.fetch = vi.fn(async (url: any, init: any = {}) => { posts.push([init.method, String(url), JSON.parse(init.body)]); return Response.json({ habit: after, newlyWoven: true }); }) as any;
+    const play = vi.spyOn(animations, 'playWeave').mockResolvedValue();
+    location.hash = '#/rug/7/weave/12';
+    const root = document.getElementById('app')!;
+    loomScreen(root, 7, 12);
+    await flush(); await flush();
+    expect(posts).toEqual([['POST', '/api/habits/7/checkins', { day: 12 }]]);
+    expect(play).toHaveBeenCalledTimes(1);
+    // The address drops "weave", so reopening or refreshing never weaves twice.
+    expect(location.hash).toBe('#/rug/7');
+    expect(root.querySelector('[data-action="undo-today"]')).toBeTruthy();
+  });
+
+  it('just shows the rug when that row is already woven or closed', async () => {
+    globalThis.fetch = vi.fn() as any;
+    const root = document.getElementById('app')!;
+    state.habits = [habit({ rows: habit().rows.map((r, i) => (i === 11 ? 'done' : r)) })];
+    loomScreen(root, 7, 12);
+    loomScreen(root, 7, 5);
+    await flush();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(root.querySelector('.loom-canvas')).toBeTruthy();
   });
 });

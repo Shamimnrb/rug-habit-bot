@@ -47,7 +47,7 @@ function confirmUndo(): Promise<boolean> {
   return Promise.resolve(typeof confirm === 'function' ? confirm(tr('undo_today') + '?') : false);
 }
 
-export function renderLoom(root: HTMLElement, habit: HabitView): void {
+export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: number): void {
   root.replaceChildren();
   const canvas = h('canvas', { 'aria-hidden': 'true', class: 'loom-canvas' });
   const g = sharpCanvas(canvas, STAGE_W, STAGE_H);
@@ -150,10 +150,16 @@ export function renderLoom(root: HTMLElement, habit: HabitView): void {
         : null,
     ),
   );
+
+  if (autoWeave !== undefined) {
+    // Drop "weave" from the address first, so a refresh or reopening never weaves twice.
+    history.replaceState(null, '', `#/rug/${habit.id}`);
+    if (habit.status === 'weaving' && habit.checkable.includes(autoWeave) && habit.rows[autoWeave - 1] === 'open') void weave(autoWeave);
+  }
 }
 
-export function loomScreen(root: HTMLElement, id: number): void {
+export function loomScreen(root: HTMLElement, id: number, weaveRow?: number): void {
   const habit = state.habits.find((x) => x.id === id);
   if (!habit) { go('rugs'); return; }
-  renderLoom(root, habit);
+  renderLoom(root, habit, weaveRow);
 }

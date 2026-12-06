@@ -35,7 +35,9 @@ export async function sendRowPicture(env: Env, userId: number, habit: HabitView,
 
 export function reminderKeyboard(env: Env, lang: Lang, items: { habit: Pick<HabitView, 'id' | 'step'>; day: number; yesterday: boolean }[]): InlineKeyboard {
   const kb = new InlineKeyboard();
-  for (const it of items) kb.text(t(lang, it.yesterday ? 'yesterday_button' : 'done_button', { step: it.habit.step }), `c:${it.habit.id}:${it.day}`).row();
+  // Done opens the app at the rug, where the weaver weaves that row: the little animation is the reward.
+  // (Older messages with "c:<id>:<row>" buttons still work through the callback below.)
+  for (const it of items) kb.webApp(t(lang, it.yesterday ? 'yesterday_button' : 'done_button', { step: it.habit.step }), appLink(env, `rug/${it.habit.id}/weave/${it.day}`)).row();
   return kb.webApp(t(lang, 'open_rugs'), appLink(env, 'rugs'));
 }
 

@@ -9,6 +9,10 @@ import { zonedTimeToUtc } from '../../shared/time';
 import { MESSAGES } from '../../shared/i18n';
 
 const TZ = 'Asia/Tehran';
+/** Each row button opens the app at that rug to weave that row: #/rug/<id>/weave/<row>, read here as "c:<id>:<row>". */
+const rowButtons = (payload: any): string[] => payload.reply_markup.inline_keyboard.flat()
+  .map((b: any) => /#\/rug\/(\d+)\/weave\/(\d+)$/.exec(b.web_app?.url ?? ''))
+  .filter(Boolean).map((m: any) => `c:${m[1]}:${m[2]}`);
 const at = (date: string, h: number, m = 0) => zonedTimeToUtc(TZ, date, h * 60 + m);
 let calls: { method: string; payload: any }[] = [];
 let blockedIds = new Set<number>();
@@ -45,8 +49,8 @@ describe('the clock', () => {
     expect(r.reminders).toBe(1);
     const msgs = calls.filter((c) => c.method === 'sendMessage');
     expect(msgs).toHaveLength(1);
-    const buttons = msgs[0].payload.reply_markup.inline_keyboard.flat().filter((b: any) => b.callback_data);
-    expect(buttons.map((b: any) => b.callback_data)).toHaveLength(2);
+    expect(rowButtons(msgs[0].payload)).toHaveLength(2);
+    expect(msgs[0].payload.reply_markup.inline_keyboard.flat().some((b: any) => b.callback_data)).toBe(false);
   });
 
   it('stays quiet on a rest day and reminds again on the next weaving day', async () => {
@@ -57,7 +61,7 @@ describe('the clock', () => {
     expect(calls.filter((c) => c.method === 'sendMessage')).toHaveLength(0);
     await db.setHabitSchedule(env.DB, id, at('2026-12-07', 8), at('2027-03-01', 12));
     await runCron(env as any, at('2026-12-07', 8));
-    const data = calls.find((c) => c.method === 'sendMessage')!.payload.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data).filter(Boolean);
+    const data = rowButtons(calls.find((c) => c.method === 'sendMessage')!.payload);
     expect(data).toEqual([`c:${id}:1`]);
   });
 
@@ -65,12 +69,12 @@ describe('the clock', () => {
     await user(1);
     const id = await habit(1);
     await runCron(env as any, at('2026-12-05', 8));
-    const data = calls[0].payload.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data).filter(Boolean);
+    const data = rowButtons(calls[0].payload);
     expect(data).toEqual([`c:${id}:4`, `c:${id}:5`]);
     calls = [];
     await db.setHabitSchedule(env.DB, id, at('2026-12-05', 13), at('2026-12-31', 12));
     await runCron(env as any, at('2026-12-05', 13));
-    expect(calls[0].payload.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data).filter(Boolean)).toEqual([`c:${id}:5`]);
+    expect(rowButtons(calls[0].payload)).toEqual([`c:${id}:5`]);
   });
 
   it('skips a habit already woven today but still moves its reminder to tomorrow', async () => {
