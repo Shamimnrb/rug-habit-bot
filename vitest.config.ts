@@ -18,6 +18,7 @@ export default defineConfig({
                 TEST_MIGRATIONS: await readD1Migrations('./migrations'),
                 BOT_TOKEN: '123456:TEST-TOKEN',
                 WEBHOOK_SECRET: 'test-secret',
+                ADMIN_ID: '1',
               },
             },
           })),

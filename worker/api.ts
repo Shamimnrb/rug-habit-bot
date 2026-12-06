@@ -3,6 +3,7 @@ import { localDate, isValidTimeZone } from '../shared/time';
 import { COLORWAYS, KINDS, type Lang } from '../shared/types';
 import { validateInitData } from './auth';
 import * as db from './db';
+import { adminStats, isAdmin } from './admin';
 import { prepareRugShare } from './share';
 import { getApi } from './telegram';
 import type { Env } from './env';
@@ -18,7 +19,7 @@ export function langFromCode(code?: string): Lang {
 }
 
 async function userView(env: Env, user: db.User) {
-  return { ...toUserView(user), invite: await db.inviteCode(env.DB, user.id), invited: await db.invitedCount(env.DB, user.id) };
+  return { ...toUserView(user), invite: await db.inviteCode(env.DB, user.id), invited: await db.invitedCount(env.DB, user.id), admin: isAdmin(env, user.id) };
 }
 
 export async function habitView(env: Env, habitId: number, tz: string, now: number): Promise<HabitView | null> {
@@ -83,6 +84,11 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       if (patch.tz !== undefined || patch.last_call !== undefined) await rescheduleUser(env.DB, user.id, now);
       return json(await userView(env, (await db.getUser(env.DB, user.id))!));
     }
+  }
+
+  if (parts[0] === 'admin' && parts.length === 1 && method === 'GET') {
+    if (!isAdmin(env, user.id)) return error(403, 'forbidden');
+    return json(await adminStats(env, user.tz, now));
   }
 
   if (parts[0] === 'habits') {

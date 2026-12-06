@@ -50,6 +50,7 @@ export function renderSettings(root: HTMLElement): void {
       h('label', { class: 'field' }, h('span', {}, tr('timezone_label')), tz),
       h('label', { class: 'field switch' }, lastCall, h('span', {}, tr('last_call_label'))),
       h('label', { class: 'field switch' }, soundBox, h('span', {}, tr('sound_label'))),
+      user.admin ? h('a', { class: 'btn secondary', href: '#/dashboard' }, 'Dashboard') : null,
       status,
     ),
   );

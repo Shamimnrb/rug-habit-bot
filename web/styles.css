@@ -67,6 +67,30 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .pill.finished { background: rgba(28, 35, 80, 0.1); color: var(--navy); }
 .empty { margin: 4px 8px; font-size: 17px; text-align: center; color: var(--ink-soft); }
 .new-rug { margin-top: 6px; background: var(--madder); }
+ /* Owner dashboard */
+.dash { gap: 16px; }
+.muted { margin: 0; font-size: 13px; color: var(--ink-soft); }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tile { display: flex; flex-direction: column; padding: 12px 14px; background: var(--paper-card); border: 1px solid var(--hair); border-radius: 14px; }
+.tile-num { font-family: var(--display); font-size: 30px; line-height: 1.1; }
+.tile-label { font-size: 14px; font-weight: 500; }
+.tile-note { font-size: 12px; color: var(--ink-soft); }
+.chart { margin: 0; padding: 12px 14px 8px; background: var(--paper-card); border: 1px solid var(--hair); border-radius: 14px; }
+.chart figcaption { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-svg .baseline { stroke: rgba(28, 35, 80, 0.3); stroke-width: 1; }
+.chart-svg .hit { fill: transparent; }
+.chart-svg .bar-slot:hover .hit { fill: rgba(28, 35, 80, 0.06); }
+.chart-svg .bar-val, .chart-svg .axis { font-family: var(--body); font-size: 10px; fill: var(--ink-soft); }
+.chart-svg .bar-val { fill: var(--navy); font-weight: 700; }
+.dash-h2 { margin: 4px 0 0; font-family: var(--display); font-weight: 400; font-size: 22px; }
+.table-wrap { overflow-x: auto; background: var(--paper-card); border: 1px solid var(--hair); border-radius: 14px; }
+.people { width: 100%; border-collapse: collapse; font-size: 12px; text-align: start; }
+.people th, .people td { padding: 8px 5px; border-bottom: 1px solid var(--hair); white-space: nowrap; text-align: start; }
+.people th { font-weight: 700; color: var(--ink-soft); }
+.people th:first-child, .people td:first-child { padding-inline-start: 10px; }
+.people tr:last-child td { border-bottom: 0; }
+.people tr.gone td { color: var(--ink-soft); }
 .invited { margin: 0; text-align: center; font-size: 14px; color: var(--firuzeh); }
 
 /* Forms: New rug and Settings */
