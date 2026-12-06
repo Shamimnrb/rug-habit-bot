@@ -115,7 +115,7 @@ export function renderLoom(root: HTMLElement, habit: HabitView): void {
     const link = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${BOT_USERNAME}?start=rug`)}&text=${encodeURIComponent(tr('share_text'))}`;
     tg?.openTelegramLink ? tg.openTelegramLink(link) : window.open(link, '_blank');
   };
-  if (habit.woven >= 1) {
+  if (habit.status === 'finished' && habit.woven >= 1) {
     buttons.push(h('button', { class: 'btn secondary', 'data-action': 'send-rug', onclick: () => void sendRug() }, tr('send_rug')));
   }
 
