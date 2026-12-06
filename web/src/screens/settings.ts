@@ -5,6 +5,7 @@ import { api } from '../api';
 import { h } from '../dom';
 import { applyLang, tr } from '../lang';
 import { refresh, state } from '../main';
+import { sound } from '../sound';
 
 function timeZones(current: string): string[] {
   const all = typeof (Intl as any).supportedValuesOf === 'function' ? ((Intl as any).supportedValuesOf('timeZone') as string[]) : [];
@@ -37,6 +38,10 @@ export function renderSettings(root: HTMLElement): void {
   const lastCall = h('input', { type: 'checkbox', name: 'last-call', checked: user.lastCall });
   lastCall.addEventListener('change', () => void save({ lastCall: lastCall.checked }));
 
+  // Kept on this phone only: whether the weaving makes a sound.
+  const soundBox = h('input', { type: 'checkbox', name: 'sound', checked: sound.enabled() });
+  soundBox.addEventListener('change', () => { sound.setEnabled(soundBox.checked); if (soundBox.checked) { sound.unlock(); sound.finish(); } });
+
   root.replaceChildren(
     h('header', { class: 'topbar' }, h('span', { class: 'brand' }, tr('workshop'))),
     h('div', { class: 'heading' }, h('h1', {}, tr('settings'))),
@@ -44,6 +49,7 @@ export function renderSettings(root: HTMLElement): void {
       h('div', { class: 'field' }, h('span', {}, tr('language_label')), h('div', { class: 'choices' }, langButton('en', 'English'), langButton('fa', 'فارسی'))),
       h('label', { class: 'field' }, h('span', {}, tr('timezone_label')), tz),
       h('label', { class: 'field switch' }, lastCall, h('span', {}, tr('last_call_label'))),
+      h('label', { class: 'field switch' }, soundBox, h('span', {}, tr('sound_label'))),
       status,
     ),
   );

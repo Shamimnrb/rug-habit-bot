@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sound } from '../../web/src/sound';
+import { applyLang } from '../../web/src/lang';
+import { state } from '../../web/src/main';
+import { renderSettings } from '../../web/src/screens/settings';
+import { playWeave } from '../../web/src/weave';
+import type { HabitView } from '../../shared/views';
+
+describe('weaving sounds', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    delete (globalThis as any).AudioContext;
+    (globalThis as any).Telegram = { WebApp: { initData: 'note' } };
+  });
+
+  it('is on until the weaver turns it off, and remembers the choice', () => {
+    expect(sound.enabled()).toBe(true);
+    sound.setEnabled(false);
+    expect(sound.enabled()).toBe(false);
+    expect(localStorage.getItem('raj.sound')).toBe('off');
+  });
+
+  it('stays silent, without errors, on a phone with no audio', async () => {
+    expect(() => { sound.unlock(); sound.knot(); sound.beat(); sound.finish(); }).not.toThrow();
+    const habit = { days: 30, rows: Array(30).fill('future'), colorway: 'madder', scene: 0 } as unknown as HabitView;
+    await expect(playWeave(null, habit, 1)).resolves.toBeUndefined();
+  });
+
+  it('plays nothing at all when turned off', () => {
+    const start = vi.fn();
+    (globalThis as any).AudioContext = class {
+      state = 'running'; currentTime = 0; sampleRate = 8000; destination = {};
+      resume() { return Promise.resolve(); }
+      createOscillator() { return { connect: (n: any) => n, start, stop() {}, frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, type: '' }; }
+      createGain() { return { connect: (n: any) => n, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } }; }
+      createBuffer(_c: number, n: number) { return { getChannelData: () => new Float32Array(n) }; }
+      createBufferSource() { return { connect: (n: any) => n, start, stop() {}, buffer: null }; }
+      createBiquadFilter() { return { connect: (n: any) => n, frequency: { setValueAtTime() {} }, Q: { setValueAtTime() {} }, type: '' }; }
+    };
+    sound.setEnabled(false);
+    sound.unlock(); sound.knot(); sound.beat(); sound.finish();
+    expect(start).not.toHaveBeenCalled();
+    sound.setEnabled(true);
+    sound.beat();
+    expect(start).toHaveBeenCalled();
+  });
+
+  it('has a switch in Settings', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    document.body.innerHTML = '<main id="app"></main>';
+    applyLang('en');
+    state.user = { lang: 'en', tz: 'Asia/Tehran', tzSet: true, lastCall: true };
+    const root = document.getElementById('app')!;
+    renderSettings(root);
+    const box = root.querySelector<HTMLInputElement>('input[name="sound"]')!;
+    expect(box.checked).toBe(true);
+    box.click();
+    expect(localStorage.getItem('raj.sound')).toBe('off');
+  });
+});
+
+describe('the weaving animation', () => {
+  it('ticks as the knots go in, beats the row twice, then plays the finishing note', async () => {
+    const calls: string[] = [];
+    vi.spyOn(sound, 'knot').mockImplementation(() => { calls.push('knot'); });
+    vi.spyOn(sound, 'beat').mockImplementation(() => { calls.push('beat'); });
+    vi.spyOn(sound, 'finish').mockImplementation(() => { calls.push('finish'); });
+    const haptic = vi.fn();
+    (globalThis as any).Telegram = { WebApp: { initData: 'note', HapticFeedback: { impactOccurred: haptic, notificationOccurred: vi.fn() } } };
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => setTimeout(() => { now += 40; cb(now); }, 0));
+    // A drawing surface that accepts every call and draws nothing.
+    const g: any = new Proxy({}, { get: (_t, k) => (k === 'canvas' ? { width: 390, height: 420 } : () => g), set: () => true });
+    const habit = { days: 30, rows: Array(30).fill('future'), colorway: 'madder', scene: 0 } as unknown as HabitView;
+    await playWeave(g, habit, 1);
+    expect(calls.filter((c) => c === 'knot').length).toBeGreaterThanOrEqual(8);
+    expect(calls.filter((c) => c === 'beat')).toHaveLength(2);
+    expect(calls.at(-1)).toBe('finish');
+    expect(calls.indexOf('beat')).toBeGreaterThan(calls.lastIndexOf('knot'));
+    expect(haptic.mock.calls.filter(([s]) => s === 'medium')).toHaveLength(2);
+    vi.unstubAllGlobals();
+  });
+});

@@ -255,7 +255,7 @@ function drawMountain(g: CanvasRenderingContext2D, cx: number, top: number): voi
 // The loom stage, in CSS pixels. The canvas is drawn at this size and scaled to the screen width.
 export const STAGE_W = 390;
 export const STAGE_H = 420;
-const ARCH = { cx: 195, top: 26, hw: 150, sp: 132, bottom: 404 };
+export const ARCH = { cx: 195, top: 26, hw: 150, sp: 132, bottom: 404 };
 const RUG_BOX = { w: 232, h: 250, bottom: 372 };
 
 export interface LoomLayout { k: number; x: number; y: number; w: number; h: number; rowH: number }
@@ -367,4 +367,76 @@ export function rugThumb(rug: RugLike, maxW: number, maxH: number, className: st
     drawKnotRug(g, rug, 0, 0, k, { warp: false });
   }
   return c;
+}
+
+export interface WeaverPose {
+  /** 0 = gone, 1 = fully there. */
+  alpha: number;
+  /** Where her working hand is, in stage pixels, while she ties knots. */
+  handX: number;
+  /** While she beats the row: how high the comb is lifted above the row (0 = striking). */
+  beaterLift: number | null;
+}
+
+/** The weaver, seen from behind as she sits on her plank at the loom: navy dress, a red floral headscarf whose
+ * folded point hangs down her back, turquoise sleeves, hands at the row. */
+export function drawWeaver(g: CanvasRenderingContext2D, l: LoomLayout, rowY: number, pose: WeaverPose): void {
+  if (pose.alpha <= 0) return;
+  g.save();
+  g.globalAlpha = pose.alpha;
+  g.beginPath(); g.rect(0, 0, STAGE_W, ARCH.bottom); g.clip(); // she sits in front of the loom, above the floor line
+  const cx = l.x + l.w / 2, rise = (1 - pose.alpha) * 10;
+  const headY = rowY + 40 + rise, sh = headY + 22, seat = sh + 54;
+  const beating = pose.beaterLift !== null;
+  const handY = beating ? rowY - (pose.beaterLift ?? 0) : rowY + 2 + Math.sin(pose.handX / 3) * 2;
+  const left: [number, number] = beating ? [cx - 24, handY] : [Math.max(l.x + 6, pose.handX - 24), rowY + 4];
+  const right: [number, number] = beating ? [cx + 24, handY] : [pose.handX, handY];
+
+  // The plank she sits on, and its two props down to the floor.
+  g.fillStyle = 'rgba(138,85,48,0.9)';
+  g.fillRect(cx - 62, seat, 124, 5);
+  g.fillRect(cx - 54, seat + 5, 3, ARCH.bottom - seat); g.fillRect(cx + 51, seat + 5, 3, ARCH.bottom - seat);
+  // Her dress: shoulders, back and the skirt spreading over the plank.
+  g.fillStyle = NAVY;
+  g.beginPath();
+  g.moveTo(cx - 8, headY + 8);
+  g.quadraticCurveTo(cx - 28, sh - 2, cx - 30, sh + 8);
+  g.quadraticCurveTo(cx - 34, sh + 34, cx - 44, seat + 2);
+  g.lineTo(cx + 44, seat + 2);
+  g.quadraticCurveTo(cx + 34, sh + 34, cx + 30, sh + 8);
+  g.quadraticCurveTo(cx + 28, sh - 2, cx + 8, headY + 8);
+  g.closePath(); g.fill();
+  // Arms in turquoise sleeves, from the shoulders to the row.
+  g.strokeStyle = FIRUZEH; g.lineWidth = 6.5; g.lineCap = 'round';
+  for (const [sx, [hx, hy]] of [[cx - 25, left], [cx + 25, right]] as const) {
+    g.beginPath(); g.moveTo(sx, sh + 6); g.quadraticCurveTo(sx + (hx - sx) * 0.2 + (hx < cx ? -8 : 8), (sh + hy) / 2 + 6, hx, hy + 6); g.stroke();
+  }
+  g.fillStyle = '#d9a27a';
+  for (const [hx, hy] of [left, right]) { g.beginPath(); g.arc(hx, hy + 2.5, 3.4, 0, Math.PI * 2); g.fill(); }
+  // The beating comb (daftin): a heavy wooden comb pressed onto the row.
+  if (beating) {
+    g.fillStyle = '#6b3f22'; g.fillRect(cx - 32, handY - 4, 64, 6);
+    for (let x = cx - 30; x <= cx + 30; x += 4) g.fillRect(x, handY + 2, 1.5, 6);
+  }
+  // The headscarf: round over her head, its folded point hanging down her back.
+  const scarf = new Path2D();
+  scarf.moveTo(cx, headY - 14);
+  scarf.bezierCurveTo(cx + 13, headY - 14, cx + 15, headY - 2, cx + 14, headY + 8);
+  scarf.quadraticCurveTo(cx + 18, sh, cx + 21, sh + 4);
+  scarf.lineTo(cx, sh + 36);
+  scarf.lineTo(cx - 21, sh + 4);
+  scarf.quadraticCurveTo(cx - 18, sh, cx - 14, headY + 8);
+  scarf.bezierCurveTo(cx - 15, headY - 2, cx - 13, headY - 14, cx, headY - 14);
+  g.fillStyle = MADDER; g.fill(scarf);
+  g.save(); g.clip(scarf);
+  g.fillStyle = 'rgba(240,228,201,0.9)';
+  for (let y = headY - 10, row = 0; y < sh + 36; y += 7, row++) for (let x = cx - 24 + (row % 2) * 3.5; x < cx + 24; x += 7) {
+    g.beginPath(); g.arc(x, y, 0.9, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+  g.strokeStyle = 'rgba(28,35,80,0.5)'; g.lineWidth = 1; g.stroke(scarf);
+  // A saffron border along the scarf's two lower edges.
+  g.strokeStyle = SAFFRON; g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(cx - 20, sh + 5); g.lineTo(cx, sh + 34); g.lineTo(cx + 20, sh + 5); g.stroke();
+  g.restore();
 }

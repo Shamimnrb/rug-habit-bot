@@ -8,6 +8,7 @@ import { state } from '../main';
 import { dayTop, drawLoomStage, loomLayout, sharpCanvas, STAGE_H, STAGE_W } from '../poster';
 import { go } from '../router';
 import { webApp } from '../telegram';
+import { sound } from '../sound';
 import { animations } from '../weave';
 
 const backIcon = () => {
@@ -59,6 +60,7 @@ export function renderLoom(root: HTMLElement, habit: HabitView): void {
   const busy = (on: boolean) => buttons.forEach((b) => (b.disabled = on));
 
   const weave = async (day: number) => {
+    sound.unlock(); // still inside the tap, which is when phones allow sound to start
     busy(true);
     status.textContent = '';
     try {
