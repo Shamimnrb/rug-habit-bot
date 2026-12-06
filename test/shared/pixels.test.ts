@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGrid, drawLoomPicture, drawRug, getColor, rugGeometry } from '../../shared/pixels';
+import { createGrid, drawLoomPicture, drawRug, getColor, pictureLayout, rugGeometry } from '../../shared/pixels';
 import { RUG_PALETTES } from '../../shared/palette';
 import { COLORWAYS } from '../../shared/types';
 import type { RowStatus } from '../../shared/rules';
@@ -62,6 +62,31 @@ describe('drawLoomPicture', () => {
       expect(g.palette.length).toBeLessThanOrEqual(256);
     }
   });
+  it('lays the rug out knot by knot, three picture pixels to a knot, under an arch', () => {
+    const l = pictureLayout(30);
+    expect(l).toMatchObject({ w: 260, k: 3, ox: 52, rugTop: 84, rugH: 270 });
+    expect(pictureLayout(7).rugH).toBe(42 * 3);
+    expect(pictureLayout(90).h).toBe(pictureLayout(30).h);
+    expect(pictureLayout(7).h).toBeLessThan(pictureLayout(30).h);
+  });
+
+  it('paints cream paper, knots with dark seams, gaps left open and the saffron comb', () => {
+    const rows = rowsOf(11, 1, 30).map((r, i) => (i === 4 ? 'gap' : r));
+    const g = drawLoomPicture(rows, 30, 'madder');
+    const l = pictureLayout(30);
+    const counts = new Map<string, number>();
+    for (let i = 0; i < g.px.length; i++) counts.set(g.palette[g.px[i]], (counts.get(g.palette[g.px[i]]) ?? 0) + 1);
+    expect(getColor(g, 0, 0)).toBe('#f0e4c9');
+    expect(counts.get('#f0e4c9')!).toBeGreaterThan(g.px.length * 0.2);
+    const bottom = l.rugTop + l.rugH - 1;
+    expect(getColor(g, l.ox + 2, bottom - 1)).toBe('#2a1512');
+    expect(getColor(g, l.ox, bottom - 2)).not.toBe('#2a1512');
+    const day5Top = bottom + 1 - 5 * 3 * 3;
+    expect(getColor(g, l.ox + 3 * 9 + 1, day5Top + 4)).not.toBe('#2a1512');
+    const openTop = bottom + 1 - 12 * 3 * 3;
+    expect(getColor(g, l.ox + 20, openTop - 3)).toBe('#e2a23a');
+  });
+
   it('is deterministic', () => {
     const a = drawLoomPicture(rowsOf(12, 1, 30), 30, 'firuzeh');
     const b = drawLoomPicture(rowsOf(12, 1, 30), 30, 'firuzeh');

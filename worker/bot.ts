@@ -11,7 +11,7 @@ import { rescheduleUser } from './schedule';
 import { getApi, telegramTestHooks } from './telegram';
 import type { HabitView } from './views';
 
-export const PICTURE_SCALE = 5;
+export const PICTURE_SCALE = 2;
 
 export function appLink(env: Env, route: string): string {
   return `${env.APP_URL.replace(/\/$/, '')}/#/${route}`;
