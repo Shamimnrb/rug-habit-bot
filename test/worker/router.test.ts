@@ -15,6 +15,7 @@ describe('the app page', () => {
       const res = await worker.fetch(new Request(`https://rug.example${path}`), env, createExecutionContext());
       expect(res.status).toBe(200);
       expect(res.headers.get('content-type')).toContain('text/html');
+      expect(res.headers.get('cache-control')).toBe('no-cache'); // Telegram must fetch a new design the next time the app opens
       const html = await res.text();
       expect(html).toContain('<main id="app"></main>');
       expect(html).toContain('telegram-web-app.js');

@@ -21,7 +21,7 @@ export default {
     if (path === '/telegram/webhook' && request.method === 'POST') return handleTelegram(request, env, ctx);
     if (path === '/telegram/setup' && request.method === 'POST') return handleSetup(request, env);
     if (request.method === 'GET' && (path === '/' || path === '/index.html')) {
-      return new Response(appPage, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+      return new Response(appPage, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
     }
     return new Response('not found', { status: 404 });
   },
