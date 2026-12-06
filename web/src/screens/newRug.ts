@@ -9,7 +9,6 @@ import { tr } from '../lang';
 import { state } from '../main';
 import { gridToCanvas } from '../paint';
 import { go } from '../router';
-import { webApp } from '../telegram';
 
 const PRESETS = [21, 30, 40, 66];
 const MAX_STEP = 80;
@@ -21,7 +20,7 @@ function miniRug(colorway: (typeof COLORWAYS)[number]): HTMLElement {
   return c ? Object.assign(c, { className: 'mini-rug' }) : h('span', { class: 'mini-rug' });
 }
 
-export function renderNewRug(root: HTMLElement): () => void {
+export function renderNewRug(root: HTMLElement): void {
   const step = h('input', { name: 'step', type: 'text', dir: 'auto', maxlength: String(MAX_STEP), placeholder: tr('step_placeholder'), autocomplete: 'off', required: true });
   const count = h('span', { class: 'label counter', 'aria-live': 'polite' }, tr('step_count', { n: 0 }));
   const custom = h('input', { name: 'custom-days', type: 'number', min: '7', max: '90', inputmode: 'numeric', placeholder: tr('days_custom'), 'aria-label': tr('days_custom') });
@@ -51,7 +50,6 @@ export function renderNewRug(root: HTMLElement): () => void {
   const days = () => (custom.value !== '' ? Number(custom.value) : Number(picked('days')));
   const values = () => ({ step: step.value.trim(), days: days(), reminder: reminder.value, colorway: picked('colorway')!, kind: picked('kind')! });
 
-  const main = webApp()?.MainButton;
   const update = () => {
     const v = values();
     const stepLen = Array.from(v.step).length;
@@ -60,14 +58,12 @@ export function renderNewRug(root: HTMLElement): () => void {
     hint.textContent = daysOk ? '' : tr('days_hint');
     const ok = stepLen > 0 && stepLen <= MAX_STEP && daysOk && /^\d\d:\d\d$/.test(v.reminder);
     submit.disabled = !ok;
-    if (main) ok ? main.enable() : main.disable();
     return ok;
   };
 
   const send = async () => {
     if (!update()) return;
     submit.disabled = true;
-    main?.showProgress();
     status.textContent = '';
     try {
       const created = await api.post<HabitView>('/api/habits', values());
@@ -77,8 +73,6 @@ export function renderNewRug(root: HTMLElement): () => void {
       const code = e instanceof ApiError ? e.code : '';
       status.textContent = code === 'step_required' ? tr('err_step_required') : code === 'step_too_long' ? tr('err_step_too_long') : tr('err_generic');
       update();
-    } finally {
-      main?.hideProgress();
     }
   };
 
@@ -96,14 +90,5 @@ export function renderNewRug(root: HTMLElement): () => void {
     form,
   );
 
-  // Inside Telegram the big button at the bottom of the screen starts the rug; the in-page button stays for other browsers.
-  const onMain = () => void send();
-  if (main) {
-    submit.hidden = true;
-    main.setText(tr('start_weaving'));
-    main.onClick(onMain);
-    main.show();
-  }
   update();
-  return () => { main?.offClick(onMain); main?.hide(); };
 }

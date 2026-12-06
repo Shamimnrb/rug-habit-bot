@@ -3,31 +3,32 @@
   --night: #1e2747; --night-deep: #0a0d1e; --firuzeh: #2f8f86; --firuzeh-light: #8fd0c6;
   --wool: #efe2c6; --saffron: #e3a83b; --gold: #f0c76a; --madder: #a3302a; --madder-dark: #7a201c;
   --ink: #3b1f1a; --ink-soft: #5a3328;
-  --body: 'Pixelify Sans', system-ui, sans-serif; --label: 'Silkscreen', monospace; --fa: 'Vazirmatn', system-ui, sans-serif;
+  --body: 'Nunito', system-ui, sans-serif; --pixel: 'Pixelify Sans', 'Nunito', sans-serif; --label: 'Nunito', system-ui, sans-serif; --fa: 'Vazirmatn', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; background: var(--night); color: var(--wool); font-family: var(--body); }
+html, body { margin: 0; min-height: 100%; background: var(--night); color: var(--wool); font-family: var(--body); overflow-x: hidden;
+  font-variant-ligatures: none; -webkit-text-size-adjust: 100%; }
 html.fa body, html.fa button, html.fa input, html.fa select { font-family: var(--fa); }
-html.fa .label { font-family: var(--fa); letter-spacing: 0; }
+html.fa .label, html.fa .topbar h1, html.fa .panel-day, html.fa .rugs-panel h1 { font-family: var(--fa); letter-spacing: 0; }
 [lang="fa"], .fa-text { font-family: var(--fa); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #app { min-height: 100vh; display: flex; flex-direction: column; }
-.label { font-family: var(--label); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+.label { font-family: var(--label); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .notice { margin: auto; padding: 24px; text-align: center; font-size: 18px; max-width: 320px; }
 
 /* Top bar */
 .topbar { position: sticky; top: 0; z-index: 2; min-height: 64px; padding: 8px 12px; display: flex; align-items: center; gap: 10px;
-  background: rgba(10, 13, 30, 0.88); box-shadow: 0 3px 0 var(--firuzeh); }
+  background: #0a0d1e; box-shadow: 0 3px 0 var(--firuzeh); }
 .topbar .titles { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .topbar .eyebrow { color: var(--firuzeh-light); }
-.topbar h1 { margin: 0; font-size: 21px; font-weight: 600; overflow-wrap: anywhere; }
+.topbar h1 { margin: 0; font-family: var(--pixel); font-size: 21px; font-weight: 600; overflow-wrap: anywhere; }
 .topbar .fa-mark { font-family: var(--fa); color: var(--saffron); font-size: 15px; }
 .icon-btn { width: 44px; height: 44px; border: 0; background: transparent; display: grid; place-items: center; color: var(--wool); }
 
 /* Pixel buttons */
-.btn { min-height: 54px; border: 0; padding: 10px 16px; font-size: 20px; font-weight: 600; background: var(--madder); color: var(--wool);
+.btn { min-height: 54px; border: 0; padding: 10px 16px; font-size: 19px; font-weight: 800; background: var(--madder); color: var(--wool);
   box-shadow: 0 4px 0 var(--ink), inset 0 -4px 0 rgba(0, 0, 0, 0.18); }
 .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink), inset 0 -4px 0 rgba(0, 0, 0, 0.18); }
 .btn.done { background: var(--saffron); color: var(--ink); }
@@ -43,7 +44,7 @@ button { cursor: pointer; }
 .today-pointer { position: absolute; left: 0; width: 22.5%; transform: translateY(-50%); text-align: right; color: var(--gold); padding-right: 4px; }
 .panel { position: relative; margin-top: calc(min(100vw, 430px) * -0.56); padding: 20px 20px calc(18px + env(safe-area-inset-bottom)); background: var(--wool); color: var(--ink);
   box-shadow: 0 -4px 0 var(--ink), inset 0 4px 0 var(--saffron); display: flex; flex-direction: column; gap: 12px; }
-.panel-day { font-size: 26px; font-weight: 600; }
+.panel-day { font-family: var(--pixel); font-size: 26px; font-weight: 600; }
 .panel-stats { color: var(--ink-soft); font-size: 12px; letter-spacing: 0.5px; }
 .panel-times { color: var(--ink-soft); text-align: center; }
 .btn.secondary { background: var(--wool); color: var(--madder-dark); box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--madder-dark); font-size: 17px; }
@@ -57,7 +58,7 @@ html[dir="rtl"] .flip svg { transform: scaleX(-1); }
 .settings-link { position: absolute; top: 14px; right: 8px; color: var(--wool); background: rgba(59, 31, 26, 0.55); }
 html[dir="rtl"] .settings-link { right: auto; left: 8px; }
 .rugs-panel { margin-top: -10px !important; flex: 1; gap: 8px; }
-.rugs-panel h1 { margin: 0 0 4px; font-size: 26px; font-weight: 600; }
+.rugs-panel h1 { margin: 0 0 4px; font-family: var(--pixel); font-size: 26px; font-weight: 600; }
 .rug-list { display: flex; flex-direction: column; gap: 10px; }
 .rug-item { min-height: 62px; display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: #f7eed9; box-shadow: 0 3px 0 #c9b48a;
   color: var(--ink); text-decoration: none; }
@@ -75,7 +76,8 @@ a.btn { display: flex; align-items: center; justify-content: center; text-decora
 .field { display: flex; flex-direction: column; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .field > span, .field legend { font-size: 18px; font-weight: 600; padding: 0; }
 .form input[type="text"], .form input[type="time"], .form input[type="number"], .form select {
-  min-height: 48px; padding: 8px 12px; border: 0; background: #f7eed9; color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink); font-size: 18px; width: 100%; }
+  min-height: 48px; padding: 8px 12px; border: 0; background: #f7eed9; color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink); font-size: 18px; width: 100%;
+  min-width: 0; max-width: 100%; display: block; -webkit-appearance: none; appearance: none; text-align: start; }
 .counter { align-self: flex-end; color: var(--ink-soft); }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .choices input[type="number"] { width: 96px; }
@@ -89,3 +91,7 @@ a.btn { display: flex; align-items: center; justify-content: center; text-decora
 .days-hint { color: var(--madder); min-height: 1em; margin: 0; }
 .switch { flex-direction: row; align-items: center; gap: 12px; }
 .switch input { width: 28px; height: 28px; accent-color: var(--madder); }
+
+/* The "Start weaving" button stays in view at the bottom of the form. */
+.form > button[type="submit"] { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1; }
+.field > span, .field legend { font-weight: 800; }
