@@ -17,6 +17,10 @@ export function langFromCode(code?: string): Lang {
   return code?.toLowerCase().startsWith('fa') ? 'fa' : 'en';
 }
 
+async function userView(env: Env, user: db.User) {
+  return { ...toUserView(user), invite: await db.inviteCode(env.DB, user.id), invited: await db.invitedCount(env.DB, user.id) };
+}
+
 export async function habitView(env: Env, habitId: number, tz: string, now: number): Promise<HabitView | null> {
   const row = await db.getHabit(env.DB, habitId);
   if (!row) return null;
@@ -68,7 +72,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
     if (method === 'GET') {
       const rows = await db.listHabits(env.DB, user.id);
       const checkins = await db.getCheckins(env.DB, rows.map((r) => r.id));
-      return json({ user: toUserView(user), habits: rows.map((r) => toHabitView(r, checkins.get(r.id)!, user.tz, now)) });
+      return json({ user: await userView(env, user), habits: rows.map((r) => toHabitView(r, checkins.get(r.id)!, user.tz, now)) });
     }
     if (method === 'PATCH') {
       const patch: db.UserPatch = {};
@@ -77,7 +81,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       if (body?.lastCall !== undefined) { if (typeof body.lastCall !== 'boolean') return error(400, 'last_call_invalid'); patch.last_call = body.lastCall ? 1 : 0; }
       await db.updateUser(env.DB, user.id, patch);
       if (patch.tz !== undefined || patch.last_call !== undefined) await rescheduleUser(env.DB, user.id, now);
-      return json(toUserView((await db.getUser(env.DB, user.id))!));
+      return json(await userView(env, (await db.getUser(env.DB, user.id))!));
     }
   }
 

@@ -48,6 +48,31 @@ describe('the other screens', () => {
     expect(root.querySelector('[dir="auto"]')!.textContent).toBe('Rug 2');
   });
 
+  it('invites a friend with a personal link through Telegram\'s share sheet', () => {
+    const openTelegramLink = vi.fn();
+    (globalThis as any).Telegram.WebApp.openTelegramLink = openTelegramLink;
+    state.user = { ...state.user!, invite: 'abcd2345', invited: 0 };
+    renderRugs(root);
+    const btn = root.querySelector<HTMLButtonElement>('[data-action="invite"]')!;
+    expect(btn.textContent).toBe('Invite a friend');
+    expect(root.querySelector('.invited')).toBeNull();
+    btn.click();
+    const link = new URL(openTelegramLink.mock.calls[0][0]);
+    expect(link.origin + link.pathname).toBe('https://t.me/share/url');
+    expect(link.searchParams.get('url')).toBe('https://t.me/RajHabitBot?start=inv_abcd2345');
+    expect(link.searchParams.get('text')).toContain('Raj');
+  });
+
+  it('shows how many friends joined, in Persian digits for Persian', () => {
+    state.user = { ...state.user!, invite: 'abcd2345', invited: 1 };
+    renderRugs(root);
+    expect(root.querySelector('.invited')!.textContent).toBe('1 friend joined through you');
+    state.user = { ...state.user!, invited: 3 };
+    applyLang('fa');
+    renderRugs(root);
+    expect(root.querySelector('.invited')!.textContent).toBe('۳ دوست با دعوت تو آمدند');
+  });
+
   it('shows a welcoming empty loom when there are no rugs', () => {
     renderRugs(root);
     expect(root.textContent).toContain('Your first rug is waiting on the loom');

@@ -67,6 +67,7 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .pill.finished { background: rgba(28, 35, 80, 0.1); color: var(--navy); }
 .empty { margin: 4px 8px; font-size: 17px; text-align: center; color: var(--ink-soft); }
 .new-rug { margin-top: 6px; background: var(--madder); }
+.invited { margin: 0; text-align: center; font-size: 14px; color: var(--firuzeh); }
 
 /* Forms: New rug and Settings */
 .form { padding: 16px 24px 20px; display: flex; flex-direction: column; gap: 20px; flex: 1; }

@@ -10,4 +10,8 @@ export interface HabitView {
   scene: number;
 }
 
-export interface UserView { lang: Lang; tz: string; tzSet: boolean; lastCall: boolean }
+export interface UserView {
+  lang: Lang; tz: string; tzSet: boolean; lastCall: boolean;
+  /** The weaver's invite code (for t.me/<bot>?start=inv_<code>) and how many friends joined through it. */
+  invite?: string; invited?: number;
+}

@@ -39,6 +39,18 @@ export function reminderKeyboard(env: Env, lang: Lang, items: { habit: Pick<Habi
   return kb.webApp(t(lang, 'open_rugs'), appLink(env, 'rugs'));
 }
 
+/** A new weaver who came through a friend's link (/start inv_<code>): remember it and thank the friend. */
+async function thankInviter(env: Env, userId: number, name: string, payload: string): Promise<void> {
+  const code = /^inv_([a-z0-9]{8})$/.exec(payload)?.[1];
+  if (!code) return;
+  const inviter = await db.userByInviteCode(env.DB, code);
+  if (!inviter || inviter.id === userId) return;
+  await db.setInvitedBy(env.DB, userId, inviter.id);
+  if (inviter.blocked) return;
+  // A thank-you that fails (e.g. they blocked the bot since) must not spoil the newcomer's welcome.
+  await getApi(env).sendMessage(inviter.id, t(inviter.lang, 'friend_joined', { name })).catch((e) => console.error('thank-you failed', e));
+}
+
 function createBot(env: Env, now: number): Bot {
   const id = Number(env.BOT_TOKEN.split(':')[0]) || 1;
   // botInfo is given up front so each wake-up skips a getMe round trip to Telegram.
@@ -51,7 +63,9 @@ function createBot(env: Env, now: number): Bot {
   const langOf = async (ctx: Context): Promise<Lang> => (await db.getUser(env.DB, ctx.from!.id))?.lang ?? langFromCode(ctx.from?.language_code);
 
   bot.command('start', async (ctx) => {
+    const isNew = !(await db.getUser(env.DB, ctx.from!.id));
     await db.upsertUser(env.DB, ctx.from!.id, langFromCode(ctx.from?.language_code), now);
+    if (isNew) await thankInviter(env, ctx.from!.id, ctx.from!.first_name, String(ctx.match ?? ''));
     if ((await db.getUser(env.DB, ctx.from!.id))?.blocked) {
       // They had blocked the bot and came back: start reminding them again.
       await db.updateUser(env.DB, ctx.from!.id, { blocked: 0 });

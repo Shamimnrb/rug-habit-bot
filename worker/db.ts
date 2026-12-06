@@ -11,6 +11,8 @@ export interface User {
   next_lastcall_at: number | null;
   stars: number;
   created_at: number;
+  invite_code: string | null;
+  invited_by: number | null;
 }
 
 export interface HabitRow {
@@ -41,6 +43,37 @@ export async function upsertUser(db: D1Database, id: number, lang: Lang, now: nu
 
 export async function getUser(db: D1Database, id: number): Promise<User | null> {
   return db.prepare('SELECT * FROM users WHERE id = ?').bind(id).first<User>();
+}
+
+const CODE_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
+
+/** The weaver's invite code: 8 random letters and digits, made once and then kept. */
+export async function inviteCode(db: D1Database, userId: number): Promise<string> {
+  const have = await db.prepare('SELECT invite_code FROM users WHERE id = ?').bind(userId).first<{ invite_code: string | null }>();
+  if (have?.invite_code) return have.invite_code;
+  for (let attempt = 0; ; attempt++) {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    const code = Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+    try {
+      await db.prepare('UPDATE users SET invite_code = ? WHERE id = ? AND invite_code IS NULL').bind(code, userId).run();
+      break;
+    } catch (e) {
+      if (attempt >= 2) throw e; // the same code twice is very unlikely; try again a couple of times
+    }
+  }
+  return (await db.prepare('SELECT invite_code FROM users WHERE id = ?').bind(userId).first<{ invite_code: string }>())!.invite_code;
+}
+
+export async function userByInviteCode(db: D1Database, code: string): Promise<User | null> {
+  return db.prepare('SELECT * FROM users WHERE invite_code = ?').bind(code).first<User>();
+}
+
+export async function setInvitedBy(db: D1Database, userId: number, inviterId: number): Promise<void> {
+  await db.prepare('UPDATE users SET invited_by = ? WHERE id = ? AND invited_by IS NULL').bind(inviterId, userId).run();
+}
+
+export async function invitedCount(db: D1Database, inviterId: number): Promise<number> {
+  return (await db.prepare('SELECT count(*) AS n FROM users WHERE invited_by = ?').bind(inviterId).first<{ n: number }>())!.n;
 }
 
 export async function updateUser(db: D1Database, id: number, patch: UserPatch): Promise<void> {

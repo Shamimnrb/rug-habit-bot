@@ -1,5 +1,7 @@
 // "My rugs": your rugs hanging on a cord, then the list (weaving first, finished after).
 import { faDigits } from '../../../shared/i18n';
+import { BOT_USERNAME } from '../../../shared/types';
+import { webApp } from '../telegram';
 import type { HabitView } from '../../../shared/views';
 import { h } from '../dom';
 import { lang, tr } from '../lang';
@@ -34,6 +36,20 @@ function rugItem(rug: HabitView): HTMLAnchorElement {
   );
 }
 
+/** Opens Telegram's share sheet with the weaver's own invite link. */
+function invite(): void {
+  const url = `https://t.me/${BOT_USERNAME}?start=inv_${state.user?.invite ?? ''}`;
+  const link = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(tr('invite_text'))}`;
+  const tg = webApp();
+  tg?.openTelegramLink ? tg.openTelegramLink(link) : window.open(link, '_blank');
+}
+
+function invitedLine(): HTMLElement | null {
+  const n = state.user?.invited ?? 0;
+  if (n < 1) return null;
+  return h('p', { class: 'invited' }, n === 1 ? tr('invited_one') : tr('invited_many', { count: lang() === 'fa' ? faDigits(String(n)) : n }));
+}
+
 export function renderRugs(root: HTMLElement): void {
   const rugs = orderRugs(state.habits);
   const canvas = h('canvas', { class: 'hall-canvas', 'aria-hidden': 'true' });
@@ -47,6 +63,8 @@ export function renderRugs(root: HTMLElement): void {
     h('section', { class: 'rugs-panel' },
       rugs.length ? h('div', { class: 'rug-list' }, ...rugs.map(rugItem)) : h('p', { class: 'empty' }, tr('empty_rugs')),
       h('a', { class: 'btn new-rug', href: '#/new' }, tr('new_rug')),
+      state.user?.invite ? h('button', { class: 'btn secondary', 'data-action': 'invite', onclick: invite }, tr('invite_friend')) : null,
+      invitedLine(),
     ),
   );
 }
