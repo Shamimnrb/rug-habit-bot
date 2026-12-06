@@ -195,7 +195,7 @@ describe('the loom screen', () => {
     await flush();
     expect(play).toHaveBeenCalledTimes(1);
     expect(play.mock.calls[0][2]).toBe(painted); // played inside the painted frame
-    expect(root.querySelector('.celebrate-msg')!.textContent).toBe('Your patience and persistence made something beautiful. Something to be proud of.');
+    expect(root.querySelector('.celebrate-msg')!.textContent).toBe('Good job, friend!');
     renderLoom(root, habit({ status: 'finished', finishedAt: 5, today: 30, todayRow: 0, yesterdayRow: 0, checkable: [], rows: habit().rows.map((r, i) => (i < 25 ? 'done' : 'gap')) as HabitView['rows'], woven: 25, gaps: 5, toGo: 0 }));
     await flush();
     expect(play).toHaveBeenCalledTimes(1);
