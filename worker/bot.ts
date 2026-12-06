@@ -123,6 +123,15 @@ export const BOT_DESCRIPTION = `Raj by Raj. Do it small. Do it every day.
 export const BOT_SHORT_DESCRIPTION = `Raj by Raj. Do it small. Do it every day.
 رج به رج. کوچیک انجامش بده. ولی هر روز انجامش بده.`;
 
+/** What people whose Telegram is in English read instead. */
+export const BOT_DESCRIPTION_EN = `Raj by Raj. Do it small. Do it every day.
+(A raj is one row of knots in a Persian rug.)
+------------------------------
+Every day you do your small thing, one row is added to your rug.
+This mini app is just meant to be a simple companion that helps you build new habits. If you have an idea to make it better, message me. @shamimnrb`;
+export const BOT_SHORT_DESCRIPTION_EN = `Raj by Raj. Do it small. Do it every day.
+Each day you do it, one row is added to your rug.`;
+
 export async function handleSetup(request: Request, env: Env): Promise<Response> {
   if (request.headers.get('X-Setup-Secret') !== env.WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
   const origin = new URL(request.url).origin;
@@ -133,10 +142,10 @@ export async function handleSetup(request: Request, env: Env): Promise<Response>
   await api.setMyCommands([{ command: 'start', description: 'کارگاه را باز کن' }, { command: 'new', description: 'یک قالی تازه' }], { language_code: 'fa' });
   await api.setMyDescription(BOT_DESCRIPTION);
   await api.setMyShortDescription(BOT_SHORT_DESCRIPTION);
-  // Clear any per-language text set earlier (e.g. in BotFather), which would hide the text above.
-  for (const language_code of ['en', 'fa'] as const) {
-    await api.setMyDescription('', { language_code });
-    await api.setMyShortDescription('', { language_code });
-  }
+  // English Telegram gets its own text; Persian uses the main text above, so any older Persian-only text is cleared.
+  await api.setMyDescription(BOT_DESCRIPTION_EN, { language_code: 'en' });
+  await api.setMyShortDescription(BOT_SHORT_DESCRIPTION_EN, { language_code: 'en' });
+  await api.setMyDescription('', { language_code: 'fa' });
+  await api.setMyShortDescription('', { language_code: 'fa' });
   return Response.json({ ok: true, webhook: `${origin}/telegram/webhook` });
 }

@@ -44,8 +44,16 @@ describe('connecting the bot to Telegram', () => {
     expect(main).toContain('یک رج به قالیت اضافه می‌شه');
     expect(main).toContain('کمکت کنه');
     expect(main.length).toBeLessThanOrEqual(512);
-    // No older per-language text may hide it.
-    expect(desc.filter((c) => c.payload.language_code).map((c) => [c.payload.language_code, c.payload.description])).toEqual([['en', ''], ['fa', '']]);
+    // English Telegram gets English; Persian falls back to the main text, with no older Persian-only text hiding it.
+    const en = desc.find((c) => c.payload.language_code === 'en')!.payload.description;
+    expect(en).toContain('Every day you do your small thing, one row is added to your rug.');
+    expect(en).toContain('@shamimnrb');
+    expect(en).not.toMatch(/[\u0600-\u06FF]/);
+    expect(en.length).toBeLessThanOrEqual(512);
+    expect(desc.find((c) => c.payload.language_code === 'fa')!.payload.description).toBe('');
+    const shortEn = calls.find((c) => c.method === 'setMyShortDescription' && c.payload.language_code === 'en')!.payload.short_description;
+    expect(shortEn.length).toBeLessThanOrEqual(120);
+    expect(shortEn).not.toMatch(/[\u0600-\u06FF]/);
     const short = calls.find((c) => c.method === 'setMyShortDescription' && !c.payload.language_code)!.payload.short_description;
     expect(short).toContain('Raj by Raj.');
     expect(short.length).toBeLessThanOrEqual(120);
