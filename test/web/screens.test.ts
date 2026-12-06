@@ -169,7 +169,7 @@ describe('the other screens', () => {
     expect(name.value).toBe('Rug 7');
     expect(root.querySelector<HTMLInputElement>('[name="reminder"]')!.value).toBe('20:00');
     expect([...root.querySelectorAll<HTMLInputElement>('input[name="weekday"]:checked')].map((d) => d.closest('label')!.textContent)).toEqual(['Mon', 'Wed', 'Sat']);
-    expect(root.textContent).toContain('New days start tomorrow.');
+    expect(root.textContent).toContain('New days start today, or tomorrow if today’s row is already woven.');
     name.value = 'Run 3 km';
     root.querySelector<HTMLInputElement>('[name="reminder"]')!.value = '07:15';
     root.querySelector<HTMLInputElement>('input[name="weekday"][value="3"]')!.click(); // Wednesday off

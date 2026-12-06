@@ -134,8 +134,12 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       if (body?.reminder !== undefined) { const r = parseReminder(body.reminder); if (!r.ok) return error(400, r.code); patch.reminder_min = r.v; }
       if (body?.weekdays !== undefined) {
         if (!isWeekdayMask(body.weekdays)) return error(400, 'weekdays_invalid');
-        // New days start tomorrow, so today's row and every row before it stay where they were.
-        patch.schedule = JSON.stringify(changeWeekdays(parseSchedule(row.schedule), row.start_date, addDays(localDate(user.tz, now), 1), body.weekdays));
+        // New days start today, unless today's row is already woven: then tomorrow, so that row keeps its place.
+        // Rows before today never move either way.
+        const before = (await habitView(env, id, user.tz, now))!;
+        const wovenToday = before.todayRow > 0 && before.rows[before.todayRow - 1] === 'done';
+        const today = localDate(user.tz, now);
+        patch.schedule = JSON.stringify(changeWeekdays(parseSchedule(row.schedule), row.start_date, wovenToday ? addDays(today, 1) : today, body.weekdays));
       }
       if (row.status !== 'weaving' && (patch.reminder_min !== undefined || patch.schedule !== undefined)) return error(409, 'finished');
       if (patch.schedule !== undefined) patch.finish_at = habitFinishAt({ ...row, schedule: patch.schedule }, user.tz);

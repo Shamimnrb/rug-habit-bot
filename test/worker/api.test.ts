@@ -167,6 +167,18 @@ describe('Mini App API', () => {
     expect(row.finish_at).toBe(zonedTimeToUtc(TZ, '2027-06-22', 12 * 60));
   });
 
+  it("changes the weekdays from today when today's row isn't woven yet", async () => {
+    // Made on a rest day, then switched to every day: today becomes a weaving day straight away.
+    const h = (await call('POST', '/api/habits', { ...valid, weekdays: MON | WED })).json;
+    expect(h.todayRow).toBe(0);
+    const r = await call('PATCH', `/api/habits/${h.id}`, { weekdays: 127 });
+    expect(r.json).toMatchObject({ weekdays: 127, todayRow: 1, today: 1, checkable: [1] });
+    expect((await call('POST', `/api/habits/${h.id}/checkins`, { day: 1 })).status).toBe(200);
+    // And the other way: an unwoven row today simply goes when today stops being a weaving day.
+    const d = (await call('POST', '/api/habits', valid)).json;
+    expect((await call('PATCH', `/api/habits/${d.id}`, { weekdays: MON })).json).toMatchObject({ todayRow: 0, checkable: [] });
+  });
+
   it('checks every edit and only lets the owner make it', async () => {
     const h = (await call('POST', '/api/habits', valid)).json;
     expect((await call('PATCH', `/api/habits/${h.id}`, { step: '   ' })).json.error).toBe('step_required');
