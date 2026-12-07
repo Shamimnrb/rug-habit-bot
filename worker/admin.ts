@@ -1,30 +1,19 @@
-// The owner's dashboard: how many people use the bot and how much they weave.
+// The owner's dashboard and data files: how many people use the bot and how they weave.
 // People appear only as numbers (1 = the first to join); no names, Telegram IDs or habit text leave this file.
-import { parseSchedule, rowDates, type HabitCore, type RowStatus } from '../shared/rules';
+import { InputFile } from 'grammy';
+import { parseSchedule, rowDates, type HabitCore } from '../shared/rules';
 import { addDays, localDate, localMinutes, zonedTimeToUtc } from '../shared/time';
 import type { HabitRow } from './db';
 import type { Env } from './env';
+import { getApi } from './telegram';
 import { minutesToHHMM, toHabitView } from './views';
 
-type Sources = { reminder: number; app: number; chat: number; unknown: number };
-
-/** One rug, seen from the outside: what kind, how it's set up, and the shape of its weaving. Never its text. */
-export interface RugDetail {
-  kind: string; days: number; weekdays: number; reminder: string; started: string;
-  status: 'weaving' | 'finished' | 'deleted';
-  strip: RowStatus[]; woven: number; gaps: number; streak: number; longest: number;
-  /** The middle (median) of how many minutes after the reminder its rows were woven; negative = before. */
-  minutesAfterReminder: number | null;
-  from: Sources;
-}
-
+/** The headline numbers and signals the app shows. The details are in the data files (adminDetails). */
 export interface AdminStats {
   totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number };
+  /** People counts: made at least one rug / never did / wove in the last 3 days / have a rug on the loom but no row in 3 days / opened the app today. */
+  signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number };
   days: { date: string; newUsers: number; rows: number; active: number }[];
-  people: {
-    n: number; joined: string; lang: string; rugs: number; rows: number; lastWoven: string | null; invited: boolean; blocked: boolean;
-    lastSeen: string | null; daysSeen: number; shares: number; invites: number; rugList: RugDetail[];
-  }[];
 }
 
 export const DASHBOARD_DAYS = 14;
@@ -34,68 +23,32 @@ export function isAdmin(env: Env, userId: number): boolean {
 }
 
 export async function adminStats(env: Env, tz: string, now: number): Promise<AdminStats> {
-  const users = (await env.DB.prepare('SELECT id, lang, tz, created_at, invited_by, blocked, last_seen_at FROM users ORDER BY created_at, id').all<any>()).results;
-  const allHabits = (await env.DB.prepare('SELECT * FROM habits ORDER BY id').all<HabitRow>()).results;
+  const users = (await env.DB.prepare('SELECT id, created_at, invited_by FROM users ORDER BY created_at, id').all<any>()).results;
+  const allHabits = (await env.DB.prepare('SELECT user_id, status, deleted FROM habits').all<any>()).results;
   const habits = allHabits.filter((h) => !h.deleted);
-  const rows = (await env.DB.prepare('SELECT h.user_id, c.habit_id, c.day, c.at, c.source FROM checkins c JOIN habits h ON h.id = c.habit_id').all<any>()).results;
-  const visits = (await env.DB.prepare('SELECT user_id, COUNT(*) AS n FROM visits GROUP BY user_id').all<any>()).results;
-  const events = (await env.DB.prepare('SELECT user_id, kind, COUNT(*) AS n FROM events GROUP BY user_id, kind').all<any>()).results;
+  const rows = (await env.DB.prepare('SELECT h.user_id, c.at FROM checkins c JOIN habits h ON h.id = c.habit_id').all<any>()).results;
 
   const today = localDate(tz, now);
   const weekStart = addDays(today, -6);
   const dates = Array.from({ length: DASHBOARD_DAYS }, (_, i) => addDays(today, i - (DASHBOARD_DAYS - 1)));
   const days = new Map(dates.map((date) => [date, { date, newUsers: 0, rows: 0, active: new Set<number>() }]));
 
-  const person = new Map<number, { rugs: number; rows: number; lastWoven: string | null }>();
-  for (const u of users) person.set(u.id, { rugs: 0, rows: 0, lastWoven: null });
-  for (const h of habits) { const p = person.get(h.user_id); if (p) p.rugs++; }
-
   const active7 = new Set<number>();
   let rows7 = 0;
   for (const r of rows) {
     const date = localDate(tz, r.at);
-    const p = person.get(r.user_id);
-    if (p) { p.rows++; if (!p.lastWoven || date > p.lastWoven) p.lastWoven = date; }
     const d = days.get(date);
     if (d) { d.rows++; d.active.add(r.user_id); }
     if (date >= weekStart && date <= today) { rows7++; active7.add(r.user_id); }
   }
   for (const u of users) { const d = days.get(localDate(tz, u.created_at)); if (d) d.newUsers++; }
 
-  // Each rug in detail.
-  const byHabit = new Map<number, any[]>();
-  for (const r of rows) { if (!byHabit.has(r.habit_id)) byHabit.set(r.habit_id, []); byHabit.get(r.habit_id)!.push(r); }
-  const tzOf = new Map<number, string>(users.map((u) => [u.id, u.tz]));
-  const rugsOf = new Map<number, RugDetail[]>();
-  for (const h of allHabits) {
-    const utz = tzOf.get(h.user_id) ?? tz;
-    const woven = byHabit.get(h.id) ?? [];
-    const view = toHabitView(h, new Set(woven.map((r) => r.day)), utz, now);
-    const strip = view.rows;
-    const reached = strip.filter((r) => r === 'done' || r === 'gap' || r === 'open');
-    let longest = 0, run = 0;
-    for (const r of reached) { run = r === 'done' ? run + 1 : r === 'open' ? run : 0; longest = Math.max(longest, run); }
-    let streak = 0;
-    for (let i = reached.length - 1; i >= 0; i--) { if (reached[i] === 'open' && i === reached.length - 1) continue; if (reached[i] !== 'done') break; streak++; }
-    const core: HabitCore = { id: h.id, days: h.days, startDate: h.start_date, checkins: new Set(), schedule: parseSchedule(h.schedule) };
-    const dates = rowDates(core);
-    const delays = woven.map((r) => Math.round((r.at - zonedTimeToUtc(utz, dates[r.day - 1], h.reminder_min)) / 60000)).sort((a, b) => a - b);
-    const from: Sources = { reminder: 0, app: 0, chat: 0, unknown: 0 };
-    for (const r of woven) from[(r.source as keyof Sources) ?? 'unknown'] = (from[(r.source as keyof Sources) ?? 'unknown'] ?? 0) + 1;
-    const detail = {
-      kind: h.kind, days: h.days, weekdays: view.weekdays, reminder: minutesToHHMM(h.reminder_min), started: h.start_date,
-      status: (h.deleted ? 'deleted' : h.status) as RugDetail['status'],
-      strip, woven: view.woven, gaps: view.gaps, streak, longest,
-      minutesAfterReminder: delays.length ? delays[Math.floor((delays.length - 1) / 2)] : null,
-      from,
-    };
-    if (!rugsOf.has(h.user_id)) rugsOf.set(h.user_id, []);
-    rugsOf.get(h.user_id)!.push(detail);
-  }
-
-  const seenDays = new Map<number, number>(visits.map((v) => [v.user_id, v.n]));
-  const eventCount = (u: number, kind: string) => events.find((e) => e.user_id === u && e.kind === kind)?.n ?? 0;
-  const seenAt = (u: any) => (u.last_seen_at ? `${localDate(tz, u.last_seen_at)} ${minutesToHHMM(localMinutes(tz, u.last_seen_at))}` : null);
+  // Signals: counts of people, over the last 3 days (today and the two before).
+  const recentFrom = addDays(today, -2);
+  const wove3 = new Set(rows.filter((r) => localDate(tz, r.at) >= recentFrom).map((r) => r.user_id));
+  const madeRug = new Set(allHabits.map((h) => h.user_id));
+  const onLoom = new Set(habits.filter((h) => h.status === 'weaving').map((h) => h.user_id));
+  const openedToday = (await env.DB.prepare('SELECT COUNT(*) AS n FROM visits WHERE date = ?').bind(today).first<{ n: number }>())!.n;
 
   const todayStats = days.get(today)!;
   return {
@@ -105,10 +58,110 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
       rows: rows.length, rowsToday: todayStats.rows, rows7, invited: users.filter((u) => u.invited_by != null).length,
     },
     days: dates.map((date) => { const d = days.get(date)!; return { date, newUsers: d.newUsers, rows: d.rows, active: d.active.size }; }),
-    people: users.map((u, i) => ({
-      n: i + 1, joined: localDate(tz, u.created_at), lang: u.lang, ...person.get(u.id)!, invited: u.invited_by != null, blocked: !!u.blocked,
-      lastSeen: seenAt(u), daysSeen: seenDays.get(u.id) ?? 0, shares: eventCount(u.id, 'share'), invites: eventCount(u.id, 'invite'),
-      rugList: rugsOf.get(u.id) ?? [],
-    })).reverse(),
+    signals: {
+      startedRug: madeRug.size, noRug: users.filter((u) => !madeRug.has(u.id)).length, wove3: wove3.size,
+      quiet: [...onLoom].filter((u) => !wove3.has(u)).length, openedToday,
+    },
   };
+}
+
+// ---- The data files: one row per person, per rug, per woven row. Flat and plain, for a spreadsheet. ----------
+
+type Cell = string | number;
+export interface PersonLine { person: number; joined: string; language: string; time_zone: string; invited_by: Cell; blocked: string; last_seen: string; days_opened: number; invite_taps: number; shares: number; rugs: number; rows_woven: number; last_woven: string }
+export interface RugLine {
+  rug: number; person: number; category: string; rows: number; weekdays: string; reminder: string; started: string; status: string; finished_on: string;
+  woven: number; missed: number; streak: number; best_streak: number; minutes_after_reminder: Cell;
+  from_reminder: number; from_app: number; from_chat: number; from_unknown: number;
+  /** One letter per row: W woven, x missed, o today (not woven yet), . still to come. */
+  pattern: string;
+}
+export interface RowLine { rug: number; person: number; row: number; row_date: string; woven_on: string; woven_at: string; minutes_after_reminder: number; from: string }
+
+const WEEKDAY_NAMES: [number, string][] = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+const weekdayText = (mask: number) => (mask === 127 ? 'every day' : WEEKDAY_NAMES.filter(([bit]) => mask & (1 << bit)).map(([, d]) => d).join(' '));
+const LETTER = { done: 'W', gap: 'x', open: 'o', future: '.' } as const;
+const stamp = (tz: string, at: number) => `${localDate(tz, at)} ${minutesToHHMM(localMinutes(tz, at))}`;
+
+/** Dates about people are in the owner's time zone; the times rows were woven are in the weaver's own. */
+export async function adminDetails(env: Env, tz: string, now: number): Promise<{ people: PersonLine[]; rugs: RugLine[]; rows: RowLine[] }> {
+  const users = (await env.DB.prepare('SELECT id, lang, tz, created_at, invited_by, blocked, last_seen_at FROM users ORDER BY created_at, id').all<any>()).results;
+  const habits = (await env.DB.prepare('SELECT * FROM habits ORDER BY id').all<HabitRow>()).results;
+  const checkins = (await env.DB.prepare('SELECT habit_id, day, at, source FROM checkins ORDER BY habit_id, day').all<any>()).results;
+  const visits = new Map((await env.DB.prepare('SELECT user_id, COUNT(*) AS n FROM visits GROUP BY user_id').all<any>()).results.map((v) => [v.user_id, v.n as number]));
+  const events = (await env.DB.prepare('SELECT user_id, kind, COUNT(*) AS n FROM events GROUP BY user_id, kind').all<any>()).results;
+  const eventCount = (u: number, kind: string) => events.find((e) => e.user_id === u && e.kind === kind)?.n ?? 0;
+
+  const num = new Map<number, number>(users.map((u, i) => [u.id, i + 1]));
+  const tzOf = new Map<number, string>(users.map((u) => [u.id, u.tz]));
+  const byHabit = new Map<number, any[]>();
+  for (const c of checkins) { if (!byHabit.has(c.habit_id)) byHabit.set(c.habit_id, []); byHabit.get(c.habit_id)!.push(c); }
+
+  const rugs: RugLine[] = [];
+  const rows: RowLine[] = [];
+  habits.forEach((h, i) => {
+    const person = num.get(h.user_id) ?? 0;
+    const utz = tzOf.get(h.user_id) ?? tz;
+    const woven = byHabit.get(h.id) ?? [];
+    const view = toHabitView(h, new Set(woven.map((c) => c.day)), utz, now);
+    const reached = view.rows.filter((r) => r !== 'future');
+    let best = 0, run = 0;
+    for (const r of reached) { run = r === 'done' ? run + 1 : r === 'open' ? run : 0; best = Math.max(best, run); }
+    let streak = 0;
+    for (let j = reached.length - 1; j >= 0; j--) { if (reached[j] === 'open' && j === reached.length - 1) continue; if (reached[j] !== 'done') break; streak++; }
+    const core: HabitCore = { id: h.id, days: h.days, startDate: h.start_date, checkins: new Set(), schedule: parseSchedule(h.schedule) };
+    const dates = rowDates(core);
+    const from = { reminder: 0, app: 0, chat: 0, unknown: 0 };
+    const delays: number[] = [];
+    for (const c of woven) {
+      const after = Math.round((c.at - zonedTimeToUtc(utz, dates[c.day - 1], h.reminder_min)) / 60000);
+      delays.push(after);
+      const src = (c.source ?? 'unknown') as keyof typeof from;
+      from[src]++;
+      rows.push({ rug: i + 1, person, row: c.day, row_date: dates[c.day - 1], woven_on: localDate(utz, c.at), woven_at: minutesToHHMM(localMinutes(utz, c.at)), minutes_after_reminder: after, from: src });
+    }
+    delays.sort((a, b) => a - b);
+    rugs.push({
+      rug: i + 1, person, category: h.kind, rows: h.days, weekdays: weekdayText(view.weekdays), reminder: minutesToHHMM(h.reminder_min),
+      started: h.start_date, status: h.deleted ? 'deleted' : h.status, finished_on: h.finished_at ? localDate(utz, h.finished_at) : '',
+      woven: view.woven, missed: view.gaps, streak, best_streak: best, minutes_after_reminder: delays.length ? delays[Math.floor((delays.length - 1) / 2)] : '',
+      from_reminder: from.reminder, from_app: from.app, from_chat: from.chat, from_unknown: from.unknown,
+      pattern: view.rows.map((r) => LETTER[r]).join(''),
+    });
+  });
+
+  const people: PersonLine[] = users.map((u, i) => {
+    const mine = rows.filter((r) => r.person === i + 1);
+    return {
+      person: i + 1, joined: localDate(tz, u.created_at), language: u.lang, time_zone: u.tz, invited_by: u.invited_by != null ? num.get(u.invited_by) ?? '' : '',
+      blocked: u.blocked ? 'yes' : '', last_seen: u.last_seen_at ? stamp(tz, u.last_seen_at) : '', days_opened: visits.get(u.id) ?? 0,
+      invite_taps: eventCount(u.id, 'invite'), shares: eventCount(u.id, 'share'),
+      rugs: habits.filter((h) => h.user_id === u.id && !h.deleted).length, rows_woven: mine.length,
+      last_woven: mine.reduce((d, r) => (r.woven_on > d ? r.woven_on : d), ''),
+    };
+  });
+  return { people, rugs, rows };
+}
+
+/** A table as CSV, which Excel, Numbers and Google Sheets all open. Cells with commas, quotes or line breaks are quoted. */
+export function toCsv(lines: Record<string, Cell>[]): string {
+  if (!lines.length) return '';
+  const cell = (v: Cell) => { const t = String(v); return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const keys = Object.keys(lines[0]);
+  return [keys.join(','), ...lines.map((l) => keys.map((k) => cell(l[k])).join(','))].join('\r\n') + '\r\n';
+}
+
+/** Sends the three data files to the owner's own chat with the bot. */
+export async function sendDataFiles(env: Env, chatId: number, tz: string, now: number): Promise<void> {
+  const { people, rugs, rows } = await adminDetails(env, tz, now);
+  const date = localDate(tz, now);
+  const api = getApi(env);
+  const files: [string, Record<string, Cell>[], string][] = [
+    ['people', people as any, `People: ${people.length}. One line each, numbered in the order they joined.`],
+    ['rugs', rugs as any, `Rugs: ${rugs.length}. Pattern: W woven, x missed, o today, . to come.`],
+    ['rows', rows as any, `Woven rows: ${rows.length}. Times are in each weaver's own time zone.`],
+  ];
+  for (const [name, lines, caption] of files) {
+    await api.sendDocument(chatId, new InputFile(new TextEncoder().encode('\ufeff' + toCsv(lines)), `raj-${name}-${date}.csv`), { caption, disable_notification: true });
+  }
 }

@@ -4,7 +4,7 @@ import { addDays, localDate, isValidTimeZone } from '../shared/time';
 import { COLORWAYS, KINDS, type Lang } from '../shared/types';
 import { validateInitData } from './auth';
 import * as db from './db';
-import { adminStats, isAdmin } from './admin';
+import { adminStats, isAdmin, sendDataFiles } from './admin';
 import { isShareCard, prepareRugShare } from './share';
 import { getApi } from './telegram';
 import type { Env } from './env';
@@ -116,6 +116,12 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   if (parts[0] === 'admin' && parts.length === 1 && method === 'GET') {
     if (!isAdmin(env, user.id)) return error(403, 'forbidden');
     return json(await adminStats(env, user.tz, now));
+  }
+  // The owner's data files, sent by the bot to the owner's own chat.
+  if (parts[0] === 'admin' && parts[1] === 'export' && parts.length === 2 && method === 'POST') {
+    if (!isAdmin(env, user.id)) return error(403, 'forbidden');
+    await sendDataFiles(env, user.id, user.tz, now);
+    return new Response(null, { status: 204 });
   }
 
   if (parts[0] === 'habits') {

@@ -1,6 +1,8 @@
 import { env, createExecutionContext } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { handleApi } from '../../worker/api';
+import { adminDetails, toCsv } from '../../worker/admin';
+import { telegramTestHooks } from '../../worker/telegram';
 import { zonedTimeToUtc } from '../../shared/time';
 import { signInitData, TOKEN } from './helpers';
 
@@ -52,17 +54,17 @@ describe('the owner dashboard', () => {
     expect(s.days[0].date).toBe('2026-11-27');
   });
 
-  it('lists each person by number, never by name, ID or habit text', async () => {
-    const res = await get('/api/admin', 1);
-    const text = await res.clone().text();
-    expect(text).not.toContain('Secret habit text');
-    const s = await res.json<any>();
-    expect(s.people).toMatchObject([
-      { n: 3, joined: '2026-12-10', lang: 'en', rugs: 0, rows: 0, lastWoven: null, invited: true, blocked: false },
-      { n: 2, joined: '2026-12-09', lang: 'fa', rugs: 1, rows: 1, lastWoven: '2026-12-10', invited: true, blocked: false },
-      { n: 1, joined: '2026-12-01', lang: 'en', rugs: 2, rows: 3, lastWoven: '2026-12-10', invited: false, blocked: false },
-    ]);
-    expect(JSON.stringify(s.people)).not.toMatch(/"id"/);
+  it('gives the signals that matter: who started a rug, who is weaving, who went quiet', async () => {
+    await env.DB.exec('DELETE FROM visits;');
+    await env.DB.prepare('INSERT INTO visits (user_id, date) VALUES (2, ?), (3, ?)').bind('2026-12-10', '2026-12-09').run();
+    const s = await (await get('/api/admin', 1)).json<any>();
+    // #1 and #2 made rugs, #3 hasn't; both rug makers wove in the last 3 days, so nobody has gone quiet.
+    // Opened today: #2, and the owner (#1), who just opened the dashboard.
+    expect(s.signals).toEqual({ startedRug: 2, noRug: 1, wove3: 2, quiet: 0, openedToday: 2 });
+    expect(s.people).toBeUndefined(); // the details live in the data files, not on the dashboard
+    // Four days later with no new rows, both people with a rug on the loom have gone quiet.
+    const later = await call('GET', '/api/admin', 1, undefined, at('2026-12-14', 12));
+    expect((await later.json<any>()).signals).toMatchObject({ wove3: 0, quiet: 2 });
   });
 });
 
@@ -78,11 +80,9 @@ describe('what the app remembers about how it is used', () => {
     await call('GET', '/api/me', 2, undefined, at('2026-12-09', 21));
     await call('GET', '/api/me', 2, undefined, at('2026-12-10', 8));
     await call('GET', '/api/me', 2, undefined, at('2026-12-10', 11));
-    const s = await (await get('/api/admin', 1)).json<any>();
-    const p2 = s.people.find((p: any) => p.n === 2);
-    expect(p2.lastSeen).toBe('2026-12-10 11:00');
-    expect(p2.daysSeen).toBe(2);
-    expect(s.people.find((p: any) => p.n === 3).lastSeen).toBeNull();
+    const { people } = await adminDetails(env as any, TZ, NOW);
+    expect(people.find((p) => p.person === 2)).toMatchObject({ last_seen: '2026-12-10 11:00', days_opened: 2 });
+    expect(people.find((p) => p.person === 3)!.last_seen).toBe('');
   });
 
   it('notes how each row was woven: from the reminder, in the app, or in the chat', async () => {
@@ -98,28 +98,59 @@ describe('what the app remembers about how it is used', () => {
   it('counts invites tapped, and accepts no other kind of note', async () => {
     expect((await call('POST', '/api/events', 2, { kind: 'invite' })).status).toBe(204);
     expect((await call('POST', '/api/events', 2, { kind: 'anything' })).status).toBe(400);
-    const s = await (await get('/api/admin', 1)).json<any>();
-    expect(s.people.find((p: any) => p.n === 2)).toMatchObject({ invites: 1, shares: 0 });
+    const { people } = await adminDetails(env as any, TZ, NOW);
+    expect(people.find((p) => p.person === 2)).toMatchObject({ invite_taps: 1, shares: 0 });
   });
 });
 
-describe('the detailed dashboard', () => {
+describe('the data files', () => {
   beforeEach(async () => { await seed(); await env.DB.exec('DELETE FROM visits; DELETE FROM events;'); });
 
-  it("shows each rug's category, settings and row-by-row pattern, never its text", async () => {
-    const res = await get('/api/admin', 1);
-    expect(await res.clone().text()).not.toContain('Secret habit text');
-    const s = await res.json<any>();
-    const p1 = s.people.find((p: any) => p.n === 1);
-    expect(p1.rugList).toHaveLength(3); // the deleted rug is shown too, marked as deleted
-    const rug = p1.rugList.find((r: any) => r.status === 'weaving');
-    expect(rug).toMatchObject({ kind: 'reading', days: 30, weekdays: 127, reminder: '08:00', started: '2026-12-01', woven: 3, streak: 2, longest: 2 });
-    // Rows 1, 9 and 10 woven; 2–8 missed; today is row 10.
-    expect(rug.strip.slice(0, 11)).toEqual(['done', 'gap', 'gap', 'gap', 'gap', 'gap', 'gap', 'gap', 'done', 'done', 'future']);
+  it('lists people by join number: who invited whom, also by number, never by name or ID', async () => {
+    const { people } = await adminDetails(env as any, TZ, NOW);
+    expect(people.map((p) => [p.person, p.joined, p.language, p.invited_by, p.rugs, p.rows_woven, p.last_woven])).toEqual([
+      [1, '2026-12-01', 'en', '', 2, 3, '2026-12-10'],
+      [2, '2026-12-09', 'fa', 1, 1, 1, '2026-12-10'],
+      [3, '2026-12-10', 'en', 1, 0, 0, ''],
+    ]);
+  });
+
+  it("lists each rug's category, settings and row-by-row pattern, never its text", async () => {
+    const { rugs } = await adminDetails(env as any, TZ, NOW);
+    expect(rugs).toHaveLength(4); // the deleted rug too, marked as deleted
+    const rug = rugs.find((r) => r.person === 1 && r.status === 'weaving')!;
+    expect(rug).toMatchObject({ rug: 1, category: 'reading', rows: 30, weekdays: 'every day', reminder: '08:00', started: '2026-12-01', woven: 3, missed: 7, streak: 2, best_streak: 2 });
+    // Rows 1, 9 and 10 woven; 2–8 missed; today is row 10. W woven, x missed, o today, . to come.
+    expect(rug.pattern.slice(0, 11)).toBe('WxxxxxxxWW.');
     // Reminder at 08:00; woven at 20:00, 20:00 and 09:00: the middle is 12 hours after.
-    expect(rug.minutesAfterReminder).toBe(720);
-    expect(rug.from).toEqual({ reminder: 0, app: 0, chat: 0, unknown: 3 });
-    expect(p1.rugList.map((r: any) => r.status).sort()).toEqual(['deleted', 'finished', 'weaving']);
-    expect(JSON.stringify(s)).not.toMatch(/"step"|"id"/);
+    expect(rug.minutes_after_reminder).toBe(720);
+    expect(rugs.map((r) => r.status).sort()).toEqual(['deleted', 'finished', 'weaving', 'weaving']);
+  });
+
+  it('lists every woven row: when, how long after the reminder, and from where', async () => {
+    const { rows } = await adminDetails(env as any, TZ, NOW);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toEqual({ rug: 1, person: 1, row: 1, row_date: '2026-12-01', woven_on: '2026-12-01', woven_at: '20:00', minutes_after_reminder: 720, from: 'unknown' });
+  });
+
+  it('writes spreadsheet files that keep commas and quotes inside their cells', () => {
+    expect(toCsv([{ a: 'one, two', b: 'say "hi"', c: 3 }, { a: '', b: 'x', c: 0 }])).toBe('a,b,c\r\n"one, two","say ""hi""",3\r\n,x,0\r\n');
+  });
+
+  it("sends the three files to the owner's chat, and to nobody else", async () => {
+    const sent: { method: string; payload: any }[] = [];
+    telegramTestHooks.transformers = [async (_prev, method, payload) => { sent.push({ method, payload }); return { ok: true, result: { message_id: 1 } } as any; }];
+    try {
+      expect((await call('POST', '/api/admin/export', 2)).status).toBe(403);
+      expect(sent).toHaveLength(0);
+      expect((await call('POST', '/api/admin/export', 1)).status).toBe(204);
+      expect(sent.map((c) => [c.method, c.payload.chat_id, (c.payload.document as any).filename])).toEqual([
+        ['sendDocument', 1, 'raj-people-2026-12-10.csv'], ['sendDocument', 1, 'raj-rugs-2026-12-10.csv'], ['sendDocument', 1, 'raj-rows-2026-12-10.csv'],
+      ]);
+      for (const c of sent) {
+        const text = await new Response((c.payload.document as any).fileData).text();
+        expect(text).not.toContain('Secret habit text');
+      }
+    } finally { telegramTestHooks.transformers = []; }
   });
 });
