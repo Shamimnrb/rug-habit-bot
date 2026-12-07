@@ -64,6 +64,8 @@ describe('bot', () => {
     await send(update({ message: { message_id: 1, date: 0, chat: { id: 7, type: 'private' }, from: from(7, 'fa'), text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }] } }));
     const msg = calls.find((c) => c.method === 'sendMessage')!;
     expect(msg.payload.text).toBe(MESSAGES.fa.welcome);
+    expect(msg.payload.text).toContain('۱.'); // the four steps, numbered
+    expect(msg.payload.text).toContain('۴.');
     expect(JSON.stringify(msg.payload.reply_markup)).toContain('web_app');
     expect((await env.DB.prepare('SELECT lang FROM users WHERE id = 7').first<any>()).lang).toBe('fa');
   });

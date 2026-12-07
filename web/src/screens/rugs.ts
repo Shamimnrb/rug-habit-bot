@@ -67,6 +67,8 @@ export function renderRugs(root: HTMLElement): void {
     h('section', { class: scrolls ? 'hall-stage scrolls' : 'hall-stage' }, canvas),
     h('section', { class: 'rugs-panel' },
       rugs.length ? h('div', { class: 'rug-list' }, ...rugs.map(rugItem)) : h('p', { class: 'empty' }, tr('empty_rugs')),
+      // Before the first rug: how it works, in three short steps.
+      rugs.length ? null : h('ol', { class: 'onboard' }, h('li', {}, tr('onboard_1')), h('li', {}, tr('onboard_2')), h('li', {}, tr('onboard_3'))),
       h('a', { class: 'btn new-rug', href: '#/new' }, tr('new_rug')),
       state.user?.invite ? h('button', { class: 'btn secondary', 'data-action': 'invite', onclick: invite }, tr('invite_friend')) : null,
       invitedLine(),

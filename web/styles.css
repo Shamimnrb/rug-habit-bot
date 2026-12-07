@@ -76,6 +76,12 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .pill { flex: none; padding: 3px 10px; border-radius: 999px; background: rgba(226, 162, 58, 0.25); color: #7a4f0e; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .pill.finished { background: rgba(28, 35, 80, 0.1); color: var(--navy); }
 .empty { margin: 4px 8px; font-size: 17px; text-align: center; color: var(--ink-soft); }
+.onboard { list-style: none; counter-reset: step; margin: 2px 4px 6px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.onboard li { counter-increment: step; position: relative; padding-inline-start: 40px; font-size: 15px; line-height: 1.5; color: var(--navy); min-height: 28px; display: flex; align-items: center; }
+.onboard li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--madder); color: #fbf3e2; font-family: var(--display); font-size: 15px; }
+html[lang="fa"] .onboard li::before { content: counter(step, persian); }
 .new-rug { margin-top: 6px; background: var(--madder); }
  /* Owner dashboard */
 .dash { gap: 16px; }

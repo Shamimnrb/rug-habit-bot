@@ -97,6 +97,22 @@ describe('the other screens', () => {
     expect(root.querySelector('.hall-stage')!.classList.contains('scrolls')).toBe(false);
   });
 
+  it('walks a newcomer through it in a few short steps, until their first rug exists', () => {
+    renderRugs(root);
+    const steps = [...root.querySelectorAll('.onboard li')].map((li) => li.textContent);
+    expect(steps).toEqual([
+      'Start a new rug with the button below.',
+      'Name a small step, and choose how many rows: each row is one day.',
+      'Do it every day and weave its row. Your rug grows row by row.',
+    ]);
+    applyLang('fa');
+    renderRugs(root);
+    expect(root.querySelectorAll('.onboard li')).toHaveLength(3);
+    state.habits = [habit(1)];
+    renderRugs(root);
+    expect(root.querySelector('.onboard')).toBeNull();
+  });
+
   it('shows a welcoming empty loom when there are no rugs', () => {
     renderRugs(root);
     expect(root.textContent).toContain('Your first rug is waiting on the loom');
