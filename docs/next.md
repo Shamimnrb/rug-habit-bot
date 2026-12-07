@@ -9,6 +9,8 @@ Two friends weave the same habit side by side. Doing a habit with a partner is o
 - The bot tells each one when the other has woven today's row: "Sara wove her row. Your turn."
 - Builds on the invite links (`/start inv_<code>`) added with "Invite a friend".
 
+**When:** build it once a few people are weaving regularly, so there are real pairs to try it. That's close now: check the dashboard's "Wove in the last 3 days" number. Before building, settle the open questions below.
+
 Open questions to settle before building:
 - Can more than two people weave together?
 - What happens if one of them stops or deletes the rug?
