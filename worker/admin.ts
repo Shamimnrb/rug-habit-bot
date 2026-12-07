@@ -168,3 +168,13 @@ export async function sendDataFiles(env: Env, chatId: number, tz: string, now: n
     await api.sendDocument(chatId, new InputFile(new TextEncoder().encode('\ufeff' + toCsv(lines)), `raj-${name}-${date}.csv`), { caption, disable_notification: true });
   }
 }
+
+/** Tell the owner that someone else's rug was just finished: their number, the category and the rows. Never names, ids or habit text. */
+export async function tellOwnerRugFinished(env: Env, habit: { user_id: number; kind: string; days: number }, woven: number): Promise<void> {
+  if (!env.ADMIN_ID || isAdmin(env, habit.user_id)) return;
+  const users = (await env.DB.prepare('SELECT id FROM users ORDER BY created_at, id').all<any>()).results.filter((u) => !isAdmin(env, u.id));
+  const person = users.findIndex((u) => u.id === habit.user_id) + 1;
+  const finished = (await env.DB.prepare(`SELECT user_id FROM habits WHERE status = 'finished' AND deleted = 0`).all<any>()).results.filter((h) => !isAdmin(env, h.user_id)).length;
+  await getApi(env).sendMessage(Number(env.ADMIN_ID.trim()),
+    `🎉 A rug was just finished!\nPerson #${person} · ${habit.kind} · ${woven} of ${habit.days} rows woven.\nFinished rugs so far: ${finished}.`);
+}

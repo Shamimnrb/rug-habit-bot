@@ -141,6 +141,25 @@ describe('the clock', () => {
     expect(calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(1);
   });
 
+  it('tells the owner when someone finishes a rug: who by number, the category and the rows, never the habit text', async () => {
+    await user(1); // the owner (ADMIN_ID in the test setup)
+    await user(5);
+    await user(6);
+    const id = await habit(6, { step: 'Secret habit', days: 7, start_date: '2026-12-01', next_reminder_at: at('2026-12-09', 8), finish_at: at('2026-12-08', 12) });
+    for (const day of [1, 2, 3, 5, 6, 7]) await db.addCheckin(env.DB, id, day, 0);
+    await runCron(env as any, at('2026-12-08', 12));
+    const toOwner = calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === 1);
+    expect(toOwner.map((c) => c.payload.text)).toEqual(['🎉 A rug was just finished!\nPerson #2 · reading · 6 of 7 rows woven.\nFinished rugs so far: 1.']);
+    expect(toOwner[0].payload.text).not.toContain('Secret');
+  });
+
+  it("doesn't tell the owner about their own finished rugs", async () => {
+    await user(1);
+    await habit(1, { days: 7, start_date: '2026-12-01', next_reminder_at: at('2026-12-09', 8), finish_at: at('2026-12-08', 12) });
+    await runCron(env as any, at('2026-12-08', 12));
+    expect(calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === 1)).toEqual([]);
+  });
+
   it('finishes at most two rugs a minute so one wake-up stays within the free CPU limit', async () => {
     for (const id of [1, 2, 3]) {
       await user(id);

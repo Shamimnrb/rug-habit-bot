@@ -4,6 +4,7 @@ import { GrammyError } from 'grammy';
 import { t } from '../shared/i18n';
 import { habitView } from './api';
 import { afterWoven, reminderKeyboard, sendRugPicture } from './bot';
+import { tellOwnerRugFinished } from './admin';
 import * as db from './db';
 import type { Env } from './env';
 import { nextLastCallAt, rescheduleHabit, rescheduleUser } from './schedule';
@@ -47,6 +48,7 @@ export async function finishRug(env: Env, habitId: number, now: number): Promise
     await forUser(env, user.id, now, () =>
       sendRugPicture(env, user.id, view, t(user.lang, 'finished', { woven: view.woven, days: view.days }), user.lang).then(() => {}));
   }
+  await tellOwnerRugFinished(env, row, view.woven).catch(() => {});
   return true;
 }
 
