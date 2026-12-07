@@ -19,21 +19,26 @@ async function seed() {
   await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM users;');
   const user = (id: number, joined: number, lang = 'en', invitedBy: number | null = null) =>
     env.DB.prepare('INSERT INTO users (id, lang, tz, tz_set, created_at, invited_by) VALUES (?, ?, ?, 1, ?, ?)').bind(id, lang, TZ, joined, invitedBy).run();
-  await user(1, at('2026-12-01', 9));
+  // User 1 is the owner (ADMIN_ID in the test setup): their own weaving is left out of every number and file.
+  await user(1, at('2026-11-30', 9));
+  await user(4, at('2026-12-01', 9));
   await user(2, at('2026-12-09', 9), 'fa', 1);
   await user(3, at('2026-12-10', 8), 'en', 1);
   const habit = async (userId: number, status = 'weaving', deleted = 0) => (await env.DB.prepare(
     `INSERT INTO habits (user_id, step, days, start_date, reminder_min, colorway, kind, status, finish_at, created_at, deleted)
      VALUES (?, 'Secret habit text', 30, '2026-12-01', 480, 'madder', 'reading', ?, 0, 0, ?) RETURNING id`).bind(userId, status, deleted).first<{ id: number }>())!.id;
-  const h1 = await habit(1);
-  await habit(1, 'finished');
-  await habit(1, 'weaving', 1); // deleted: not counted as a rug
+  const owners = await habit(1);
+  const h1 = await habit(4);
+  await habit(4, 'finished');
+  await habit(4, 'weaving', 1); // deleted: not counted as a rug
   const h2 = await habit(2);
   const row = (h: number, day: number, when: number) => env.DB.prepare('INSERT INTO checkins (habit_id, day, at) VALUES (?, ?, ?)').bind(h, day, when).run();
   await row(h1, 1, at('2026-12-01', 20));
   await row(h1, 9, at('2026-12-09', 20));
   await row(h1, 10, at('2026-12-10', 9));
   await row(h2, 2, at('2026-12-10', 10));
+  await row(owners, 10, at('2026-12-10', 7));
+  await env.DB.prepare('INSERT OR IGNORE INTO visits (user_id, date) VALUES (1, ?)').bind('2026-12-10').run();
 }
 
 describe('the owner dashboard', () => {
@@ -59,8 +64,8 @@ describe('the owner dashboard', () => {
     await env.DB.prepare('INSERT INTO visits (user_id, date) VALUES (2, ?), (3, ?)').bind('2026-12-10', '2026-12-09').run();
     const s = await (await get('/api/admin', 1)).json<any>();
     // #1 and #2 made rugs, #3 hasn't; both rug makers wove in the last 3 days, so nobody has gone quiet.
-    // Opened today: #2, and the owner (#1), who just opened the dashboard.
-    expect(s.signals).toEqual({ startedRug: 2, noRug: 1, wove3: 2, quiet: 0, openedToday: 2 });
+    // Opened today: only #2. The owner opening the dashboard doesn't count.
+    expect(s.signals).toEqual({ startedRug: 2, noRug: 1, wove3: 2, quiet: 0, openedToday: 1 });
     expect(s.people).toBeUndefined(); // the details live in the data files, not on the dashboard
     // Four days later with no new rows, both people with a rug on the loom have gone quiet.
     const later = await call('GET', '/api/admin', 1, undefined, at('2026-12-14', 12));
@@ -106,12 +111,12 @@ describe('what the app remembers about how it is used', () => {
 describe('the data files', () => {
   beforeEach(async () => { await seed(); await env.DB.exec('DELETE FROM visits; DELETE FROM events;'); });
 
-  it('lists people by join number: who invited whom, also by number, never by name or ID', async () => {
+  it('lists people by join number: who invited whom, also by number ("you" for the owner), never by name or ID', async () => {
     const { people } = await adminDetails(env as any, TZ, NOW);
     expect(people.map((p) => [p.person, p.joined, p.language, p.invited_by, p.rugs, p.rows_woven, p.last_woven])).toEqual([
       [1, '2026-12-01', 'en', '', 2, 3, '2026-12-10'],
-      [2, '2026-12-09', 'fa', 1, 1, 1, '2026-12-10'],
-      [3, '2026-12-10', 'en', 1, 0, 0, ''],
+      [2, '2026-12-09', 'fa', 'you', 1, 1, '2026-12-10'],
+      [3, '2026-12-10', 'en', 'you', 0, 0, ''],
     ]);
   });
 
@@ -130,6 +135,7 @@ describe('the data files', () => {
   it('lists every woven row: when, how long after the reminder, and from where', async () => {
     const { rows } = await adminDetails(env as any, TZ, NOW);
     expect(rows).toHaveLength(4);
+    expect(rows.some((r) => r.woven_at === '07:00')).toBe(false); // the owner's own row is not here
     expect(rows[0]).toEqual({ rug: 1, person: 1, row: 1, row_date: '2026-12-01', woven_on: '2026-12-01', woven_at: '20:00', minutes_after_reminder: 720, from: 'unknown' });
   });
 

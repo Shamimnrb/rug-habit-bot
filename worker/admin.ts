@@ -1,5 +1,6 @@
 // The owner's dashboard and data files: how many people use the bot and how they weave.
 // People appear only as numbers (1 = the first to join); no names, Telegram IDs or habit text leave this file.
+// The owner's own account is left out of everything: their weaving is testing, not use.
 import { InputFile } from 'grammy';
 import { parseSchedule, rowDates, type HabitCore } from '../shared/rules';
 import { addDays, localDate, localMinutes, zonedTimeToUtc } from '../shared/time';
@@ -23,10 +24,11 @@ export function isAdmin(env: Env, userId: number): boolean {
 }
 
 export async function adminStats(env: Env, tz: string, now: number): Promise<AdminStats> {
-  const users = (await env.DB.prepare('SELECT id, created_at, invited_by FROM users ORDER BY created_at, id').all<any>()).results;
-  const allHabits = (await env.DB.prepare('SELECT user_id, status, deleted FROM habits').all<any>()).results;
+  const notOwner = (r: { user_id: number }) => !isAdmin(env, r.user_id);
+  const users = (await env.DB.prepare('SELECT id, created_at, invited_by FROM users ORDER BY created_at, id').all<any>()).results.filter((u) => !isAdmin(env, u.id));
+  const allHabits = (await env.DB.prepare('SELECT user_id, status, deleted FROM habits').all<any>()).results.filter(notOwner);
   const habits = allHabits.filter((h) => !h.deleted);
-  const rows = (await env.DB.prepare('SELECT h.user_id, c.at FROM checkins c JOIN habits h ON h.id = c.habit_id').all<any>()).results;
+  const rows = (await env.DB.prepare('SELECT h.user_id, c.at FROM checkins c JOIN habits h ON h.id = c.habit_id').all<any>()).results.filter(notOwner);
 
   const today = localDate(tz, now);
   const weekStart = addDays(today, -6);
@@ -48,7 +50,7 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
   const wove3 = new Set(rows.filter((r) => localDate(tz, r.at) >= recentFrom).map((r) => r.user_id));
   const madeRug = new Set(allHabits.map((h) => h.user_id));
   const onLoom = new Set(habits.filter((h) => h.status === 'weaving').map((h) => h.user_id));
-  const openedToday = (await env.DB.prepare('SELECT COUNT(*) AS n FROM visits WHERE date = ?').bind(today).first<{ n: number }>())!.n;
+  const openedToday = (await env.DB.prepare('SELECT user_id FROM visits WHERE date = ?').bind(today).all<{ user_id: number }>()).results.filter(notOwner).length;
 
   const todayStats = days.get(today)!;
   return {
@@ -85,8 +87,9 @@ const stamp = (tz: string, at: number) => `${localDate(tz, at)} ${minutesToHHMM(
 
 /** Dates about people are in the owner's time zone; the times rows were woven are in the weaver's own. */
 export async function adminDetails(env: Env, tz: string, now: number): Promise<{ people: PersonLine[]; rugs: RugLine[]; rows: RowLine[] }> {
-  const users = (await env.DB.prepare('SELECT id, lang, tz, created_at, invited_by, blocked, last_seen_at FROM users ORDER BY created_at, id').all<any>()).results;
-  const habits = (await env.DB.prepare('SELECT * FROM habits ORDER BY id').all<HabitRow>()).results;
+  // The owner's own weaving is left out: it's testing, not use.
+  const users = (await env.DB.prepare('SELECT id, lang, tz, created_at, invited_by, blocked, last_seen_at FROM users ORDER BY created_at, id').all<any>()).results.filter((u) => !isAdmin(env, u.id));
+  const habits = (await env.DB.prepare('SELECT * FROM habits ORDER BY id').all<HabitRow>()).results.filter((h) => !isAdmin(env, h.user_id));
   const checkins = (await env.DB.prepare('SELECT habit_id, day, at, source FROM checkins ORDER BY habit_id, day').all<any>()).results;
   const visits = new Map((await env.DB.prepare('SELECT user_id, COUNT(*) AS n FROM visits GROUP BY user_id').all<any>()).results.map((v) => [v.user_id, v.n as number]));
   const events = (await env.DB.prepare('SELECT user_id, kind, COUNT(*) AS n FROM events GROUP BY user_id, kind').all<any>()).results;
@@ -133,7 +136,7 @@ export async function adminDetails(env: Env, tz: string, now: number): Promise<{
   const people: PersonLine[] = users.map((u, i) => {
     const mine = rows.filter((r) => r.person === i + 1);
     return {
-      person: i + 1, joined: localDate(tz, u.created_at), language: u.lang, time_zone: u.tz, invited_by: u.invited_by != null ? num.get(u.invited_by) ?? '' : '',
+      person: i + 1, joined: localDate(tz, u.created_at), language: u.lang, time_zone: u.tz, invited_by: u.invited_by == null ? '' : isAdmin(env, u.invited_by) ? 'you' : num.get(u.invited_by) ?? '',
       blocked: u.blocked ? 'yes' : '', last_seen: u.last_seen_at ? stamp(tz, u.last_seen_at) : '', days_opened: visits.get(u.id) ?? 0,
       invite_taps: eventCount(u.id, 'invite'), shares: eventCount(u.id, 'share'),
       rugs: habits.filter((h) => h.user_id === u.id && !h.deleted).length, rows_woven: mine.length,
