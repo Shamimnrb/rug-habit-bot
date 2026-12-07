@@ -139,8 +139,10 @@ export async function getCheckins(db: D1Database, habitIds: number[]): Promise<M
 }
 
 /** Returns false when that day was already checked in. */
-export async function addCheckin(db: D1Database, habitId: number, day: number, at: number): Promise<boolean> {
-  const r = await db.prepare('INSERT OR IGNORE INTO checkins (habit_id, day, at) VALUES (?, ?, ?)').bind(habitId, day, at).run();
+export type CheckinSource = 'reminder' | 'app' | 'chat';
+
+export async function addCheckin(db: D1Database, habitId: number, day: number, at: number, source: CheckinSource = 'app'): Promise<boolean> {
+  const r = await db.prepare('INSERT OR IGNORE INTO checkins (habit_id, day, at, source) VALUES (?, ?, ?, ?)').bind(habitId, day, at, source).run();
   return r.meta.changes > 0;
 }
 
@@ -193,4 +195,17 @@ export async function dueLastCalls(db: D1Database, now: number, limit = 200): Pr
     .bind(now, limit)
     .all<User>();
   return r.results;
+}
+
+/** The app was opened: remember when, and that this day was one of the days it was used. */
+export async function touchUser(db: D1Database, userId: number, at: number, date: string): Promise<void> {
+  await db.batch([
+    db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').bind(at, userId),
+    db.prepare('INSERT OR IGNORE INTO visits (user_id, date) VALUES (?, ?)').bind(userId, date),
+  ]);
+}
+
+export type EventKind = 'share' | 'invite';
+export async function addEvent(db: D1Database, userId: number, kind: EventKind, at: number): Promise<void> {
+  await db.prepare('INSERT INTO events (user_id, kind, at) VALUES (?, ?, ?)').bind(userId, kind, at).run();
 }

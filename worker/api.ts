@@ -34,7 +34,7 @@ export async function habitView(env: Env, habitId: number, tz: string, now: numb
 export const checkinHooks: { onWoven: ((env: Env, userId: number, habit: HabitView, day: number, now: number) => Promise<void>)[] } = { onWoven: [] };
 
 /** Shared by the app and the chat: weave (or undo) a day if its loom is still open. */
-export async function setCheckin(env: Env, userId: number, habitId: number, day: number, woven: boolean, now: number):
+export async function setCheckin(env: Env, userId: number, habitId: number, day: number, woven: boolean, now: number, source: db.CheckinSource = 'app'):
   Promise<{ ok: true; habit: HabitView; newlyWoven: boolean; pictureMsgId?: number | null } | { ok: false; status: number; code: string }> {
   const user = await db.getUser(env.DB, userId);
   const row = await db.getHabit(env.DB, habitId);
@@ -43,7 +43,7 @@ export async function setCheckin(env: Env, userId: number, habitId: number, day:
   if (!Number.isInteger(day) || !before.checkable.includes(day)) return { ok: false, status: 409, code: 'day_closed' };
   let newlyWoven = false;
   let pictureMsgId: number | null = null;
-  if (woven) newlyWoven = await db.addCheckin(env.DB, habitId, day, now);
+  if (woven) newlyWoven = await db.addCheckin(env.DB, habitId, day, now, source);
   else pictureMsgId = await db.removeCheckin(env.DB, habitId, day);
   return { ok: true, habit: (await habitView(env, habitId, user.tz, now))!, newlyWoven, pictureMsgId };
 }
@@ -80,6 +80,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   if (!who) return error(401, 'unauthorized');
   await db.upsertUser(env.DB, who.userId, langFromCode(who.languageCode), now);
   const user = (await db.getUser(env.DB, who.userId))!;
+  await db.touchUser(env.DB, user.id, now, localDate(user.tz, now));
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
   const method = request.method;
@@ -87,6 +88,13 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   const isPicture = request.headers.get('content-type')?.startsWith('image/png') ?? false;
   const picture = isPicture && method === 'POST' ? new Uint8Array(await request.arrayBuffer()) : null;
   const body = !isPicture && (method === 'POST' || method === 'PATCH') ? ((await request.json().catch(() => null)) as any) : null;
+
+  // Small moments the app reports for the owner's dashboard (only "tapped Invite a friend" for now).
+  if (parts[0] === 'events' && parts.length === 1 && method === 'POST') {
+    if (body?.kind !== 'invite') return error(400, 'kind_invalid');
+    await db.addEvent(env.DB, user.id, 'invite', now);
+    return new Response(null, { status: 204 });
+  }
 
   if (parts[0] === 'me' && parts.length === 1) {
     if (method === 'GET') {
@@ -152,7 +160,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       return new Response(null, { status: 204 });
     }
     if (parts[2] === 'checkins' && parts.length === 3 && method === 'POST') {
-      const r = await setCheckin(env, user.id, id, Number(body?.day), true, now);
+      const r = await setCheckin(env, user.id, id, Number(body?.day), true, now, body?.source === 'reminder' ? 'reminder' : 'app');
       if (!r.ok) return error(r.status, r.code);
       if (r.newlyWoven) for (const hook of checkinHooks.onWoven) ctx.waitUntil(hook(env, user.id, r.habit, Number(body?.day), now).catch((e) => console.error('after-weave failed', e)));
       return json({ habit: r.habit, newlyWoven: r.newlyWoven });
@@ -164,7 +172,9 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
         if (!isShareCard(picture)) return error(400, 'image_invalid');
         if (view.status !== 'finished') return error(409, 'not_finished');
       }
-      return json({ id: await prepareRugShare(env, user.id, view, user.lang, picture ?? undefined) });
+      const shareId = await prepareRugShare(env, user.id, view, user.lang, picture ?? undefined);
+      await db.addEvent(env.DB, user.id, 'share', now);
+      return json({ id: shareId });
     }
     if (parts[2] === 'checkins' && parts.length === 4 && method === 'DELETE') {
       const r = await setCheckin(env, user.id, id, Number(parts[3]), false, now);

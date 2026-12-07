@@ -60,6 +60,7 @@ describe('the other screens', () => {
     expect(btn.textContent).toBe('Invite a friend');
     expect(root.querySelector('.invited')).toBeNull();
     btn.click();
+    expect(calls).toContainEqual({ method: 'POST', url: '/api/events', body: { kind: 'invite' } }); // counted for the owner's dashboard
     const link = new URL(openTelegramLink.mock.calls[0][0]);
     expect(link.origin + link.pathname).toBe('https://t.me/share/url');
     expect(link.searchParams.get('url')).toBe('https://t.me/RajHabitBot?start=inv_abcd2345');

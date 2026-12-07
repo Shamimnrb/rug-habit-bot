@@ -194,7 +194,7 @@ describe('the loom screen', () => {
     const root = document.getElementById('app')!;
     loomScreen(root, 7, 12);
     await flush(); await flush();
-    expect(posts).toEqual([['POST', '/api/habits/7/checkins', { day: 12 }]]);
+    expect(posts).toEqual([['POST', '/api/habits/7/checkins', { day: 12, source: 'reminder' }]]); // the dashboard counts weaves from reminders
     expect(play).toHaveBeenCalledTimes(1);
     // The address drops "weave", so reopening or refreshing never weaves twice.
     expect(location.hash).toBe('#/rug/7');

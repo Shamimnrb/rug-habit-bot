@@ -107,6 +107,21 @@ html[lang="fa"] .onboard li::before { content: counter(step, persian); }
 .people th:first-child, .people td:first-child { padding-inline-start: 10px; }
 .people tr:last-child td { border-bottom: 0; }
 .people tr.gone td { color: var(--ink-soft); }
+.weaver { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: var(--paper-card); border: 1px solid var(--hair); border-radius: 14px; }
+.weaver.gone { opacity: 0.6; }
+.weaver p { margin: 0; }
+.weaver-head { font-weight: 700; font-size: 14px; }
+.weaver-note, .rug-detail-note { font-size: 12px; color: var(--ink-soft); }
+.rug-detail { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; margin-top: 2px; border-top: 1px solid var(--hair); }
+.rug-detail.deleted { opacity: 0.55; }
+.rug-detail-head { font-size: 12.5px; font-weight: 500; }
+.strip { width: 100%; height: auto; display: block; }
+.row-done { fill: var(--firuzeh); }
+.row-gap { fill: var(--madder); opacity: 0.55; }
+.row-open { fill: var(--saffron); }
+.row-future { fill: var(--navy); opacity: 0.1; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-soft); margin: -4px 0 0; }
+.legend-key { display: inline-flex; align-items: center; gap: 5px; }
 .invited { margin: 0; text-align: center; font-size: 14px; color: var(--firuzeh); }
 
 /* Forms: New rug and Settings */

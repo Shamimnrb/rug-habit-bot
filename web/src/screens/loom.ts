@@ -73,12 +73,12 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   const buttons: HTMLButtonElement[] = [];
   const busy = (on: boolean) => buttons.forEach((b) => (b.disabled = on));
 
-  const weave = async (day: number) => {
+  const weave = async (day: number, fromReminder = false) => {
     sound.unlock(); // still inside the tap, which is when phones allow sound to start
     busy(true);
     status.textContent = '';
     try {
-      const r = await api.post<{ habit: HabitView; newlyWoven: boolean }>(`/api/habits/${habit.id}/checkins`, { day });
+      const r = await api.post<{ habit: HabitView; newlyWoven: boolean }>(`/api/habits/${habit.id}/checkins`, fromReminder ? { day, source: 'reminder' } : { day });
       if (r.newlyWoven) await animations.playWeave(g, habit, day);
       // Passing the middle of the rug is worth a moment of its own.
       const halfway = r.newlyWoven && isHalfwayRow(r.habit, day);
@@ -190,7 +190,7 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   if (autoWeave !== undefined) {
     // Drop "weave" from the address first, so a refresh or reopening never weaves twice.
     history.replaceState(null, '', `#/rug/${habit.id}`);
-    if (habit.status === 'weaving' && habit.checkable.includes(autoWeave) && habit.rows[autoWeave - 1] === 'open') void weave(autoWeave);
+    if (habit.status === 'weaving' && habit.checkable.includes(autoWeave) && habit.rows[autoWeave - 1] === 'open') void weave(autoWeave, true);
   }
 }
 

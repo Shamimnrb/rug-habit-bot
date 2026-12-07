@@ -7,7 +7,17 @@ import { go } from '../router';
 interface Stats {
   totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number };
   days: { date: string; newUsers: number; rows: number; active: number }[];
-  people: { n: number; joined: string; lang: string; rugs: number; rows: number; lastWoven: string | null; invited: boolean; blocked: boolean }[];
+  people: {
+    n: number; joined: string; lang: string; rugs: number; rows: number; lastWoven: string | null; invited: boolean; blocked: boolean;
+    lastSeen: string | null; daysSeen: number; shares: number; invites: number; rugList: RugDetail[];
+  }[];
+}
+
+type RowStatus = 'done' | 'gap' | 'open' | 'future';
+interface RugDetail {
+  kind: string; days: number; weekdays: number; reminder: string; started: string; status: 'weaving' | 'finished' | 'deleted';
+  strip: RowStatus[]; woven: number; gaps: number; streak: number; longest: number; minutesAfterReminder: number | null;
+  from: { reminder: number; app: number; chat: number; unknown: number };
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -68,6 +78,55 @@ function peopleTable(people: Stats['people']): HTMLElement {
   ));
 }
 
+// ---- Each person, and each of their rugs row by row ---------------------------------------------------------
+
+const WEEKDAYS: [number, string][] = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+const weekdayText = (mask: number) => (mask === 127 ? 'every day' : WEEKDAYS.filter(([bit]) => mask & (1 << bit)).map(([, d]) => d).join(' '));
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const ROW_WORD: Record<RowStatus, string> = { done: 'woven', gap: 'missed', open: 'today, not woven yet', future: 'still to come' };
+
+function delayText(min: number): string {
+  if (min === 0) return 'right at the reminder';
+  const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+  const span = h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
+  return `${span} ${min > 0 ? 'after' : 'before'} the reminder`;
+}
+
+/** One square per row, in weaving order: green woven, red missed, gold today, faint still to come. */
+function strip(rows: RowStatus[]): SVGElement {
+  const size = 9, gap = 2, perLine = 30;
+  const lines = Math.ceil(rows.length / perLine);
+  const el = svg('svg', { class: 'strip', viewBox: `0 0 ${perLine * (size + gap)} ${lines * (size + gap)}`, role: 'img', 'aria-label': `${rows.length} rows` });
+  rows.forEach((r, i) => el.append(svg('rect', { x: (i % perLine) * (size + gap), y: Math.floor(i / perLine) * (size + gap), width: size, height: size, rx: 1.5, class: `row-${r}` },
+    svg('title', {}, `Row ${i + 1}: ${ROW_WORD[r]}`))));
+  return el;
+}
+
+function rugDetail(r: RugDetail): HTMLElement {
+  const from = [['from the reminder', r.from.reminder], ['in the app', r.from.app], ['in the chat', r.from.chat], ['before this was tracked', r.from.unknown]]
+    .filter(([, n]) => (n as number) > 0).map(([w, n]) => `${w} ${n}`).join(' · ');
+  return h('div', { class: `rug-detail ${r.status}` },
+    h('p', { class: 'rug-detail-head' }, `${r.kind} · ${r.days} rows · ${weekdayText(r.weekdays)} · reminder ${r.reminder} · started ${short(r.started)} · ${r.status}`),
+    strip(r.strip),
+    h('p', { class: 'rug-detail-note' }, `${r.woven} woven · ${r.gaps} missed · streak ${r.streak} · best ${r.longest}`
+      + (r.minutesAfterReminder !== null ? ` · usually ${delayText(r.minutesAfterReminder)}` : '')),
+    from ? h('p', { class: 'rug-detail-note' }, `Woven ${from}`) : null);
+}
+
+function weaverCard(p: Stats['people'][number]): HTMLElement {
+  const seen = p.lastSeen ? `Last seen ${short(p.lastSeen.slice(0, 10))}, ${p.lastSeen.slice(11)} · opened on ${plural(p.daysSeen, 'day')}` : 'Never opened the app since this was tracked';
+  return h('article', { class: `weaver${p.blocked ? ' gone' : ''}` },
+    h('p', { class: 'weaver-head' }, `#${p.n} · joined ${short(p.joined)} · ${p.lang}${p.invited ? ' · invited' : ''}${p.blocked ? ' · blocked the bot' : ''}`),
+    h('p', { class: 'weaver-note' }, seen),
+    h('p', { class: 'weaver-note' }, `${plural(p.invites, 'invite tap')} · ${plural(p.shares, 'share')}`),
+    ...(p.rugList.length ? p.rugList.map(rugDetail) : [h('p', { class: 'weaver-note' }, 'No rugs yet')]));
+}
+
+function legend(): HTMLElement {
+  const key = (cls: string, word: string) => h('span', { class: 'legend-key' }, svg('svg', { viewBox: '0 0 9 9', width: 10, height: 10 }, svg('rect', { width: 9, height: 9, rx: 1.5, class: cls })), word);
+  return h('p', { class: 'legend' }, key('row-done', 'woven'), key('row-gap', 'missed'), key('row-open', 'today'), key('row-future', 'to come'));
+}
+
 export function renderDashboard(root: HTMLElement): void {
   const body = h('section', { class: 'panel dash' }, h('p', { class: 'muted' }, 'Loading…'));
   const status = h('p', { class: 'error', role: 'status', 'aria-live': 'polite' });
@@ -93,6 +152,10 @@ export function renderDashboard(root: HTMLElement): void {
       h('h2', { class: 'dash-h2' }, 'People'),
       h('p', { class: 'muted' }, 'Numbered in the order they joined. Names, Telegram IDs and habit text are never shown.'),
       peopleTable(s.people),
+      h('h2', { class: 'dash-h2' }, 'Rugs, row by row'),
+      h('p', { class: 'muted' }, 'Each rug shows its category and settings, never its text.'),
+      legend(),
+      ...s.people.map(weaverCard),
     );
   }).catch(() => {
     body.replaceChildren();

@@ -92,7 +92,7 @@ function createBot(env: Env, now: number): Bot {
 
   bot.callbackQuery(/^c:(\d+):(\d+)$/, async (ctx) => {
     const lang = await langOf(ctx);
-    const r = await setCheckin(env, ctx.from.id, Number(ctx.match[1]), Number(ctx.match[2]), true, now);
+    const r = await setCheckin(env, ctx.from.id, Number(ctx.match[1]), Number(ctx.match[2]), true, now, 'chat');
     if (!r.ok) {
       await ctx.answerCallbackQuery(r.code === 'day_closed' ? { text: t(lang, 'day_closed') } : {});
       return;
