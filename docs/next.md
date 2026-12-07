@@ -9,12 +9,44 @@ Two friends weave the same habit side by side. Doing a habit with a partner is o
 - The bot tells each one when the other has woven today's row: "Sara wove her row. Your turn."
 - Builds on the invite links (`/start inv_<code>`) added with "Invite a friend".
 
-**When:** build it once a few people are weaving regularly, so there are real pairs to try it. That's close now: check the dashboard's "Wove in the last 3 days" number. Before building, settle the open questions below.
+**When:** build it once a few people are weaving regularly, so there are real pairs to try it. That's close now: check the dashboard's "Wove in the last 3 days" number. Before building, explore the open questions below.
 
 Open questions to settle before building:
-- Can more than two people weave together?
-- What happens if one of them stops or deletes the rug?
-- How much does each see of the other: rows only, or gaps too?
+No answers yet. Think these through when it's time to build; talking to a few weavers will help with many of them.
+
+**Who and how many**
+- Can more than two people weave together? If yes, how many before it feels crowded?
+- Only friends who invite each other, or could strangers be matched up too?
+- Can someone be in more than one shared rug at a time?
+
+**Starting together**
+- Must both start the same day, or can a friend join a rug that's already going?
+- Must both have the same habit, length and weekdays, or can each set their own (e.g. one reads, one runs)?
+- What if the friend never accepts the invite? Does the first person wait, or start alone?
+
+**Weaving side by side**
+- How much does each see of the other: rows only, or the missed days too?
+- Do they get one rug together (each weaves alternate threads, say) or two rugs side by side?
+- When should the bot tell one about the other: every row, or only when one is falling behind?
+- Can they nudge or cheer each other ("Your turn!", a heart)? Could that feel like pressure?
+- They may live in different time zones: whose "today" counts?
+
+**When things go wrong**
+- What happens if one of them stops or deletes the rug? Does the other keep weaving alone?
+- If one keeps missing rows, does that hurt the other's rug or just their own?
+- Can someone leave quietly without the other being told in a harsh way?
+
+**Privacy**
+- Does the friend see the habit text, or only the category?
+- Is the person's Telegram name shown, or a nickname they choose?
+
+**Finishing**
+- Do they get a shared celebration when both rugs are done, and a share card with both rugs?
+- If one finishes and the other doesn't, what does each see?
+
+**Is it working?**
+- What would show this helps? For example: do people in shared rugs weave more rows, or finish more often, than people weaving alone?
+- Does it bring in new people through invites?
 
 ## A rug with your own picture (premium idea)
 
