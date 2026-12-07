@@ -31,6 +31,8 @@ Open questions:
 
 A Telegram channel, e.g. "Raj Gallery", where finished rugs are hung for everyone to see. It celebrates the people who finished, and shows newcomers what they could make.
 
+**When:** open it with the first finished rug, or once there are a few, so the gallery never starts empty. The dashboard's "Rugs on the loom · N finished" tile shows when that happens. The first rugs that started on 6 December finish at the earliest around 13 December (7-row rugs) or 5 January (30-row rugs).
+
 - When a rug is finished, the gallery screen offers "Hang it in the Raj Gallery". It's always the person's choice, never automatic.
 - The bot posts the share card to the channel. The person chooses whether their habit name and first name are shown.
 - A channel (only the bot posts) needs no moderation. A group (anyone can talk) feels warmer but has to be looked after.
