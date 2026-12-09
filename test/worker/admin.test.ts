@@ -16,7 +16,7 @@ async function get(path: string, userId: number) {
 }
 
 async function seed() {
-  await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM users;');
+  await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM users; DELETE FROM events;');
   const user = (id: number, joined: number, lang = 'en', invitedBy: number | null = null) =>
     env.DB.prepare('INSERT INTO users (id, lang, tz, tz_set, created_at, invited_by) VALUES (?, ?, ?, 1, ?, ?)').bind(id, lang, TZ, joined, invitedBy).run();
   // User 1 is the owner (ADMIN_ID in the test setup): their own weaving is left out of every number and file.
@@ -59,13 +59,22 @@ describe('the owner dashboard', () => {
     expect(s.days[0].date).toBe('2026-11-27');
   });
 
+  it('counts who brought in someone who joined, and who pressed Invite (the owner\'s own invites left out)', async () => {
+    await env.DB.exec('DELETE FROM events;');
+    // #1 (user 4) brings in user 5; #2 (user 2) presses Invite twice but nobody joins yet; the owner's 2 invites don't count.
+    await env.DB.prepare('INSERT INTO users (id, lang, tz, tz_set, created_at, invited_by) VALUES (5, ?, ?, 1, ?, 4)').bind('en', TZ, at('2026-12-10', 9)).run();
+    await env.DB.prepare("INSERT INTO events (user_id, kind, at) VALUES (2, 'invite', 0), (2, 'invite', 1), (1, 'invite', 2), (2, 'share', 3)").run();
+    const s = await (await get('/api/admin', 1)).json<any>();
+    expect(s.signals).toMatchObject({ invitedSomeone: 1, pressedInvite: 1 });
+  });
+
   it('gives the signals that matter: who started a rug, who is weaving, who went quiet', async () => {
     await env.DB.exec('DELETE FROM visits;');
     await env.DB.prepare('INSERT INTO visits (user_id, date) VALUES (2, ?), (3, ?)').bind('2026-12-10', '2026-12-09').run();
     const s = await (await get('/api/admin', 1)).json<any>();
     // #1 and #2 made rugs, #3 hasn't; both rug makers wove in the last 3 days, so nobody has gone quiet.
     // Opened today: only #2. The owner opening the dashboard doesn't count.
-    expect(s.signals).toEqual({ startedRug: 2, noRug: 1, wove3: 2, quiet: 0, openedToday: 1 });
+    expect(s.signals).toEqual({ startedRug: 2, noRug: 1, wove3: 2, quiet: 0, openedToday: 1, invitedSomeone: 0, pressedInvite: 0 });
     expect(s.people).toBeUndefined(); // the details live in the data files, not on the dashboard
     // Four days later with no new rows, both people with a rug on the loom have gone quiet.
     const later = await call('GET', '/api/admin', 1, undefined, at('2026-12-14', 12));

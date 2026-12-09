@@ -12,8 +12,9 @@ import { minutesToHHMM, toHabitView } from './views';
 /** The headline numbers and signals the app shows. The details are in the data files (adminDetails). */
 export interface AdminStats {
   totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number };
-  /** People counts: made at least one rug / never did / wove in the last 3 days / have a rug on the loom but no row in 3 days / opened the app today. */
-  signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number };
+  /** People counts: made at least one rug / never did / wove in the last 3 days / have a rug on the loom but no row in 3 days / opened the app today /
+   *  brought in someone who joined / ever pressed Invite. */
+  signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number };
   days: { date: string; newUsers: number; rows: number; active: number }[];
 }
 
@@ -52,6 +53,9 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
   const onLoom = new Set(habits.filter((h) => h.status === 'weaving').map((h) => h.user_id));
   const openedToday = (await env.DB.prepare('SELECT user_id FROM visits WHERE date = ?').bind(today).all<{ user_id: number }>()).results.filter(notOwner).length;
 
+  const inviters = new Set(users.map((u) => u.invited_by).filter((id) => id != null && !isAdmin(env, id)));
+  const pressedInvite = (await env.DB.prepare(`SELECT DISTINCT user_id FROM events WHERE kind = 'invite'`).all<{ user_id: number }>()).results.filter(notOwner).length;
+
   const todayStats = days.get(today)!;
   return {
     totals: {
@@ -63,6 +67,7 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
     signals: {
       startedRug: madeRug.size, noRug: users.filter((u) => !madeRug.has(u.id)).length, wove3: wove3.size,
       quiet: [...onLoom].filter((u) => !wove3.has(u)).length, openedToday,
+      invitedSomeone: inviters.size, pressedInvite,
     },
   };
 }

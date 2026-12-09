@@ -6,7 +6,7 @@ import { go } from '../router';
 
 interface Stats {
   totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number };
-  signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number };
+  signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number };
   days: { date: string; newUsers: number; rows: number; active: number }[];
 }
 
@@ -99,7 +99,8 @@ export function renderDashboard(root: HTMLElement): void {
         tile('Started a rug', g.startedRug, `${g.noRug} never did`, 'tile signal'),
         tile('Wove in the last 3 days', g.wove3, undefined, 'tile signal'),
         tile('Went quiet', g.quiet, 'a rug on the loom, no row in 3 days', 'tile signal'),
-        tile('Opened the app today', g.openedToday, undefined, 'tile signal')),
+        tile('Opened the app today', g.openedToday, undefined, 'tile signal'),
+        tile('Invited someone who joined', g.invitedSomeone, `${g.pressedInvite} pressed Invite`, 'tile signal')),
       barChart('Rows woven per day · last 14 days', s.days, (d) => d.rows, ['row', 'rows'], 'var(--madder)'),
       barChart('New people per day · last 14 days', s.days, (d) => d.newUsers, ['person', 'people'], 'var(--navy)'),
       h('h2', { class: 'dash-h2' }, 'The details'),

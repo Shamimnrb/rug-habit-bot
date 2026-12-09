@@ -8,7 +8,7 @@ import { renderSettings } from '../../web/src/screens/settings';
 const days = Array.from({ length: 14 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, newUsers: i === 13 ? 2 : 0, rows: i, active: i ? 1 : 0 }));
 const STATS = {
   totals: { users: 12, newToday: 2, activeToday: 5, active7: 8, weaving: 9, finished: 1, rows: 140, rowsToday: 6, rows7: 30, invited: 7 },
-  signals: { startedRug: 8, noRug: 4, wove3: 6, quiet: 2, openedToday: 5 },
+  signals: { startedRug: 8, noRug: 4, wove3: 6, quiet: 2, openedToday: 5, invitedSomeone: 3, pressedInvite: 7 },
   days,
 };
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -46,9 +46,11 @@ describe('the owner dashboard screen', () => {
     const tiles = Object.fromEntries([...root.querySelectorAll('.tile')].map((t) => [t.querySelector('.tile-label')!.textContent, t.querySelector('.tile-num')!.textContent]));
     expect(tiles).toMatchObject({
       People: '12', 'Active today': '5', 'Active this week': '8', 'Rows today': '6', 'Joined by invite': '7',
-      'Started a rug': '8', 'Wove in the last 3 days': '6', 'Went quiet': '2', 'Opened the app today': '5',
+      'Started a rug': '8', 'Wove in the last 3 days': '6', 'Went quiet': '2', 'Opened the app today': '5', 'Invited someone who joined': '3',
     });
     expect(root.querySelector('.tile.signal .tile-note')!.textContent).toBe('4 never did');
+    const invited = [...root.querySelectorAll('.tile.signal')].find((t) => t.querySelector('.tile-label')!.textContent === 'Invited someone who joined')!;
+    expect(invited.querySelector('.tile-note')!.textContent).toBe('7 pressed Invite');
     const charts = root.querySelectorAll('.chart');
     expect(charts).toHaveLength(2);
     expect(charts[0].querySelectorAll('rect.bar')[13].querySelector('title')!.textContent).toBe('Dec 14: 13 rows');
