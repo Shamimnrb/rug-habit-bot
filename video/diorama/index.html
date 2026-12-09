@@ -1,0 +1,212 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Raj diorama test</title>
+<style>html, body { margin: 0; background: #000; } canvas { display: block; }</style>
+</head>
+<body>
+<script type="module">
+// A paper diorama: pierced paper arches one behind another, warm light falling through their patterns,
+// the camera moving slowly through them toward a loom with a half-woven rug.
+import * as THREE from './three.js';
+
+const params = new URLSearchParams(location.search);
+const W = +(params.get('w') || 1080), H = +(params.get('h') || 1920);
+const DURATION = 6;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const FOG = new THREE.Color('#f7eedf');
+scene.background = FOG; scene.fog = new THREE.Fog(FOG, 30, 75);
+const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 100);
+
+// ---------- deterministic randomness ----------
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// ---------- paper ----------
+function paperCanvas(w, h, base, seed) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, w, h);
+  const r = rng(seed), img = g.getImageData(0, 0, w, h), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 10; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(img, 0, 0);
+  g.strokeStyle = 'rgba(120,100,80,0.07)';
+  for (let i = 0; i < 500; i++) { const x = r() * w, y = r() * h, a = r() * Math.PI, l = 5 + r() * 16; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  return c;
+}
+
+// the pointed Persian arch, as a canvas path; (cx, yb) bottom centre, w width, ys spring height, apex height, all in pixels
+function archPath(g, cx, yb, w, ys, apex) {
+  const x0 = cx - w / 2, x1 = cx + w / 2, h = ys - apex;
+  g.beginPath(); g.moveTo(x0, yb); g.lineTo(x0, ys);
+  g.bezierCurveTo(x0, ys - h * 0.62, cx - w * 0.16, apex + h * 0.22, cx, apex);
+  g.bezierCurveTo(cx + w * 0.16, apex + h * 0.22, x1, ys - h * 0.62, x1, ys);
+  g.lineTo(x1, yb); g.closePath();
+}
+function star8(g, x, y, R, r) { g.beginPath(); for (let k = 0; k < 16; k++) { const rr = k % 2 ? r : R, a = (k / 16) * Math.PI * 2 + Math.PI / 8; k ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); }
+function boteh(g, x, y, s, flip) {
+  const P = [[0.85, -2.35], [-0.3, -1.95], [-0.98, -0.85], [-0.92, 0.45], [0.05, 1.05], [0.98, 0.5], [1.0, -0.45], [0.5, -1.15], [0.42, -1.8]].map(([a, b]) => [x + a * s * flip, y + b * s]);
+  g.beginPath(); g.moveTo(...P[0]);
+  for (let i = 0; i < P.length; i++) { const p1 = P[i], p2 = P[(i + 1) % P.length]; g.quadraticCurveTo(p1[0], p1[1], (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2); }
+  g.closePath();
+}
+
+// One paper sheet with an arch cut through it and a pierced ornament around the arch.
+// Returns { map, alpha } canvases. White in alpha = paper, black = cut away.
+function archSheet(kind, seed, tint) {
+  const w = 1024, h = 1700;
+  const map = paperCanvas(w, h, tint, seed);
+  const a = document.createElement('canvas'); a.width = w; a.height = h;
+  const g = a.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#000';
+  const cx = w / 2, yb = h, aw = w * 0.44, ys = h * 0.56, apex = h * 0.3;
+  archPath(g, cx, yb, aw, ys, apex); g.fill();
+  // the ornament: cut through the paper, in a band around the arch
+  g.save();
+  archPath(g, cx, yb, aw + 300, ys - 60, apex - 200); g.clip();
+  g.globalCompositeOperation = 'source-over';
+  const r = rng(seed);
+  if (kind === 'girih') {
+    for (let y = 120; y < h; y += 90) for (let x = 20 + ((y / 90) % 2) * 45; x < w; x += 90) { star8(g, x, y, 30, 15); g.fill(); }
+  } else if (kind === 'boteh') {
+    for (let y = 150; y < h; y += 130) for (let x = 40 + ((y / 130) % 2) * 65; x < w; x += 130) { boteh(g, x, y, 21, (Math.floor(x / 130) % 2) ? 1 : -1); g.fill(); }
+  } else { // little flowers of five petals
+    for (let y = 110; y < h; y += 64) for (let x = 20 + ((y / 64) % 2) * 32; x < w; x += 64) {
+      for (let k = 0; k < 5; k++) { const an = (k / 5) * Math.PI * 2; g.beginPath(); g.arc(x + Math.cos(an) * 13, y + Math.sin(an) * 13, 8.5, 0, Math.PI * 2); g.fill(); }
+    }
+  }
+  g.restore();
+  // keep a solid rim of paper right around the opening so the arch reads clearly
+  g.save(); g.strokeStyle = '#fff'; g.lineWidth = 44; archPath(g, cx, yb + 40, aw + 50, ys, apex - 25); g.stroke(); g.restore();
+  g.fillStyle = '#000'; archPath(g, cx, yb, aw, ys, apex); g.fill();
+  // a thin drawn line around the opening on the coloured paper, like the line in the posters
+  const m = map.getContext('2d'); m.strokeStyle = 'rgba(36,48,90,0.55)'; m.lineWidth = 3;
+  archPath(m, cx, yb, aw + 26, ys, apex - 14); m.stroke();
+  return { map, alpha: a };
+}
+
+// ---------- the rug: Raj's own pattern ----------
+const PAL = { ink: '#3b1f1a', guard: '#efe2c6', border: '#253a74', motif: '#e3a83b', motif2: '#a3302a', lattice: '#7a201c', light: '#efe2c6', center: '#e3a83b', med: '#253a74', medDot: '#3fa69a', spandrel: '#253a74', flower: '#e3a83b', field: '#a3302a' };
+function patternColor(x, y, w, h, p) {
+  const bw = Math.min(w, h) >= 40 ? 6 : 4;
+  const bx = Math.min(x, w - 1 - x), by = Math.min(y, h - 1 - y), b = Math.min(bx, by);
+  if (b === 0) return p.ink;
+  if (b === 1 || b === bw) return p.guard;
+  if (b < bw) { const pos = bx <= by ? y : x; const mm = Math.abs((pos % 8) - 3.5) + Math.abs(b - (1 + bw) / 2); return mm < 1.6 ? p.motif : mm < 3 ? p.motif2 : p.border; }
+  if (b === bw + 1) return p.lattice;
+  const ax = Math.abs(x - (w - 1) / 2), ay = Math.abs(y - (h - 1) / 2);
+  const d = ax / (w * 0.3) + ay / (h * 0.3);
+  if (d < 0.18) return p.center; if (d < 0.42) return p.light; if (d < 0.5) return p.ink;
+  if (d < 0.92) return (x + y) % 4 === 0 ? p.medDot : p.med; if (d < 1.0) return p.light;
+  const sx = (w - 1) / 2 - (bw + 2) - ax, sy = (h - 1) / 2 - (bw + 2) - ay, k = w * 0.18;
+  if (sx + sy < k) return sx + sy > k - 1.5 ? p.light : p.spandrel;
+  const a2 = (x + y) % 8, c = (x - y + 800) % 8;
+  if (a2 === 4 && c === 4) return p.flower; if (a2 === 0 || c === 0) return p.lattice; return p.field;
+}
+function rugCanvas(cols, rows, woven, k = 16) {
+  const c = document.createElement('canvas'); c.width = cols * k; c.height = rows * k;
+  const g = c.getContext('2d');
+  for (let y = 0; y < rows; y++) {
+    if (rows - y > woven) continue; // only the bottom rows are woven
+    for (let x = 0; x < cols; x++) {
+      g.fillStyle = patternColor(x, y, cols, rows, PAL); g.fillRect(x * k, y * k, k, k);
+      const gr = g.createLinearGradient(0, y * k, 0, y * k + k);
+      gr.addColorStop(0, 'rgba(255,240,215,0.18)'); gr.addColorStop(0.6, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.25)');
+      g.fillStyle = gr; g.fillRect(x * k, y * k, k, k);
+    }
+  }
+  return c;
+}
+
+// ---------- build the scene ----------
+const tex = (c, srgb = true) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+
+// floor
+const floorMat = new THREE.MeshStandardMaterial({ map: tex(paperCanvas(1024, 1024, '#f1e6d3', 3)), roughness: 1 });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 80), floorMat);
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, -2, -12); floor.receiveShadow = true; scene.add(floor);
+
+// the arches, one behind another, each a sheet of paper standing on the floor
+const SHEET_W = 17, SHEET_H = 12 * 1700 / 1024;
+const sheets = [
+  { z: 2, kind: 'flower', tint: '#fbf6ec' },
+  { z: -2.4, kind: 'girih', tint: '#f8f0e3' },
+  { z: -6.8, kind: 'boteh', tint: '#f5ebdb' },
+  { z: -11.2, kind: 'girih', tint: '#f2e6d2' },
+];
+sheets.forEach((s, i) => {
+  const { map, alpha } = archSheet(s.kind, 10 + i, s.tint);
+  const mat = new THREE.MeshStandardMaterial({ map: tex(map), alphaMap: tex(alpha, false), alphaTest: 0.5, roughness: 0.95, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SHEET_W, SHEET_H), mat);
+  mesh.position.set(0, -2 + SHEET_H / 2, s.z);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: mat.alphaMap, alphaTest: 0.5 });
+  scene.add(mesh);
+});
+
+// the back wall, pale, with a faint pattern
+const wallC = paperCanvas(1024, 1024, '#f4e9d6', 40);
+{ const g = wallC.getContext('2d'); g.strokeStyle = 'rgba(36,48,90,0.08)'; g.lineWidth = 2; for (let y = 40; y < 1024; y += 110) for (let x = 40 + ((y / 110) % 2) * 55; x < 1024; x += 110) { star8(g, x, y, 30, 15); g.stroke(); } }
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ map: tex(wallC), roughness: 1 }));
+wall.position.set(0, 10, -17.5); wall.receiveShadow = true; scene.add(wall);
+
+// the loom: two beams, two posts, the warp threads, the rug half woven
+const wood = new THREE.MeshStandardMaterial({ color: '#6a4529', roughness: 0.8 });
+const LZ = -15.5, LW = 4.2, LBOT = -1.3, LTOP = 5.6;
+for (const y of [LBOT, LTOP]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, LW + 0.9, 20), wood); b.rotation.z = Math.PI / 2; b.position.set(0, y, LZ); b.castShadow = true; scene.add(b); }
+for (const x of [-(LW / 2 + 0.3), LW / 2 + 0.3]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, LTOP - (-2) + 0.6, 0.22), wood); p.position.set(x, (LTOP + -2) / 2 + 0.1, LZ); p.castShadow = true; scene.add(p); }
+const COLS = 40, ROWS = 60, WOVEN = 34;
+const rugH = LTOP - LBOT - 0.4, rugW = LW;
+const rug = new THREE.Mesh(new THREE.PlaneGeometry(rugW, rugH), new THREE.MeshStandardMaterial({ map: tex(rugCanvas(COLS, ROWS, WOVEN)), transparent: false, alphaTest: 0.5, roughness: 0.9 }));
+{ // transparent where not yet woven
+  const a = document.createElement('canvas'); a.width = 4; a.height = ROWS; const g = a.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 4, ROWS); g.fillStyle = '#fff'; g.fillRect(0, ROWS - WOVEN, 4, WOVEN);
+  const at = tex(a, false); at.magFilter = THREE.NearestFilter; rug.material.alphaMap = at;
+}
+rug.position.set(0, LBOT + 0.2 + rugH / 2, LZ); rug.castShadow = true; rug.receiveShadow = true; scene.add(rug);
+{ // warp threads
+  const pts = [];
+  for (let i = 0; i < COLS; i++) { const x = -rugW / 2 + (i + 0.5) * (rugW / COLS); pts.push(new THREE.Vector3(x, LBOT + 0.2 + rugH * WOVEN / ROWS, LZ), new THREE.Vector3(x, LTOP, LZ)); }
+  scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#f3e8d2' })));
+}
+
+// ---------- light ----------
+scene.add(new THREE.HemisphereLight('#fff6e8', '#d8c6ad', 1.5));
+const sun = new THREE.DirectionalLight('#ffd9a8', 2.6);
+sun.position.set(-9, 14, 8); sun.target.position.set(0, 2, -10);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 18, bottom: -8, near: 1, far: 60 });
+sun.shadow.bias = -0.0004; sun.shadow.radius = 3;
+scene.add(sun, sun.target);
+
+
+// ---------- dust in the light ----------
+const DN = 220, dpos = new Float32Array(DN * 3), dr = rng(99);
+for (let i = 0; i < DN; i++) { dpos[i * 3] = (dr() - 0.5) * 10; dpos[i * 3 + 1] = -1 + dr() * 10; dpos[i * 3 + 2] = -16 + dr() * 20; }
+const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dpos.slice(), 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: '#fff2d8', size: 0.035, transparent: true, opacity: 0.8 }));
+scene.add(dust);
+
+// ---------- camera ----------
+const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+window.renderAt = (t) => {
+  const u = ease(Math.min(1, Math.max(0, t / DURATION)));
+  camera.position.set(0.4 * Math.sin(t * 0.5), 2.6 - 0.6 * u + 0.1 * Math.sin(t * 0.8), 26 - 30 * u);
+  camera.lookAt(0, 2.4, -16);
+  const p = dustGeo.attributes.position;
+  for (let i = 0; i < DN; i++) { p.array[i * 3 + 1] = dpos[i * 3 + 1] + 0.25 * Math.sin(t * 0.6 + i); p.array[i * 3] = dpos[i * 3] + 0.15 * Math.sin(t * 0.4 + i * 1.7); }
+  p.needsUpdate = true;
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/png');
+};
+window.DURATION = DURATION;
+window.READY = true;
+</script>
+</body>
+</html>

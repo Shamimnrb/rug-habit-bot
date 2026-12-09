@@ -4,3 +4,4 @@ web/dist/
 .wrangler/
 .superpowers/
 video/*/out/
+video/*/node_modules/
