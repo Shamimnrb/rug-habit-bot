@@ -7,3 +7,4 @@ video/*/out/
 video/*/node_modules/
 video/*/node_modules
 video/sheets/*/*.mp4.d/
+video/sheets/*/*.mp4
