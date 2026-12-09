@@ -5,3 +5,4 @@ web/dist/
 .superpowers/
 video/*/out/
 video/*/node_modules/
+video/*/node_modules
