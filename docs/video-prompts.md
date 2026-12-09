@@ -79,3 +79,47 @@ Draw each layer as a separate image: (1) sky only, (2) far cypresses, (3) middle
 
 - اگر شخصیت عوض شد، تصویر قبلی را دوباره بفرست و بنویس «exactly this character».
 - تصویرها را با بالاترین کیفیت ذخیره کن و برایم بفرست. حرکت، دوربین، نور و کنار هم گذاشتنشان با من.
+
+---
+
+# پرامپت‌های حرکت (تصویر به ویدیو)
+
+برای Sora در ChatGPT، Gemini/Veo، Kling یا Runway.
+هر بار یکی از نقاشی‌ها را آپلود کن و پرامپتش را بده. کلیپ ۵ ثانیه‌ای کافیست.
+دوربین را ثابت نگه دار. حرکت دوربین و پیوند صحنه‌ها با من.
+
+این جمله را آخر همه‌ی پرامپت‌ها اضافه کن:
+
+```
+Keep exactly the same drawing: blue ink line art with hatching on pale lavender paper. No new colours, no 3D, no realistic rendering. The camera does not move. Slow, calm, subtle motion, like a 1970s hand-drawn Iranian animation.
+```
+
+## ۱. تپه‌ها (تصویر تپه‌ها و سروها)
+```
+A gentle breeze: the cypress tops sway softly, a few small leaves drift across, clouds slide slowly to the right.
+```
+
+## ۲. بافنده پشت دار (تصویر کامل بافنده)
+```
+The weaver ties a knot on the warp threads and pulls it tight, then reaches for the next thread. She blinks once. A soft breeze moves a few strands of her long hair. The loose yarn hanging from the balls of wool sways a little.
+```
+
+## ۳. گربه (همان تصویر بافنده)
+```
+A small slim cat, drawn in the same ink style, walks in slowly from the left, stops by the bench, and sits down looking at the loom. The weaver keeps weaving.
+```
+
+## ۴. دست‌ها از نزدیک (تصویر نزدیک صورت و دست)
+```
+Her fingers tie a knot on the warp and pull it tight. She blinks slowly. Her face stays calm, almost a smile.
+```
+
+## ۵. بریدن فرش (تصویر قیچی)
+```
+The scissors close and cut through the warp threads. The cut threads fall loose and swing gently. The rug moves very slightly, free from the loom.
+```
+
+## ۶. آدمِ امروز (تصویر کنار پنجره)
+```
+She taps her phone once and smiles a little. Steam rises from the cup. The leaves of the hanging plant move in a breeze from the window, and the clouds outside drift slowly.
+```
