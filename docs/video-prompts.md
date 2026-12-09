@@ -123,3 +123,43 @@ The scissors close and cut through the warp threads. The cut threads fall loose 
 ```
 She taps her phone once and smiles a little. Steam rises from the cup. The leaves of the hanging plant move in a breeze from the window, and the clouds outside drift slowly.
 ```
+
+---
+
+# فریم‌به‌فریم با ChatGPT (حرکت شخصیت)
+
+بهتر است چند فریم را در یک تصویر بخواهیم (شیت انیمیشن): وقتی همه در یک تصویر ساخته شوند، سبک و شخصیت یکسان می‌ماند.
+هر شیت = یک حرکت. من فریم‌ها را جدا، هم‌تراز و پشت سر هم پخش می‌کنم (هر فریم ۲ یا ۳ بار، مثل انیمیشن‌های قدیمی).
+گربه، پس‌زمینه‌ها، نسیم، بته‌جقه و نخ بین صحنه‌ها با کد.
+
+## قالب (اول هر درخواست، با آپلود تصویر اصلی همان صحنه)
+```
+Using this exact drawing (same character, same style, same framing), make an animation sprite sheet: 6 frames in a 3×2 grid, read left to right, top to bottom. Every frame is the identical drawing at the same size and position; only the parts I describe move. Thin plain gaps between frames, pale lavender background, no numbers, no labels, no text.
+```
+
+## ۱. بافنده پشت دار، گره زدن (تصویر کامل بافنده)
+```
+Only her arms and hands move: 1) hands reach to the warp threads, 2) fingers wrap the wool around two threads, 3) fingers tie the knot, 4) hands pull the knot down tight, 5) right hand cuts the wool with a small blade, 6) hands rest a moment.
+```
+
+## ۲. دست‌ها از نزدیک (تصویر نزدیک صورت و دست)
+```
+Only her hands and fingers move: 1) fingers hold the wool against the warp, 2) wool wraps around a thread, 3) wool wraps the next thread, 4) fingers tighten the knot, 5) hands pull the knot down, 6) fingers let go.
+```
+
+## ۳. صورت: پلک و لبخند (همان تصویر نزدیک)
+```
+Use a 2×2 grid of 4 frames. Only her eyes and mouth change: 1) eyes open, 2) eyes half closed, 3) eyes closed, 4) eyes open with a very soft smile.
+```
+
+## ۴. قیچی (تصویر بریدن فرش)
+```
+Use a 2×2 grid of 4 frames. Only the scissors and the threads change: 1) scissors wide open around the threads, 2) scissors half closed, 3) scissors fully closed, threads cut, 4) cut threads fall loose and swing.
+```
+
+## ۵. آدمِ امروز (تصویر کنار پنجره)
+```
+Use a 2×2 grid of 4 frames. Only her hand, eyes and mouth change: 1) looking at the phone, 2) thumb taps the screen, 3) she looks up toward the window, 4) a small smile.
+```
+
+اگر یک فریم با بقیه فرق داشت (صورت عوض شد، جا عوض شد)، بنویس: "Redo frame N exactly like the others, only the hands change."
