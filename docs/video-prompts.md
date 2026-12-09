@@ -9,14 +9,14 @@
 ```
 I'm making a short animated film. Please keep ONE consistent style for every image I ask for in this chat:
 
-Style: 1970s Iranian animation (Kanoon studio era) meets Persian miniature painting.
-- Fine hand-inked outlines in deep indigo-blue ink, slightly uneven, like a dip pen.
-- Flat gouache fills, matte, no gradients, no 3D shading, no glossy light.
-- Limited palette: indigo #2f3d6b, dusty blue #7f8fb0, teal-green #3f6b6a,
-  warm paper cream #efe6d6, soft madder red #9c3a2e, a little saffron #d9a441.
-- Visible paper grain. Lots of empty, calm space.
+Style: 1970s Iranian animation (Kanoon studio era), pen-and-ink like an old Persian picture book.
+- ONE colour only: blue-violet ink (#2f3a7a) on pale lavender-white paper (#ece9f2). No other colours.
+- Everything drawn with fine hand-inked lines: outlines, short hatching dashes for texture and shade, small scalloped marks for leaves.
+- Solid flat ink areas only for small accents (a hat, stripes on clothes, patterns on the rug).
+- No gradients, no 3D shading, no glossy light. Visible paper grain, slightly uneven pen line.
 - Faces in Persian-miniature style: calm, almond eyes, small mouth, quiet expression. Not cute, not Disney, not anime.
-- Clothes with simple stripes or small repeating patterns, drawn flat.
+- Clothes with bold simple stripes or small repeating patterns, drawn flat.
+- Lots of empty, calm space.
 - Minimal and poetic, like an old Iranian picture-book illustration.
 ```
 
@@ -56,7 +56,7 @@ Same style, same size, same angle (three-quarter back).
 
 ```
 Same style: the finished rug being cut from the loom. Two hands with old scissors cutting the warp threads at the bottom.
-The rug: deep madder red field, an indigo and cream diamond medallion, saffron border.
+The rug: ink-blue and paper-white only, a stepped diamond medallion, a dotted border.
 Plain cream background.
 ```
 
