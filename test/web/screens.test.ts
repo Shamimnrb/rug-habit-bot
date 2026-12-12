@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HabitView } from '../../shared/views';
 import { applyLang } from '../../web/src/lang';
+import { MESSAGES } from '../../shared/i18n';
 import { state } from '../../web/src/main';
 import { renderRugs } from '../../web/src/screens/rugs';
 import { renderNewRug } from '../../web/src/screens/newRug';
@@ -98,20 +99,15 @@ describe('the other screens', () => {
     expect(root.querySelector('.hall-stage')!.classList.contains('scrolls')).toBe(false);
   });
 
-  it('walks a newcomer through it in a few short steps, until their first rug exists', () => {
-    renderRugs(root);
-    const steps = [...root.querySelectorAll('.onboard li')].map((li) => li.textContent);
-    expect(steps).toEqual([
-      'Start a new rug with the button below.',
-      'Name a small step, and choose how many rows: each row is one day.',
-      'Do it every day and weave its row. Your rug grows row by row.',
-    ]);
-    applyLang('fa');
-    renderRugs(root);
-    expect(root.querySelectorAll('.onboard li')).toHaveLength(3);
-    state.habits = [habit(1)];
+  it('greets a newcomer with one button that starts their first rug, and no instructions', () => {
     renderRugs(root);
     expect(root.querySelector('.onboard')).toBeNull();
+    const cta = root.querySelector<HTMLAnchorElement>('a.new-rug')!;
+    expect(cta.textContent).toBe('Start your first rug');
+    expect(cta.getAttribute('href')).toBe('#/new');
+    state.habits = [habit(1)];
+    renderRugs(root);
+    expect(root.querySelector('a.new-rug')!.textContent).toBe(MESSAGES.en.new_rug);
   });
 
   it('shows a welcoming empty loom when there are no rugs', () => {
