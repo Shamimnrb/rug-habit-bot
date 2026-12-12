@@ -150,7 +150,7 @@ describe('the clock', () => {
     const id = await habit(6, { step: 'Secret habit', days: 7, start_date: '2026-12-01', next_reminder_at: at('2026-12-09', 8), finish_at: at('2026-12-08', 12) });
     for (const day of [1, 2, 3, 5, 6, 7]) await db.addCheckin(env.DB, id, day, 0);
     await runCron(env as any, at('2026-12-08', 12));
-    const toOwner = calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === 1);
+    const toOwner = calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === 1 && c.payload.text !== MESSAGES.en.nudge);
     expect(toOwner.map((c) => c.payload.text)).toEqual(['🎉 A rug was just finished!\nPerson #2 · reading · 6 of 7 rows woven.\nFinished rugs so far: 1.']);
     expect(toOwner[0].payload.text).not.toContain('Secret');
   });
@@ -203,5 +203,58 @@ describe('the clock', () => {
     await waitOnExecutionContext(ctx);
     expect((await db.getHabit(env.DB, id))!.status).toBe('finished');
     expect(calls.filter((c) => c.method === 'sendPhoto').map((c) => c.payload.caption)).toEqual([`<b>Read 10 pages</b>\nRow 7 of 7 woven.`, `<b>Read 10 pages</b>\n1 of 7 rows woven. Here's your rug.`]);
+  });
+
+  describe('one invitation for people who never started a rug', () => {
+    const joined = async (id: number, when: number, extra: db.UserPatch = {}) => {
+      await db.upsertUser(env.DB, id, 'en', when);
+      await db.updateUser(env.DB, id, { tz: TZ, tz_set: 1, ...extra });
+    };
+    const nudges = () => calls.filter((c) => c.method === 'sendMessage' && c.payload.text === MESSAGES.en.nudge);
+
+    it('invites them once, three days after joining, in the daytime, with the button that starts a rug', async () => {
+      await joined(1, at('2026-12-02', 9));
+      await joined(2, at('2026-12-02', 9));
+      await habit(2);
+      expect((await runCron(env as any, at('2026-12-05', 11))).nudged).toBe(1);
+      const msg = nudges();
+      expect(msg.map((c) => c.payload.chat_id)).toEqual([1]);
+      const buttons = msg[0].payload.reply_markup.inline_keyboard.flat();
+      expect(buttons.map((b: any) => b.text)).toEqual([MESSAGES.en.start_first_rug]);
+      expect(buttons[0].web_app.url).toMatch(/#\/new$/);
+      await runCron(env as any, at('2026-12-06', 11));
+      expect(nudges()).toHaveLength(1);
+    });
+
+    it('waits until three days have passed, and for the daytime', async () => {
+      await joined(1, at('2026-12-03', 9));
+      await runCron(env as any, at('2026-12-05', 11));
+      expect(nudges()).toHaveLength(0);
+      await runCron(env as any, at('2026-12-06', 8));
+      expect(nudges()).toHaveLength(0);
+      await runCron(env as any, at('2026-12-06', 10));
+      expect(nudges()).toHaveLength(1);
+    });
+
+    it('counts a deleted rug as a rug started', async () => {
+      await joined(1, at('2026-12-01', 9));
+      const id = await habit(1);
+      await db.softDeleteHabit(env.DB, id);
+      await runCron(env as any, at('2026-12-05', 11));
+      expect(nudges()).toHaveLength(0);
+    });
+
+    it('never messages someone who blocked the bot, and never tries again', async () => {
+      await joined(1, at('2026-12-01', 9), { blocked: 1 });
+      await runCron(env as any, at('2026-12-05', 11));
+      expect(nudges()).toHaveLength(0);
+      expect((await env.DB.prepare('SELECT nudged_at FROM users WHERE id = 1').first<any>()).nudged_at).not.toBeNull();
+    });
+
+    it('invites at most twenty a minute, the rest the next minute', async () => {
+      for (let id = 1; id <= 25; id++) await joined(id, at('2026-12-01', 9));
+      expect((await runCron(env as any, at('2026-12-05', 11))).nudged).toBe(20);
+      expect((await runCron(env as any, at('2026-12-05', 11, 1))).nudged).toBe(5);
+    });
   });
 });

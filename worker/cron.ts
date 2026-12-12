@@ -1,9 +1,10 @@
 // The clock: Cloudflare wakes the Worker every minute and we ask the database "what is due now?".
 // Three jobs: send reminders, send the 23:00 last call, and finish rugs whose days are over.
-import { GrammyError } from 'grammy';
+import { GrammyError, InlineKeyboard } from 'grammy';
 import { t } from '../shared/i18n';
 import { habitView, isComplete } from './api';
-import { afterWoven, reminderKeyboard, sendRugPicture } from './bot';
+import { afterWoven, appLink, reminderKeyboard, sendRugPicture } from './bot';
+import { localMinutes } from '../shared/time';
 import { tellOwnerRugFinished } from './admin';
 import * as db from './db';
 import type { Env } from './env';
@@ -11,7 +12,7 @@ import { nextLastCallAt, rescheduleHabit, rescheduleUser } from './schedule';
 import { getApi } from './telegram';
 import type { HabitView } from './views';
 
-export interface CronResult { reminders: number; lastCalls: number; finished: number }
+export interface CronResult { reminders: number; lastCalls: number; finished: number; nudged: number }
 
 const isBlocked = (e: unknown) => e instanceof GrammyError && e.error_code === 403;
 
@@ -114,6 +115,33 @@ async function sendLastCalls(env: Env, now: number): Promise<number> {
   return sent;
 }
 
+/** At most this many invitations a minute, so a crowd of old sign-ups never crowds out reminders. */
+export const NUDGES_PER_RUN = 20;
+const NUDGE_AFTER = 3 * 24 * 60 * 60 * 1000;
+
+/** One invitation, once, to people who joined three days ago or more and never started a rug — only in their daytime (10:00–19:59). */
+async function sendNudges(env: Env, now: number): Promise<number> {
+  let sent = 0;
+  for (const user of await db.dueNudges(env.DB, now - NUDGE_AFTER)) {
+    if (sent >= NUDGES_PER_RUN) break;
+    if (user.blocked) {
+      await db.markNudged(env.DB, user.id, now);
+      continue;
+    }
+    const minutes = localMinutes(user.tz, now);
+    if (minutes < 10 * 60 || minutes >= 20 * 60) continue;
+    // Mark first, so a slow or failed send can never repeat the invitation.
+    await db.markNudged(env.DB, user.id, now);
+    const ok = await forUser(env, user.id, now, async () => {
+      await getApi(env).sendMessage(user.id, t(user.lang, 'nudge'), {
+        reply_markup: new InlineKeyboard().webApp(t(user.lang, 'start_first_rug'), appLink(env, 'new')),
+      });
+    });
+    if (ok) sent++;
+  }
+  return sent;
+}
+
 /** Each finished rug paints a picture (~3 ms of CPU); the free plan allows 10 ms per wake-up, so the rest wait a minute. */
 export const FINISHES_PER_RUN = 2;
 
@@ -123,6 +151,7 @@ export async function runCron(env: Env, now: number): Promise<CronResult> {
   const lastCalls = await sendLastCalls(env, now);
   let finished = 0;
   for (const h of await db.dueFinishes(env.DB, now, FINISHES_PER_RUN)) if (await finishRug(env, h.id, now)) finished++;
-  return { reminders, lastCalls, finished };
+  const nudged = await sendNudges(env, now);
+  return { reminders, lastCalls, finished, nudged };
 }
 

@@ -4,6 +4,7 @@ import type { Lang } from './types';
 const en = {
   welcome: 'Hi! Here every habit becomes a rug, and each day you do it, you weave one row. 🧶',
   start_first_rug: 'Start your first rug',
+  nudge: 'Your loom is still empty. Pick one small thing you can do every day, and weave its first row tonight. 🧶',
   open_rugs: 'Open my rugs',
   open_rug: 'Open my rug',
   send_rug: 'Send my rug',
@@ -104,6 +105,7 @@ const en = {
 const fa: Record<keyof typeof en, string> = {
   welcome: 'سلام! اینجا هر عادت یک قالی می‌شود و هر روزی که انجامش بدهی، یک رج می‌بافی. 🧶',
   start_first_rug: 'اولین قالی‌ات را شروع کن',
+  nudge: 'دار قالی‌ات هنوز خالی است. یک کار کوچک انتخاب کن که هر روز از پسش برمی‌آیی، و امشب اولین رجش را بباف. 🧶',
   open_rugs: 'قالی‌هایم را باز کن',
   open_rug: 'قالی‌ام را باز کن',
   send_rug: 'قالی‌ام را بفرست',

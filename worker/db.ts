@@ -13,6 +13,7 @@ export interface User {
   created_at: number;
   invite_code: string | null;
   invited_by: number | null;
+  nudged_at?: number | null;
 }
 
 export interface HabitRow {
@@ -187,6 +188,19 @@ export async function dueFinishes(db: D1Database, now: number, limit = 200): Pro
     .bind(now, limit)
     .all<HabitRow>();
   return r.results;
+}
+
+/** People who joined at least `joinedBefore` ago, never made a rug (deleted ones count), and were never invited. Oldest first. */
+export async function dueNudges(db: D1Database, joinedBefore: number, limit = 200): Promise<User[]> {
+  const r = await db
+    .prepare(`SELECT * FROM users u WHERE nudged_at IS NULL AND created_at <= ? AND NOT EXISTS (SELECT 1 FROM habits h WHERE h.user_id = u.id) ORDER BY created_at LIMIT ?`)
+    .bind(joinedBefore, limit)
+    .all<User>();
+  return r.results;
+}
+
+export async function markNudged(db: D1Database, id: number, now: number): Promise<void> {
+  await db.prepare('UPDATE users SET nudged_at = ? WHERE id = ?').bind(now, id).run();
 }
 
 export async function dueLastCalls(db: D1Database, now: number, limit = 200): Promise<User[]> {
