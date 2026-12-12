@@ -134,4 +134,29 @@ describe('sending my rug to a friend', () => {
     expect((await call('POST', `/api/habits/${weaving.id}/share`, 1, pngOf(1080, 1350))).status).toBe(409);
     expect(calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(0);
   });
+
+  it("puts the first share card into the finished rug's chat message, once", async () => {
+    const habit = await makeHabit();
+    await call('POST', `/api/habits/${habit.id}/checkins`, 1, { day: 1 });
+    await env.DB.prepare("UPDATE habits SET status = 'finished', finished_msg_id = 55 WHERE id = ?").bind(habit.id).run();
+    calls = [];
+    expect((await call('POST', `/api/habits/${habit.id}/share`, 1, jpegOf(1080, 1350))).status).toBe(200);
+    const edit = calls.filter((c) => c.method === 'editMessageMedia');
+    expect(edit).toHaveLength(1);
+    expect(edit[0].payload).toMatchObject({ chat_id: 1, message_id: 55, media: { type: 'photo', media: 'big', parse_mode: 'HTML' } });
+    expect(edit[0].payload.media.caption).toContain('<b>Read 10 pages</b>');
+    expect(edit[0].payload.reply_markup.inline_keyboard[0][0].web_app.url).toMatch(new RegExp(`#/rug/${habit.id}$`));
+    calls = [];
+    await call('POST', `/api/habits/${habit.id}/share`, 1, jpegOf(1080, 1350));
+    expect(calls.filter((c) => c.method === 'editMessageMedia')).toHaveLength(0);
+  });
+
+  it("leaves the finished message alone when no card came (the plain rug picture is shared)", async () => {
+    const habit = await makeHabit();
+    await call('POST', `/api/habits/${habit.id}/checkins`, 1, { day: 1 });
+    await env.DB.prepare("UPDATE habits SET status = 'finished', finished_msg_id = 55 WHERE id = ?").bind(habit.id).run();
+    calls = [];
+    await call('POST', `/api/habits/${habit.id}/share`, 1, {});
+    expect(calls.filter((c) => c.method === 'editMessageMedia')).toHaveLength(0);
+  });
 });

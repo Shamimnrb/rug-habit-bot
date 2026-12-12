@@ -14,6 +14,8 @@ export interface User {
   invite_code: string | null;
   invited_by: number | null;
   nudged_at?: number | null;
+  reminder_msg_id?: number | null;
+  lastcall_msg_id?: number | null;
 }
 
 export interface HabitRow {
@@ -35,6 +37,7 @@ export interface HabitRow {
   deleted: number;
   /** Which weekdays it's woven on, as JSON (see shared/rules parseSchedule). Empty = every day. */
   schedule: string;
+  finished_msg_id?: number | null;
 }
 
 export type NewHabit = Pick<HabitRow, 'user_id' | 'step' | 'days' | 'start_date' | 'reminder_min' | 'colorway' | 'kind' | 'next_reminder_at' | 'finish_at' | 'created_at'> & { schedule?: string };
@@ -201,6 +204,23 @@ export async function dueNudges(db: D1Database, joinedBefore: number, limit = 20
 
 export async function markNudged(db: D1Database, id: number, now: number): Promise<void> {
   await db.prepare('UPDATE users SET nudged_at = ? WHERE id = ?').bind(now, id).run();
+}
+
+/** Remember (or forget, with null) the reminder or last-call message now in someone's chat. */
+export async function setUserMsg(db: D1Database, id: number, which: 'reminder_msg_id' | 'lastcall_msg_id', msgId: number | null): Promise<void> {
+  await db.prepare(`UPDATE users SET ${which} = ? WHERE id = ?`).bind(msgId, id).run();
+}
+
+export async function setFinishedMsg(db: D1Database, habitId: number, msgId: number): Promise<void> {
+  await db.prepare('UPDATE habits SET finished_msg_id = ? WHERE id = ?').bind(msgId, habitId).run();
+}
+
+/** Hands out a finished rug's message id once: whoever takes it is the only one who may change that message. */
+export async function takeFinishedMsg(db: D1Database, habitId: number): Promise<number | null> {
+  const row = await db.prepare('SELECT finished_msg_id f FROM habits WHERE id = ?').bind(habitId).first<{ f: number | null }>();
+  if (!row?.f) return null;
+  const r = await db.prepare('UPDATE habits SET finished_msg_id = NULL WHERE id = ? AND finished_msg_id = ?').bind(habitId, row.f).run();
+  return r.meta.changes > 0 ? row.f : null;
 }
 
 export async function dueLastCalls(db: D1Database, now: number, limit = 200): Promise<User[]> {

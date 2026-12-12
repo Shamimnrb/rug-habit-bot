@@ -5,7 +5,8 @@ import { InputFile } from 'grammy';
 import { t } from '../shared/i18n';
 import { BOT_USERNAME, type Lang } from '../shared/types';
 import type { Env } from './env';
-import { escapeHtml, rugPng } from './picture';
+import * as db from './db';
+import { appLink, escapeHtml, rugCaption, rugPng } from './picture';
 import { getApi } from './telegram';
 import type { HabitView } from './views';
 
@@ -39,6 +40,8 @@ export async function prepareRugShare(env: Env, userId: number, habit: HabitView
   const sent = await api.sendPhoto(userId, new InputFile(card ?? (await rugPng(habit)), `rug-${habit.id}.${card && card[0] === 0xff ? 'jpg' : 'png'}`), { disable_notification: true });
   await api.deleteMessage(userId, sent.message_id).catch(() => {});
   const biggest = sent.photo[sent.photo.length - 1];
+  // The first card made for a finished rug also takes the place of its plain picture in the chat, so the chat keeps the nicer one.
+  if (card && habit.status === 'finished') await swapFinishedPicture(env, userId, habit, lang, biggest.file_id).catch((e) => console.error('swap failed', e));
   const key = habit.status === 'finished' ? 'share_caption_done' : 'share_caption';
   const prepared = await api.savePreparedInlineMessage(userId, {
     type: 'photo', id: `rug-${habit.id}-${habit.woven}`, photo_file_id: biggest.file_id, parse_mode: 'HTML',
@@ -46,4 +49,13 @@ export async function prepareRugShare(env: Env, userId: number, habit: HabitView
     reply_markup: { inline_keyboard: [[{ text: t(lang, 'share_button'), url: `https://t.me/${BOT_USERNAME}?start=rug` }]] },
   }, { allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true });
   return prepared.id;
+}
+
+async function swapFinishedPicture(env: Env, userId: number, habit: HabitView, lang: Lang, fileId: string): Promise<void> {
+  const msgId = await db.takeFinishedMsg(env.DB, habit.id);
+  if (!msgId) return;
+  await getApi(env).editMessageMedia(userId, msgId, {
+    type: 'photo', media: fileId, parse_mode: 'HTML',
+    caption: rugCaption(habit.step, t(lang, 'finished', { woven: habit.woven, days: habit.days })),
+  }, { reply_markup: { inline_keyboard: [[{ text: t(lang, 'open_rug'), web_app: { url: appLink(env, `rug/${habit.id}`) } }]] } });
 }

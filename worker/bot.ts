@@ -11,17 +11,14 @@ import { getApi, telegramTestHooks } from './telegram';
 import type { HabitView } from './views';
 
 export { PICTURE_SCALE } from './picture';
-import { escapeHtml, rugPng } from './picture';
-
-export function appLink(env: Env, route: string): string {
-  return `${env.APP_URL.replace(/\/$/, '')}/#/${route}`;
-}
+import { appLink, rugCaption, rugPng } from './picture';
+export { appLink };
 
 /** Sends the rug as a picture, captioned with the habit's name in bold so it's clear which rug it is. Returns the message id. */
 export async function sendRugPicture(env: Env, userId: number, habit: HabitView, line: string, lang: Lang): Promise<number> {
   const png = await rugPng(habit);
   const msg = await getApi(env).sendPhoto(userId, new InputFile(png, `rug-${habit.id}.png`), {
-    caption: `<b>${escapeHtml(habit.step)}</b>\n${line}`,
+    caption: rugCaption(habit.step, line),
     parse_mode: 'HTML',
     reply_markup: new InlineKeyboard().webApp(t(lang, 'open_rug'), appLink(env, `rug/${habit.id}`)),
   });

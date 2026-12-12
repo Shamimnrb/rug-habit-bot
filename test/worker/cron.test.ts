@@ -18,6 +18,7 @@ const rowButtons = (payload: any): string[] => payload.reply_markup.inline_keybo
 const at = (date: string, h: number, m = 0) => zonedTimeToUtc(TZ, date, h * 60 + m);
 let calls: { method: string; payload: any }[] = [];
 let blockedIds = new Set<number>();
+let msgSeq = 100;
 
 async function user(id: number, extra: db.UserPatch = {}) {
   await db.upsertUser(env.DB, id, 'en', 0);
@@ -37,7 +38,7 @@ describe('the clock', () => {
     telegramTestHooks.transformers = [async (_prev, method, payload: any) => {
       calls.push({ method, payload });
       if (blockedIds.has(payload.chat_id)) return { ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' } as any;
-      return { ok: true, result: { message_id: 1 } } as any;
+      return { ok: true, result: { message_id: ++msgSeq } } as any;
     }];
     await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM users;');
   });
@@ -255,6 +256,72 @@ describe('the clock', () => {
       for (let id = 1; id <= 25; id++) await joined(id, at('2026-12-01', 9));
       expect((await runCron(env as any, at('2026-12-05', 11))).nudged).toBe(20);
       expect((await runCron(env as any, at('2026-12-05', 11, 1))).nudged).toBe(5);
+    });
+  });
+
+  describe('a calmer chat', () => {
+    const weaveInApp = async (id: number, day: number, now: number) => {
+      const ctx = createExecutionContext();
+      await handleApi(new Request(`https://rug.example/api/habits/${id}/checkins`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'X-Telegram-Init-Data': await signInitData({ id: 1 }, TOKEN, Math.floor(now / 1000)) },
+        body: JSON.stringify({ day }),
+      }), env as any, ctx, now);
+      await waitOnExecutionContext(ctx);
+    };
+    const weaveInChat = async (id: number, day: number, now: number) => {
+      const ctx = createExecutionContext();
+      await handleTelegram(new Request('https://rug.example/telegram/webhook', {
+        method: 'POST', headers: { 'X-Telegram-Bot-Api-Secret-Token': 'test-secret' },
+        body: JSON.stringify({ update_id: 1, callback_query: { id: '1', chat_instance: '1', data: `c:${id}:${day}`, from: { id: 1, is_bot: false, first_name: 'S' } } }),
+      }), env as any, ctx, now);
+      await waitOnExecutionContext(ctx);
+    };
+    const ids = async () => env.DB.prepare('SELECT reminder_msg_id r, lastcall_msg_id l FROM users WHERE id = 1').first<any>();
+    const deleted = () => calls.filter((c) => c.method === 'deleteMessage').map((c) => c.payload.message_id).sort();
+
+    it("takes today's reminder and last call away once today's row is woven in the app", async () => {
+      await user(1, { last_call: 1, next_lastcall_at: at('2026-12-05', 23) });
+      const id = await habit(1, { start_date: '2026-12-05' });
+      await runCron(env as any, at('2026-12-05', 8));
+      await runCron(env as any, at('2026-12-05', 23));
+      const { r, l } = await ids();
+      expect(r).toBeTruthy();
+      expect(l).toBeTruthy();
+      await weaveInApp(id, 1, at('2026-12-05', 23, 10));
+      expect(deleted()).toEqual([r, l].sort());
+      expect(await ids()).toEqual({ r: null, l: null });
+    });
+
+    it('does the same when the row is woven from the chat', async () => {
+      await user(1);
+      const id = await habit(1, { start_date: '2026-12-05' });
+      await runCron(env as any, at('2026-12-05', 8));
+      const { r } = await ids();
+      await weaveInChat(id, 1, at('2026-12-05', 9));
+      expect(deleted()).toEqual([r]);
+      expect((await ids()).r).toBeNull();
+    });
+
+    it("keeps the reminder while another rug's row is still open today", async () => {
+      await user(1);
+      const a = await habit(1, { step: 'Read', start_date: '2026-12-05' });
+      const b = await habit(1, { step: 'Walk', start_date: '2026-12-05' });
+      await runCron(env as any, at('2026-12-05', 8));
+      const { r } = await ids();
+      await weaveInApp(a, 1, at('2026-12-05', 9));
+      expect(deleted()).toEqual([]);
+      await weaveInApp(b, 1, at('2026-12-05', 10));
+      expect(deleted()).toEqual([r]);
+    });
+
+    it('remembers the finished message so the share card can replace its picture', async () => {
+      await user(1);
+      const id = await habit(1, { days: 7, start_date: '2026-11-29', finish_at: at('2026-12-06', 12) });
+      for (let d = 1; d <= 6; d++) await db.addCheckin(env.DB, id, d, at('2026-12-01', 9), 'app');
+      await weaveInApp(id, 7, at('2026-12-05', 20));
+      const finishedMsg = msgSeq; // the last picture sent is the finished one
+      expect((await env.DB.prepare('SELECT finished_msg_id f FROM habits WHERE id = ?').bind(id).first<any>()).f).toBe(finishedMsg);
     });
   });
 });

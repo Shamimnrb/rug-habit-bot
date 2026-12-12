@@ -55,8 +55,10 @@ export async function announceFinished(env: Env, habitId: number, now: number): 
   if (!row || !user) return;
   const view = (await habitView(env, habitId, user.tz, now))!;
   if (!user.blocked) {
-    await forUser(env, user.id, now, () =>
-      sendRugPicture(env, user.id, view, t(user.lang, 'finished', { woven: view.woven, days: view.days }), user.lang).then(() => {}));
+    await forUser(env, user.id, now, async () => {
+      const msgId = await sendRugPicture(env, user.id, view, t(user.lang, 'finished', { woven: view.woven, days: view.days }), user.lang);
+      await db.setFinishedMsg(env.DB, habitId, msgId);
+    });
   }
   await tellOwnerRugFinished(env, row, view.woven).catch(() => {});
 }
@@ -67,7 +69,26 @@ export async function maybeFinish(env: Env, habit: HabitView, now: number): Prom
   return finishRug(env, habit.id, now);
 }
 
+/** Once no row is left open today, today's reminder and last call have done their job: take them out of the chat. */
+export async function tidyReminders(env: Env, userId: number, now: number): Promise<void> {
+  const user = await db.getUser(env.DB, userId);
+  if (!user || (!user.reminder_msg_id && !user.lastcall_msg_id)) return;
+  for (const h of await db.listHabits(env.DB, userId)) {
+    if (h.status !== 'weaving') continue;
+    const v = await habitView(env, h.id, user.tz, now);
+    if (v && openItems(v).some((i) => !i.yesterday)) return;
+  }
+  const api = getApi(env);
+  for (const which of ['reminder_msg_id', 'lastcall_msg_id'] as const) {
+    const msgId = user[which];
+    if (!msgId) continue;
+    await db.setUserMsg(env.DB, userId, which, null);
+    await api.deleteMessage(userId, msgId).catch(() => {}); // already gone, or older than 48 hours: leave it
+  }
+}
+
 afterWoven.hooks.push((env, _userId, habit, now) => maybeFinish(env, habit, now).then(() => undefined));
+afterWoven.hooks.push((env, userId, _habit, now) => tidyReminders(env, userId, now));
 
 async function sendReminders(env: Env, now: number): Promise<number> {
   const byUser = new Map<number, db.HabitRow[]>();
@@ -88,7 +109,8 @@ async function sendReminders(env: Env, now: number): Promise<number> {
     const steps = [...new Set(items.map((i) => i.habit))].map((h) => h.step);
     const text = steps.length === 1 ? t(user.lang, 'reminder', { step: steps[0] }) : t(user.lang, 'reminder_many', { steps: steps.map((s) => `• ${s}`).join('\n') });
     const ok = await forUser(env, userId, now, async () => {
-      await getApi(env).sendMessage(userId, text, { reply_markup: reminderKeyboard(env, user.lang, items) });
+      const msg = await getApi(env).sendMessage(userId, text, { reply_markup: reminderKeyboard(env, user.lang, items) });
+      await db.setUserMsg(env.DB, userId, 'reminder_msg_id', msg.message_id);
     });
     if (ok) sent++;
   }
@@ -108,7 +130,8 @@ async function sendLastCalls(env: Env, now: number): Promise<number> {
     const items = views.flatMap(openItems).filter((i) => !i.yesterday);
     if (!items.length) continue;
     const ok = await forUser(env, user.id, now, async () => {
-      await getApi(env).sendMessage(user.id, t(user.lang, 'last_call'), { reply_markup: reminderKeyboard(env, user.lang, items) });
+      const msg = await getApi(env).sendMessage(user.id, t(user.lang, 'last_call'), { reply_markup: reminderKeyboard(env, user.lang, items) });
+      await db.setUserMsg(env.DB, user.id, 'lastcall_msg_id', msg.message_id);
     });
     if (ok) sent++;
   }

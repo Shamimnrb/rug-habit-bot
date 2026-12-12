@@ -11,3 +11,10 @@ export function rugPng(habit: HabitView): Promise<Uint8Array> {
 
 /** Captions use Telegram's HTML, so text the weaver typed must not be read as tags. */
 export const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** A rug picture's caption: the habit's name in bold, then one line. */
+export const rugCaption = (step: string, line: string) => `<b>${escapeHtml(step)}</b>\n${line}`;
+
+export function appLink(env: { APP_URL: string }, route: string): string {
+  return `${env.APP_URL.replace(/\/$/, '')}/#/${route}`;
+}
