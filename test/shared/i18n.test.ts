@@ -16,4 +16,8 @@ describe('i18n', () => {
     expect(formatDate('en', '2026-03-21')).toBe('21 Mar 2026');
     expect(formatDate('fa', '2026-03-21')).toContain('۱۴۰۵');
   });
+
+  it('never puts a middle dot in Persian text, where it reads as a zero beside Persian digits', () => {
+    expect(Object.entries(MESSAGES.fa).filter(([, s]) => s.includes('·')).map(([k]) => k)).toEqual([]);
+  });
 });
