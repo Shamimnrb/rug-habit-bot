@@ -1,94 +1,133 @@
-// "A new rug": the daily step, how many days, the reminder time, the colours and the kind of habit.
-import type { MessageKey } from '../../../shared/i18n';
-import { COLORWAYS, KINDS } from '../../../shared/types';
+// "A new rug" as a short wizard: one question per screen, and the rug on its loom taking shape as you answer.
+// Weaving days start as every day and the kind as "other"; both can be changed later on the rug's edit screen.
+import { faDigits, type MessageKey } from '../../../shared/i18n';
+import { COLORWAYS, type Colorway } from '../../../shared/types';
 import type { HabitView } from '../../../shared/views';
 import { api, ApiError } from '../api';
 import { h } from '../dom';
-import { tr } from '../lang';
+import { lang, tr } from '../lang';
 import { state } from '../main';
 import { rugThumb } from '../poster';
 import { go } from '../router';
-import { weekdayPicker } from '../weekdays';
 
-const PRESETS = [21, 30, 40, 66];
+const DAYS = [7, 21, 30];
+const TIMES = ['08:00', '12:00', '18:00', '21:00'];
 const MAX_STEP = 80;
+const EVERY_DAY = 127;
+type Step = 'step' | 'days' | 'reminder' | 'colorway';
+const STEPS: Step[] = ['step', 'days', 'reminder', 'colorway'];
 
-function miniRug(colorway: (typeof COLORWAYS)[number]): HTMLElement {
-  return rugThumb({ days: 30, rows: Array(30).fill('done'), colorway }, 34, 58, 'mini-rug');
-}
+const local = (s: string) => (lang() === 'fa' ? faDigits(s) : s);
 
 export function renderNewRug(root: HTMLElement): void {
-  const step = h('input', { name: 'step', type: 'text', dir: 'auto', maxlength: String(MAX_STEP), placeholder: tr('step_placeholder'), autocomplete: 'off', required: true });
-  const count = h('span', { class: 'counter', 'aria-live': 'polite' }, tr('step_count', { n: 0 }));
-  const custom = h('input', { name: 'custom-days', type: 'number', min: '7', max: '90', inputmode: 'numeric', placeholder: tr('days_custom'), 'aria-label': tr('days_custom') });
-  const hint = h('p', { class: 'days-hint' });
-  const reminder = h('input', { name: 'reminder', type: 'time', value: '08:00', required: true });
-  const status = h('p', { class: 'error', role: 'status', 'aria-live': 'polite' });
-  const submit = h('button', { class: 'btn', type: 'submit' }, tr('start_weaving'));
-  const weekdays = weekdayPicker(127);
+  // Answers live only as long as this screen: leaving and coming back starts afresh.
+  const a = { step: '', days: 7, customDays: '', reminder: '21:00', customTime: '', colorway: 'madder' as Colorway };
+  let at = 0;
 
-  const radio = (name: string, value: string, checked: boolean, ...label: (Node | string)[]) =>
-    h('label', { class: `choice ${name}-choice` }, h('input', { type: 'radio', name, value, checked }), ...label);
+  const validDays = () => Number.isInteger(a.days) && a.days >= 7 && a.days <= 90;
+  const stepOk = () => { const n = Array.from(a.step.trim()).length; return n > 0 && n <= MAX_STEP; };
+  const ready = (s: Step) => (s === 'step' ? stepOk() : s === 'days' ? validDays() : s === 'reminder' ? /^\d\d:\d\d$/.test(a.reminder) : true);
 
-  const form = h('form', { class: 'panel form', novalidate: true },
-    h('label', { class: 'field' }, h('span', {}, tr('step_label')), step, count),
-    weekdays.field,
-    h('fieldset', { class: 'field' }, h('legend', {}, tr('days_label')),
-      h('div', { class: 'choices' }, ...PRESETS.map((n) => radio('days', String(n), n === 30, tr('days_value', { n }))), custom),
-      hint),
-    h('label', { class: 'field' }, h('span', {}, tr('reminder_label')), reminder),
-    h('fieldset', { class: 'field' }, h('legend', {}, tr('colorway_label')),
-      h('div', { class: 'choices swatches' }, ...COLORWAYS.map((c) => radio('colorway', c, c === 'madder', miniRug(c), h('span', {}, tr(`colorway_${c}` as MessageKey)))))),
-    h('fieldset', { class: 'field' }, h('legend', {}, tr('kind_label')),
-      h('div', { class: 'choices chips' }, ...KINDS.map((k) => radio('kind', k, k === 'other', tr(`kind_${k}` as MessageKey))))),
-    status,
-    submit,
-  );
-
-  const picked = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value;
-  const days = () => (custom.value !== '' ? Number(custom.value) : Number(picked('days')));
-  const values = () => ({ step: step.value.trim(), days: days(), reminder: reminder.value, colorway: picked('colorway')!, kind: picked('kind')!, weekdays: weekdays.value() });
-
-  const update = () => {
-    const v = values();
-    const stepLen = Array.from(v.step).length;
-    count.textContent = tr('step_count', { n: stepLen });
-    const daysOk = Number.isInteger(v.days) && v.days >= 7 && v.days <= 90;
-    hint.textContent = daysOk ? '' : tr('days_hint');
-    const ok = stepLen > 0 && stepLen <= MAX_STEP && daysOk && v.weekdays > 0 && /^\d\d:\d\d$/.test(v.reminder);
-    submit.disabled = !ok;
-    return ok;
+  const radio = (name: string, value: string, checked: boolean, label: string | Node, onPick: () => void) => {
+    const input = h('input', { type: 'radio', name, value, checked });
+    input.addEventListener('change', onPick);
+    return h('label', { class: `choice ${name}-choice` }, input, label);
   };
 
-  const send = async () => {
-    if (!update()) return;
-    submit.disabled = true;
+  /** The rug as it will be: bare warp threads until a colour is chosen, as long as the days say. */
+  const preview = () => {
+    const coloured = STEPS[at] === 'colorway';
+    const days = validDays() ? a.days : 7;
+    const rows = Array(days).fill(coloured ? 'done' : 'future');
+    const c = rugThumb({ days, rows, colorway: a.colorway }, 170, 200, 'wizard-preview', !coloured);
+    c.dataset.colorway = a.colorway;
+    return h('div', { class: 'wizard-stage' }, c);
+  };
+
+  const draw = () => {
+    const step = STEPS[at];
+    const status = h('p', { class: 'error', role: 'status', 'aria-live': 'polite' });
+    const nextBtn = h('button', { class: 'btn', type: 'button', 'data-action': step === 'colorway' ? 'finish' : 'next' },
+      step === 'colorway' ? tr('start_weaving') : tr('wiz_next'));
+    const refresh = () => { nextBtn.disabled = !ready(step); };
+    let body: Node[];
+
+    if (step === 'step') {
+      const input = h('input', { name: 'step', type: 'text', dir: 'auto', maxlength: String(MAX_STEP), placeholder: tr('step_placeholder'), autocomplete: 'off', value: a.step });
+      input.value = a.step;
+      input.addEventListener('input', () => { a.step = input.value; refresh(); });
+      const examples = tr('wiz_examples').split('|').map((text) =>
+        h('button', { class: 'choice example', type: 'button', onclick: () => { input.value = text; a.step = text; refresh(); } }, text));
+      body = [input, h('div', { class: 'choices chips' }, ...examples)];
+    } else if (step === 'days') {
+      const hint = h('p', { class: 'days-hint' });
+      const custom = h('input', { name: 'custom-days', type: 'number', min: '7', max: '90', inputmode: 'numeric', placeholder: tr('days_custom'), 'aria-label': tr('days_custom'), value: a.customDays });
+      const choices = DAYS.map((n) => radio('days', String(n), !a.customDays && a.days === n, tr('days_value', { n }), () => {
+        a.days = n; a.customDays = ''; custom.value = ''; hint.textContent = ''; redrawPreview(); refresh();
+      }));
+      custom.addEventListener('input', () => {
+        a.customDays = custom.value;
+        if (custom.value !== '') {
+          a.days = Number(custom.value);
+          choices.forEach((c) => (c.querySelector('input')!.checked = false));
+        }
+        hint.textContent = validDays() ? '' : tr('days_hint');
+        redrawPreview(); refresh();
+      });
+      body = [h('div', { class: 'choices' }, ...choices, custom), hint];
+    } else if (step === 'reminder') {
+      const custom = h('input', { name: 'custom-time', type: 'time', 'aria-label': tr('days_custom'), value: a.customTime });
+      const choices = TIMES.map((time) => radio('reminder', time, !a.customTime && a.reminder === time, local(time), () => {
+        a.reminder = time; a.customTime = ''; custom.value = ''; refresh();
+      }));
+      custom.addEventListener('input', () => {
+        a.customTime = custom.value;
+        if (custom.value) { a.reminder = custom.value; choices.forEach((c) => (c.querySelector('input')!.checked = false)); }
+        refresh();
+      });
+      body = [h('div', { class: 'choices' }, ...choices), h('label', { class: 'field other-time' }, h('span', {}, tr('days_custom')), custom)];
+    } else {
+      body = [h('div', { class: 'choices swatches' }, ...COLORWAYS.map((c) =>
+        radio('colorway', c, a.colorway === c, h('span', {}, tr(`colorway_${c}` as MessageKey)), () => { a.colorway = c; redrawPreview(); })))];
+    }
+
+    nextBtn.addEventListener('click', () => {
+      if (!ready(step)) return;
+      if (step === 'colorway') void send(nextBtn, status);
+      else { at++; draw(); }
+    });
+    const back = at > 0 ? h('button', { class: 'btn secondary', type: 'button', 'data-action': 'back', onclick: () => { at--; draw(); } }, tr('wiz_back')) : null;
+
+    let stage = preview();
+    function redrawPreview() { const next = preview(); stage.replaceWith(next); stage = next; }
+    root.replaceChildren(
+      h('header', { class: 'topbar' }, h('span', { class: 'brand' }, tr('workshop')),
+        h('span', { class: 'wizard-dots', 'aria-hidden': 'true' }, ...STEPS.map((_, i) => h('i', { class: i <= at ? 'on' : '' })))),
+      stage,
+      h('section', { class: 'wizard-step panel form', 'data-step': step },
+        h('h1', { class: 'wizard-q' }, tr(`wiz_${step}_q` as MessageKey)),
+        ...body,
+        status,
+        h('div', { class: 'wizard-nav' }, back, nextBtn)),
+    );
+    refresh();
+  };
+
+  const send = async (btn: HTMLButtonElement, status: HTMLElement) => {
+    btn.disabled = true;
     status.textContent = '';
     try {
-      const created = await api.post<HabitView>('/api/habits', values());
+      const created = await api.post<HabitView>('/api/habits', {
+        step: a.step.trim(), days: a.days, reminder: a.reminder, colorway: a.colorway, kind: 'other', weekdays: EVERY_DAY,
+      });
       state.habits = [...state.habits, created];
       go(`rug/${created.id}`);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
       status.textContent = code === 'step_required' ? tr('err_step_required') : code === 'step_too_long' ? tr('err_step_too_long') : tr('err_generic');
-      update();
+      btn.disabled = false;
     }
   };
 
-  form.addEventListener('input', (e) => {
-    const t = e.target as HTMLInputElement;
-    if (t.name === 'days') custom.value = '';
-    if (t === custom && custom.value !== '') form.querySelectorAll<HTMLInputElement>('input[name="days"]').forEach((r) => (r.checked = false));
-    update();
-  });
-  form.addEventListener('change', () => update());
-  form.addEventListener('submit', (e) => { e.preventDefault(); void send(); });
-
-  root.replaceChildren(
-    h('header', { class: 'topbar' }, h('span', { class: 'brand' }, tr('workshop'))),
-    h('div', { class: 'heading' }, h('h1', {}, tr('new_title'))),
-    form,
-  );
-
-  update();
+  draw();
 }

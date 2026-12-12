@@ -123,3 +123,18 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 
 /* The "Start weaving" button stays in view at the bottom of the form. */
 .form > button[type="submit"] { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1; box-shadow: 0 6px 18px rgba(28, 35, 80, 0.18); }
+
+/* The new-rug wizard: the rug on top, one question below, Next / Back at the bottom. */
+.wizard-stage { display: flex; justify-content: center; align-items: flex-end; min-height: 220px; padding: 18px 24px 4px; }
+.wizard-preview { filter: drop-shadow(0 3px 6px rgba(28, 35, 80, 0.18)); }
+.wizard-step { flex: 1; gap: 16px; }
+.wizard-q { font-size: 23px; line-height: 1.35; margin: 0; color: var(--navy); }
+.wizard-nav { display: flex; gap: 10px; margin-top: auto; padding-top: 8px; }
+.wizard-nav .btn { flex: 1; }
+.wizard-nav .btn.secondary { flex: 0 0 34%; }
+.wizard-dots { display: inline-flex; gap: 6px; margin-inline-start: auto; }
+.wizard-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(28, 35, 80, 0.2); }
+.wizard-dots i.on { background: var(--madder); }
+.example { font-size: 14px; min-height: 38px; padding: 6px 14px; }
+.other-time { flex-direction: row; align-items: center; gap: 12px; }
+.other-time > span { font-weight: 500; }
