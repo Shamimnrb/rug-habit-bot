@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HabitView } from '../../shared/views';
 import { rugLayout, sceneOf } from '../../web/src/poster';
-import { loomScreen, renderLoom } from '../../web/src/screens/loom';
+import { loomScreen, preparedShares, renderLoom } from '../../web/src/screens/loom';
 import { parseRoute } from '../../web/src/router';
 import { animations, milestones } from '../../web/src/weave';
 import { art, celebration, frameFor } from '../../web/src/gallery';
@@ -23,6 +23,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 describe('the loom screen', () => {
   let order: string[];
   beforeEach(() => {
+    preparedShares.clear();
     order = [];
     vi.restoreAllMocks();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -144,7 +145,7 @@ describe('the loom screen', () => {
     expect(btn.textContent).toBe('Send my rug');
     btn.click();
     await flush(); await flush();
-    expect(posts).toEqual(['POST /api/habits/7/share']);
+    expect(posts).toEqual(['POST /api/events', 'POST /api/habits/7/share']);
     expect(shareMessage).toHaveBeenCalledWith('prep-1', expect.any(Function));
   });
 
@@ -152,12 +153,13 @@ describe('the loom screen', () => {
     const openTelegramLink = vi.fn();
     (globalThis as any).Telegram.WebApp.openTelegramLink = openTelegramLink;
     (globalThis as any).Telegram.WebApp.isVersionAtLeast = (v: string) => Number(v) <= 7;
-    globalThis.fetch = vi.fn() as any;
+    globalThis.fetch = vi.fn(async () => new Response(null, { status: 204 })) as any;
     const root = document.getElementById('app')!;
     renderLoom(root, habit({ status: 'finished', finishedAt: 5, today: 31, checkable: [], rows: habit().rows.map((r, i) => (i < 25 ? 'done' : 'gap')) as HabitView['rows'], woven: 25, gaps: 5, toGo: 0 }));
     root.querySelector<HTMLButtonElement>('[data-action="send-rug"]')!.click();
     await flush();
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    // Nothing is prepared on an older Telegram; only the tap is counted.
+    expect((globalThis.fetch as any).mock.calls.map((c: any) => String(c[0]))).toEqual(['/api/events']);
     expect(openTelegramLink.mock.calls[0][0]).toMatch(/^https:\/\/t\.me\/share\/url\?url=https%3A%2F%2Ft\.me%2FRajHabitBot/);
   });
 
@@ -275,7 +277,7 @@ describe('the loom screen', () => {
     expect(sent).toEqual([['POST', '/api/habits/7/share', 'image/jpeg', blob]]);
     root.querySelector<HTMLButtonElement>('[data-action="send-rug"]')!.click();
     await flush(); await flush();
-    expect(sent).toHaveLength(1);
+    expect(sent.filter((c) => c[1].endsWith('/share'))).toHaveLength(1);
     expect((globalThis as any).Telegram.WebApp.shareMessage).toHaveBeenCalledWith('prep-1', expect.any(Function));
   });
 
@@ -286,7 +288,7 @@ describe('the loom screen', () => {
     vi.spyOn(celebration, 'play').mockResolvedValue();
     vi.spyOn(art, 'load').mockResolvedValue(null);
     let n = 0;
-    globalThis.fetch = vi.fn(async () => (++n === 1 ? Response.json({ error: 'x' }, { status: 500 }) : Response.json({ id: 'prep-2' }))) as any;
+    globalThis.fetch = vi.fn(async (url: any) => String(url) === '/api/events' ? new Response(null, { status: 204 }) : (++n === 1 ? Response.json({ error: 'x' }, { status: 500 }) : Response.json({ id: 'prep-2' }))) as any;
     const root = document.getElementById('app')!;
     renderLoom(root, finishedHabit());
     await flush(); await flush(); await flush();
@@ -294,6 +296,36 @@ describe('the loom screen', () => {
     await flush(); await flush(); await flush();
     expect(n).toBe(2);
     expect((globalThis as any).Telegram.WebApp.shareMessage).toHaveBeenCalledWith('prep-2', expect.any(Function));
+  });
+
+  it('counts a share only when Send is tapped, not when the finished rug is looked at', async () => {
+    (globalThis as any).Telegram.WebApp.shareMessage = vi.fn();
+    (globalThis as any).Telegram.WebApp.isVersionAtLeast = () => true;
+    vi.spyOn(cards, 'make').mockResolvedValue(new Blob([new Uint8Array([1])], { type: 'image/jpeg' }));
+    vi.spyOn(celebration, 'play').mockResolvedValue();
+    vi.spyOn(art, 'load').mockResolvedValue(null);
+    const sent: [string, any][] = [];
+    globalThis.fetch = vi.fn(async (url: any, init: any = {}) => { sent.push([String(url), init.body]); return String(url) === '/api/events' ? new Response(null, { status: 204 }) : Response.json({ id: 'prep-1' }); }) as any;
+    const root = document.getElementById('app')!;
+    renderLoom(root, finishedHabit());
+    await flush(); await flush(); await flush();
+    expect(sent.filter(([u]) => u === '/api/events')).toHaveLength(0);
+    root.querySelector<HTMLButtonElement>('[data-action="send-rug"]')!.click();
+    await flush(); await flush();
+    expect(sent.filter(([u]) => u === '/api/events').map(([, b]) => JSON.parse(b))).toEqual([{ kind: 'share' }]);
+  });
+
+  it('prepares a finished rug only once while the app stays open, however often it is looked at', async () => {
+    (globalThis as any).Telegram.WebApp.shareMessage = vi.fn();
+    (globalThis as any).Telegram.WebApp.isVersionAtLeast = () => true;
+    vi.spyOn(cards, 'make').mockResolvedValue(new Blob([new Uint8Array([1])], { type: 'image/jpeg' }));
+    vi.spyOn(celebration, 'play').mockResolvedValue();
+    vi.spyOn(art, 'load').mockResolvedValue(null);
+    let shares = 0;
+    globalThis.fetch = vi.fn(async (url: any) => { if (String(url).endsWith('/share')) shares++; return Response.json({ id: 'prep-1' }); }) as any;
+    const root = document.getElementById('app')!;
+    for (let i = 0; i < 3; i++) { renderLoom(root, finishedHabit()); await flush(); await flush(); await flush(); }
+    expect(shares).toBe(1);
   });
 
   it('draws the share card as a JPEG', async () => {

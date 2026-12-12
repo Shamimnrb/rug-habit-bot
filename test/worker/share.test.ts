@@ -159,4 +159,15 @@ describe('sending my rug to a friend', () => {
     await call('POST', `/api/habits/${habit.id}/share`, 1, {});
     expect(calls.filter((c) => c.method === 'editMessageMedia')).toHaveLength(0);
   });
+
+  it('counts a share when the app says Send was tapped, not when a picture is merely prepared', async () => {
+    await env.DB.exec('DELETE FROM events;');
+    const habit = await makeHabit();
+    await call('POST', `/api/habits/${habit.id}/checkins`, 1, { day: 1 });
+    await call('POST', `/api/habits/${habit.id}/share`, 1, {});
+    const count = async () => (await env.DB.prepare("SELECT COUNT(*) n FROM events WHERE kind = 'share'").first<any>()).n;
+    expect(await count()).toBe(0);
+    expect((await call('POST', '/api/events', 1, { kind: 'share' })).status).toBe(204);
+    expect(await count()).toBe(1);
+  });
 });

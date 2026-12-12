@@ -29,6 +29,11 @@ const pencilIcon = () => {
   return s;
 };
 
+/** Share messages already prepared this session, per rug: a finished rug never changes, so it is uploaded once.
+ * Kept 10 minutes, after which Telegram may have let the prepared message go. */
+export const preparedShares = new Map<number, { id: Promise<string>; at: number }>();
+const PREPARED_FOR = 10 * 60 * 1000;
+
 const local = (s: string) => (lang() === 'fa' ? faDigits(s) : s);
 
 function replaceHabit(next: HabitView): void {
@@ -124,26 +129,31 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
       : await api.post<{ id: string }>(`/api/habits/${habit.id}/share`);
     return id;
   };
-  let prepared: Promise<string> | null = null;
-  if (habit.status === 'finished' && habit.woven >= 1 && canShareMessage()) {
-    prepared = prepareShare();
-    prepared.catch(() => {}); // a failure here is retried on the tap
-  }
+  const prepareOnce = (): Promise<string> => {
+    const kept = preparedShares.get(habit.id);
+    if (kept && Date.now() - kept.at < PREPARED_FOR) return kept.id;
+    const id = prepareShare();
+    preparedShares.set(habit.id, { id, at: Date.now() });
+    id.catch(() => preparedShares.delete(habit.id)); // a failure here is retried on the tap
+    return id;
+  };
+  if (habit.status === 'finished' && habit.woven >= 1 && canShareMessage()) prepareOnce().catch(() => {});
   const sendRug = async () => {
     const tg = webApp();
     if (tg && canShareMessage()) {
       busy(true);
       status.textContent = '';
+      void api.post('/api/events', { kind: 'share' }).catch(() => {}); // counted for the owner's dashboard
       try {
-        const id = await (prepared ?? Promise.reject()).catch(() => (prepared = prepareShare()));
+        const id = await prepareOnce().catch(() => prepareOnce());
         tg.shareMessage!(id, () => {});
       } catch {
-        prepared = null;
         status.textContent = tr('err_generic');
       }
       busy(false);
       return;
     }
+    void api.post('/api/events', { kind: 'share' }).catch(() => {});
     const link = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${BOT_USERNAME}?start=rug`)}&text=${encodeURIComponent(tr('share_text'))}`;
     tg?.openTelegramLink ? tg.openTelegramLink(link) : window.open(link, '_blank');
   };

@@ -95,10 +95,10 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   const picture = isPicture && method === 'POST' ? new Uint8Array(await request.arrayBuffer()) : null;
   const body = !isPicture && (method === 'POST' || method === 'PATCH') ? ((await request.json().catch(() => null)) as any) : null;
 
-  // Small moments the app reports for the owner's dashboard (only "tapped Invite a friend" for now).
+  // Small moments the app reports for the owner's dashboard: "tapped Invite a friend" and "tapped Send my rug".
   if (parts[0] === 'events' && parts.length === 1 && method === 'POST') {
-    if (body?.kind !== 'invite') return error(400, 'kind_invalid');
-    await db.addEvent(env.DB, user.id, 'invite', now);
+    if (body?.kind !== 'invite' && body?.kind !== 'share') return error(400, 'kind_invalid');
+    await db.addEvent(env.DB, user.id, body.kind, now);
     return new Response(null, { status: 204 });
   }
 
@@ -189,7 +189,6 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
         if (view.status !== 'finished') return error(409, 'not_finished');
       }
       const shareId = await prepareRugShare(env, user.id, view, user.lang, picture ?? undefined);
-      await db.addEvent(env.DB, user.id, 'share', now);
       return json({ id: shareId });
     }
     if (parts[2] === 'checkins' && parts.length === 4 && method === 'DELETE') {
