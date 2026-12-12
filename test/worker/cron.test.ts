@@ -285,7 +285,11 @@ describe('the clock', () => {
       }), env as any, ctx, now);
       await waitOnExecutionContext(ctx);
     };
-    const ids = async () => env.DB.prepare('SELECT reminder_msg_id r, lastcall_msg_id l FROM users WHERE id = 1').first<any>();
+    /** The reminder messages we remember for user 1 (the newest last), and the last call. */
+    const ids = async () => {
+      const u = await env.DB.prepare('SELECT reminder_msg_ids r, lastcall_msg_id l FROM users WHERE id = 1').first<any>();
+      return { r: u.r ? JSON.parse(u.r) : null, l: u.l };
+    };
     const deleted = () => calls.filter((c) => c.method === 'deleteMessage').map((c) => c.payload.message_id).sort();
 
     it("takes today's reminder and last call away once today's row is woven in the app", async () => {
@@ -294,10 +298,10 @@ describe('the clock', () => {
       await runCron(env as any, at('2026-12-05', 8));
       await runCron(env as any, at('2026-12-05', 23));
       const { r, l } = await ids();
-      expect(r).toBeTruthy();
+      expect(r).toHaveLength(1);
       expect(l).toBeTruthy();
       await weaveInApp(id, 1, at('2026-12-05', 23, 10));
-      expect(deleted()).toEqual([r, l].sort());
+      expect(deleted()).toEqual([...r, l].sort());
       expect(await ids()).toEqual({ r: null, l: null });
     });
 
@@ -307,7 +311,7 @@ describe('the clock', () => {
       await runCron(env as any, at('2026-12-05', 8));
       const { r } = await ids();
       await weaveInChat(id, 1, at('2026-12-05', 9));
-      expect(deleted()).toEqual([r]);
+      expect(deleted()).toEqual(r);
       expect((await ids()).r).toBeNull();
     });
 
@@ -320,7 +324,21 @@ describe('the clock', () => {
       await weaveInApp(a, 1, at('2026-12-05', 9));
       expect(deleted()).toEqual([]);
       await weaveInApp(b, 1, at('2026-12-05', 10));
-      expect(deleted()).toEqual([r]);
+      expect(deleted()).toEqual(r);
+    });
+
+    it('takes away the morning reminder too when an evening reminder came after it', async () => {
+      await user(1);
+      const a = await habit(1, { step: 'Read', start_date: '2026-12-05', reminder_min: 480 });
+      const b = await habit(1, { step: 'Walk', start_date: '2026-12-05', reminder_min: 21 * 60, next_reminder_at: at('2026-12-05', 21) });
+      await runCron(env as any, at('2026-12-05', 8));
+      await weaveInApp(a, 1, at('2026-12-05', 9));
+      await runCron(env as any, at('2026-12-05', 21));
+      const { r } = await ids();
+      expect(r).toHaveLength(2);
+      await weaveInApp(b, 1, at('2026-12-05', 21, 5));
+      expect(deleted()).toEqual([...r].sort());
+      expect((await ids()).r).toBeNull();
     });
 
     it('remembers the finished message so the share card can replace its picture', async () => {

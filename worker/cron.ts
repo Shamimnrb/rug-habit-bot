@@ -72,19 +72,18 @@ export async function maybeFinish(env: Env, habit: HabitView, now: number): Prom
 /** Once no row is left open today, today's reminder and last call have done their job: take them out of the chat. */
 export async function tidyReminders(env: Env, userId: number, now: number): Promise<void> {
   const user = await db.getUser(env.DB, userId);
-  if (!user || (!user.reminder_msg_id && !user.lastcall_msg_id)) return;
+  const reminders = user ? db.reminderMsgIds(user) : [];
+  if (!user || (!reminders.length && !user.lastcall_msg_id)) return;
   for (const h of await db.listHabits(env.DB, userId)) {
     if (h.status !== 'weaving') continue;
     const v = await habitView(env, h.id, user.tz, now);
     if (v && openItems(v).some((i) => !i.yesterday)) return;
   }
   const api = getApi(env);
-  for (const which of ['reminder_msg_id', 'lastcall_msg_id'] as const) {
-    const msgId = user[which];
-    if (!msgId) continue;
-    await db.setUserMsg(env.DB, userId, which, null);
-    await api.deleteMessage(userId, msgId).catch(() => {}); // already gone, or older than 48 hours: leave it
-  }
+  if (reminders.length) await db.clearReminderMsgs(env.DB, userId);
+  if (user.lastcall_msg_id) await db.setLastCallMsg(env.DB, userId, null);
+  // Already gone, or older than 48 hours (Telegram refuses): leave it.
+  for (const msgId of [...reminders, user.lastcall_msg_id ?? 0].filter(Boolean)) await api.deleteMessage(userId, msgId).catch(() => {});
 }
 
 afterWoven.hooks.push((env, _userId, habit, now) => maybeFinish(env, habit, now).then(() => undefined));
@@ -110,7 +109,7 @@ async function sendReminders(env: Env, now: number): Promise<number> {
     const text = steps.length === 1 ? t(user.lang, 'reminder', { step: steps[0] }) : t(user.lang, 'reminder_many', { steps: steps.map((s) => `• ${s}`).join('\n') });
     const ok = await forUser(env, userId, now, async () => {
       const msg = await getApi(env).sendMessage(userId, text, { reply_markup: reminderKeyboard(env, user.lang, items) });
-      await db.setUserMsg(env.DB, userId, 'reminder_msg_id', msg.message_id);
+      await db.addReminderMsg(env.DB, userId, msg.message_id);
     });
     if (ok) sent++;
   }
@@ -131,7 +130,7 @@ async function sendLastCalls(env: Env, now: number): Promise<number> {
     if (!items.length) continue;
     const ok = await forUser(env, user.id, now, async () => {
       const msg = await getApi(env).sendMessage(user.id, t(user.lang, 'last_call'), { reply_markup: reminderKeyboard(env, user.lang, items) });
-      await db.setUserMsg(env.DB, user.id, 'lastcall_msg_id', msg.message_id);
+      await db.setLastCallMsg(env.DB, user.id, msg.message_id);
     });
     if (ok) sent++;
   }

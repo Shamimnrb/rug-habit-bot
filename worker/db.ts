@@ -14,7 +14,8 @@ export interface User {
   invite_code: string | null;
   invited_by: number | null;
   nudged_at?: number | null;
-  reminder_msg_id?: number | null;
+  /** JSON list of the reminder messages still in the chat, newest last. */
+  reminder_msg_ids?: string | null;
   lastcall_msg_id?: number | null;
 }
 
@@ -208,9 +209,24 @@ export async function markNudged(db: D1Database, id: number, now: number): Promi
   await db.prepare('UPDATE users SET nudged_at = ? WHERE id = ?').bind(now, id).run();
 }
 
-/** Remember (or forget, with null) the reminder or last-call message now in someone's chat. */
-export async function setUserMsg(db: D1Database, id: number, which: 'reminder_msg_id' | 'lastcall_msg_id', msgId: number | null): Promise<void> {
-  await db.prepare(`UPDATE users SET ${which} = ? WHERE id = ?`).bind(msgId, id).run();
+/** Remember (or forget, with null) the last-call message now in someone's chat. */
+export async function setLastCallMsg(db: D1Database, id: number, msgId: number | null): Promise<void> {
+  await db.prepare('UPDATE users SET lastcall_msg_id = ? WHERE id = ?').bind(msgId, id).run();
+}
+
+export const reminderMsgIds = (u: Pick<User, 'reminder_msg_ids'>): number[] => {
+  try { const v = JSON.parse(u.reminder_msg_ids ?? '[]'); return Array.isArray(v) ? v.filter((x) => Number.isInteger(x)) : []; } catch { return []; }
+};
+
+/** Add a reminder to the ones still in someone's chat (only the newest 5 are kept: older ones Telegram won't delete anyway). */
+export async function addReminderMsg(db: D1Database, id: number, msgId: number): Promise<void> {
+  const u = await db.prepare('SELECT reminder_msg_ids FROM users WHERE id = ?').bind(id).first<Pick<User, 'reminder_msg_ids'>>();
+  const list = [...(u ? reminderMsgIds(u) : []), msgId].slice(-5);
+  await db.prepare('UPDATE users SET reminder_msg_ids = ? WHERE id = ?').bind(JSON.stringify(list), id).run();
+}
+
+export async function clearReminderMsgs(db: D1Database, id: number): Promise<void> {
+  await db.prepare('UPDATE users SET reminder_msg_ids = NULL WHERE id = ?').bind(id).run();
 }
 
 export async function setFinishedMsg(db: D1Database, habitId: number, msgId: number): Promise<void> {
