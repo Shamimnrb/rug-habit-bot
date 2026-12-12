@@ -60,6 +60,9 @@ The owner wants every edit we found, and growth goals set one after another.
   - When a row is woven, the day's reminder message becomes that row's picture (edited in place) instead of a new
     message, so each day leaves one message, not two or three.
   - The 23:00 last call is deleted once the row is woven.
+  - Every rug picture in the chat has the same size (the owner's request): one fixed canvas for all rugs; the rug keeps
+    its true proportions (rows × row height) and the loom and scene sit centred in the fixed frame. Today the height
+    follows the rug's length (7-day rugs make short pictures, 30-day ones tall), which makes the chat look untidy.
   - The finished-rug message uses the share card's look (the app uploads its card when the rug finishes), so the rug
     looks the same in the app, the chat and when sent to friends; the plain picture stays as a fallback.
 
