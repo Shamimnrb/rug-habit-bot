@@ -64,10 +64,26 @@ describe('bot', () => {
     await send(update({ message: { message_id: 1, date: 0, chat: { id: 7, type: 'private' }, from: from(7, 'fa'), text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }] } }));
     const msg = calls.find((c) => c.method === 'sendMessage')!;
     expect(msg.payload.text).toBe(MESSAGES.fa.welcome);
-    expect(msg.payload.text).toContain('۱.'); // the four steps, numbered
-    expect(msg.payload.text).toContain('۴.');
-    expect(JSON.stringify(msg.payload.reply_markup)).toContain('web_app');
     expect((await env.DB.prepare('SELECT lang FROM users WHERE id = 7').first<any>()).lang).toBe('fa');
+  });
+
+  it('welcomes a newcomer with one warm line and one button that starts their first rug', async () => {
+    await send(update({ message: { message_id: 1, date: 0, chat: { id: 7, type: 'private' }, from: from(7, 'fa'), text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }] } }));
+    const msg = calls.find((c) => c.method === 'sendMessage')!;
+    expect(msg.payload.text).not.toContain('۱.'); // no instruction list any more
+    const buttons = msg.payload.reply_markup.inline_keyboard.flat();
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].text).toBe(MESSAGES.fa.start_first_rug);
+    expect(buttons[0].web_app.url).toMatch(/#\/new$/);
+  });
+
+  it('opens My rugs on /start for someone who already has a rug', async () => {
+    await makeHabit(1);
+    calls = [];
+    await send(update({ message: { message_id: 1, date: 0, chat: { id: 1, type: 'private' }, from: from(1), text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }] } }));
+    const buttons = calls.find((c) => c.method === 'sendMessage')!.payload.reply_markup.inline_keyboard.flat();
+    expect(buttons.map((b: any) => b.text)).toEqual([MESSAGES.en.open_rugs]);
+    expect(buttons[0].web_app.url).toMatch(/#\/rugs$/);
   });
 
   it('cheers the halfway row in the chat picture too, in both languages', () => {

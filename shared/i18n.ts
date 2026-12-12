@@ -2,7 +2,8 @@
 import type { Lang } from './types';
 
 const en = {
-  welcome: 'Show up every day, weave something special. 🧶\nEach habit becomes a rug, and each day you do it, one row is woven.\n\nHow it works:\n1. Tap “Open my rugs” below.\n2. Start a new rug.\n3. Name a small step and choose how many rows: each row is one day.\n4. Do it every day and mark it done. Your rug grows row by row.',
+  welcome: 'Hi! Here every habit becomes a rug, and each day you do it, you weave one row. 🧶',
+  start_first_rug: 'Start your first rug',
   open_rugs: 'Open my rugs',
   open_rug: 'Open my rug',
   send_rug: 'Send my rug',
@@ -97,7 +98,8 @@ const en = {
 };
 
 const fa: Record<keyof typeof en, string> = {
-  welcome: 'هر روز بیا، چیزی ویژه بباف. 🧶\nهر عادت یک قالی می‌شود و هر روزی که انجامش بدهی، یک رج بافته می‌شود.\n\nچطور کار می‌کند:\n۱. «قالی‌هایم را باز کن» را بزن.\n۲. یک قالی تازه شروع کن.\n۳. یک قدمِ کوچک بنویس و تعداد رج‌ها را انتخاب کن: هر رج یک روز است.\n۴. هر روز انجامش بده و تیکش را بزن. قالی‌ات رج به رج بزرگ می‌شود.',
+  welcome: 'سلام! اینجا هر عادت یک قالی می‌شود و هر روزی که انجامش بدهی، یک رج می‌بافی. 🧶',
+  start_first_rug: 'اولین قالی‌ات را شروع کن',
   open_rugs: 'قالی‌هایم را باز کن',
   open_rug: 'قالی‌ام را باز کن',
   send_rug: 'قالی‌ام را بفرست',

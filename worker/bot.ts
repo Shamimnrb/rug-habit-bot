@@ -81,7 +81,10 @@ function createBot(env: Env, now: number): Bot {
       await rescheduleUser(env.DB, ctx.from!.id, now);
     }
     const lang = await langOf(ctx);
-    await ctx.reply(t(lang, 'welcome'), { reply_markup: new InlineKeyboard().webApp(t(lang, 'open_rugs'), appLink(env, 'rugs')) });
+    // A newcomer gets one button that starts their first rug; someone with rugs goes to them.
+    const hasRug = (await db.listHabits(env.DB, ctx.from!.id)).length > 0;
+    const button = hasRug ? new InlineKeyboard().webApp(t(lang, 'open_rugs'), appLink(env, 'rugs')) : new InlineKeyboard().webApp(t(lang, 'start_first_rug'), appLink(env, 'new'));
+    await ctx.reply(t(lang, 'welcome'), { reply_markup: button });
     await ctx.api.setChatMenuButton({ chat_id: ctx.chat.id, menu_button: { type: 'web_app', text: t(lang, 'open_rugs'), web_app: { url: appLink(env, 'rugs') } } });
   });
 
