@@ -1,7 +1,7 @@
 // The Worker's front door: every event Cloudflare wakes us for arrives here.
 import { checkinHooks, handleApi } from './api';
 import { afterWoven, handleSetup, handleTelegram, sendRowPicture } from './bot';
-import { runCron } from './cron';
+import { announceFinished, runCron } from './cron';
 import * as db from './db';
 import appPage from '../web/dist/app.html';
 import frame1 from '../web/art/frame-1.webp';
@@ -16,7 +16,9 @@ const ART: Record<string, ArrayBuffer> = { '/art/frame-1.webp': frame1, '/art/fr
 checkinHooks.onWoven.push(async (env, userId, habit, day, now) => {
   const lang = (await db.getUser(env.DB, userId))?.lang ?? 'en';
   await sendRowPicture(env, userId, habit, day, lang);
-  await afterWoven.run(env, userId, habit, now);
+  // The API already finished the rug if this was its last row; the chat hears about it after the row.
+  if (habit.status === 'finished') await announceFinished(env, habit.id, now);
+  else await afterWoven.run(env, userId, habit, now);
 });
 
 export default {

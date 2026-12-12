@@ -4,6 +4,8 @@ import '../../worker/index';
 import * as db from '../../worker/db';
 import { runCron } from '../../worker/cron';
 import { handleTelegram } from '../../worker/bot';
+import { handleApi } from '../../worker/api';
+import { signInitData, TOKEN } from './helpers';
 import { telegramTestHooks } from '../../worker/telegram';
 import { zonedTimeToUtc } from '../../shared/time';
 import { MESSAGES } from '../../shared/i18n';
@@ -168,6 +170,25 @@ describe('the clock', () => {
     expect((await runCron(env as any, at('2026-12-08', 12))).finished).toBe(2);
     expect((await runCron(env as any, at('2026-12-08', 12, 1))).finished).toBe(1);
     expect(calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(3);
+  });
+
+  it('answers the app with the finished rug when its last row is woven there, so the gallery opens at once', async () => {
+    await user(1);
+    const id = await habit(1, { days: 7, start_date: '2026-11-29', finish_at: at('2026-12-06', 12) });
+    for (let d = 1; d <= 6; d++) await db.addCheckin(env.DB, id, d, at('2026-12-01', 9), 'app');
+    const now = at('2026-12-05', 20);
+    const ctx = createExecutionContext();
+    const req = new Request(`https://rug.example/api/habits/${id}/checkins`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Telegram-Init-Data': await signInitData({ id: 1 }, TOKEN, Math.floor(now / 1000)) },
+      body: JSON.stringify({ day: 7 }),
+    });
+    const res = await handleApi(req, env as any, ctx, now);
+    await waitOnExecutionContext(ctx);
+    const body = await res.json() as any;
+    expect(body.habit.status).toBe('finished');
+    // The chat still gets the row, then the finished rug, each once.
+    expect(calls.filter((c) => c.method === 'sendPhoto').map((c) => c.payload.caption)).toEqual([`<b>Read 10 pages</b>\nRow 7 of 7 woven.`, `<b>Read 10 pages</b>\n7 of 7 rows woven. Here's your rug.`]);
   });
 
   it('finishes a rug right away when its last row is woven from the chat', async () => {

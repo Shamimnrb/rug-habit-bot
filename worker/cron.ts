@@ -2,7 +2,7 @@
 // Three jobs: send reminders, send the 23:00 last call, and finish rugs whose days are over.
 import { GrammyError } from 'grammy';
 import { t } from '../shared/i18n';
-import { habitView } from './api';
+import { habitView, isComplete } from './api';
 import { afterWoven, reminderKeyboard, sendRugPicture } from './bot';
 import { tellOwnerRugFinished } from './admin';
 import * as db from './db';
@@ -43,18 +43,26 @@ export async function finishRug(env: Env, habitId: number, now: number): Promise
   const row = await db.getHabit(env.DB, habitId);
   const user = row && (await db.getUser(env.DB, row.user_id));
   if (!row || !user || !(await db.finishHabit(env.DB, habitId, now))) return false;
+  await announceFinished(env, habitId, now);
+  return true;
+}
+
+/** Send a just-finished rug to its weaver, and tell the owner. */
+export async function announceFinished(env: Env, habitId: number, now: number): Promise<void> {
+  const row = await db.getHabit(env.DB, habitId);
+  const user = row && (await db.getUser(env.DB, row.user_id));
+  if (!row || !user) return;
   const view = (await habitView(env, habitId, user.tz, now))!;
   if (!user.blocked) {
     await forUser(env, user.id, now, () =>
       sendRugPicture(env, user.id, view, t(user.lang, 'finished', { woven: view.woven, days: view.days }), user.lang).then(() => {}));
   }
   await tellOwnerRugFinished(env, row, view.woven).catch(() => {});
-  return true;
 }
 
 /** After a row is woven: if no row is left open or to come, the rug is done now (no need to wait for noon). */
 export async function maybeFinish(env: Env, habit: HabitView, now: number): Promise<boolean> {
-  if (habit.status !== 'weaving' || habit.rows.some((r) => r === 'open' || r === 'future')) return false;
+  if (!isComplete(habit)) return false;
   return finishRug(env, habit.id, now);
 }
 

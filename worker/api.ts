@@ -48,6 +48,11 @@ export async function setCheckin(env: Env, userId: number, habitId: number, day:
   return { ok: true, habit: (await habitView(env, habitId, user.tz, now))!, newlyWoven, pictureMsgId };
 }
 
+/** Every row is woven or missed: nothing open today and nothing still to come. */
+export function isComplete(h: HabitView): boolean {
+  return h.status === 'weaving' && !h.rows.some((r) => r === 'open' || r === 'future');
+}
+
 type Parsed<T> = { ok: true; v: T } | { ok: false; code: string };
 
 function parseStep(v: unknown): Parsed<string> {
@@ -168,8 +173,12 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
     if (parts[2] === 'checkins' && parts.length === 3 && method === 'POST') {
       const r = await setCheckin(env, user.id, id, Number(body?.day), true, now, body?.source === 'reminder' ? 'reminder' : 'app');
       if (!r.ok) return error(r.status, r.code);
-      if (r.newlyWoven) for (const hook of checkinHooks.onWoven) ctx.waitUntil(hook(env, user.id, r.habit, Number(body?.day), now).catch((e) => console.error('after-weave failed', e)));
-      return json({ habit: r.habit, newlyWoven: r.newlyWoven });
+      let habit = r.habit;
+      // The last row finishes the rug before we answer, so the app opens the gallery straight away.
+      // (The chat messages about it are sent by the hooks below.)
+      if (r.newlyWoven && isComplete(habit) && (await db.finishHabit(env.DB, id, now))) habit = (await habitView(env, id, user.tz, now))!;
+      if (r.newlyWoven) for (const hook of checkinHooks.onWoven) ctx.waitUntil(hook(env, user.id, habit, Number(body?.day), now).catch((e) => console.error('after-weave failed', e)));
+      return json({ habit, newlyWoven: r.newlyWoven });
     }
     if (parts[2] === 'share' && parts.length === 3 && method === 'POST') {
       const view = (await habitView(env, id, user.tz, now))!;
