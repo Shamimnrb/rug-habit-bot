@@ -109,6 +109,8 @@ export async function insertHabit(db: D1Database, h: NewHabit): Promise<number> 
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
     .bind(h.user_id, h.step, h.days, h.start_date, h.reminder_min, h.colorway, h.kind, h.next_reminder_at, h.finish_at, h.created_at, scene, h.schedule ?? '')
     .first<{ id: number }>();
+  // Someone with a rug is never invited to start one.
+  await db.prepare('UPDATE users SET nudged_at = COALESCE(nudged_at, 0) WHERE id = ?').bind(h.user_id).run();
   return r!.id;
 }
 
@@ -194,7 +196,7 @@ export async function dueFinishes(db: D1Database, now: number, limit = 200): Pro
 }
 
 /** People who joined at least `joinedBefore` ago, never made a rug (deleted ones count), and were never invited. Oldest first. */
-export async function dueNudges(db: D1Database, joinedBefore: number, limit = 200): Promise<User[]> {
+export async function dueNudges(db: D1Database, joinedBefore: number, limit = 50): Promise<User[]> {
   const r = await db
     .prepare(`SELECT * FROM users u WHERE nudged_at IS NULL AND created_at <= ? AND NOT EXISTS (SELECT 1 FROM habits h WHERE h.user_id = u.id) ORDER BY created_at LIMIT ?`)
     .bind(joinedBefore, limit)

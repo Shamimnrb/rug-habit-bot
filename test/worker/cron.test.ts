@@ -252,6 +252,14 @@ describe('the clock', () => {
       expect((await env.DB.prepare('SELECT nudged_at FROM users WHERE id = 1').first<any>()).nudged_at).not.toBeNull();
     });
 
+    it('marks someone as done with invitations the moment they make a rug, so the minute scan never reads them again', async () => {
+      await joined(1, at('2026-12-01', 9));
+      await habit(1);
+      expect((await env.DB.prepare('SELECT nudged_at FROM users WHERE id = 1').first<any>()).nudged_at).toBe(0);
+      const plan = (await env.DB.prepare('EXPLAIN QUERY PLAN SELECT * FROM users u WHERE nudged_at IS NULL AND created_at <= ? ORDER BY created_at LIMIT 50').bind(0).all<any>()).results;
+      expect(JSON.stringify(plan)).toContain('users_nudge');
+    });
+
     it('invites at most twenty a minute, the rest the next minute', async () => {
       for (let id = 1; id <= 25; id++) await joined(id, at('2026-12-01', 9));
       expect((await runCron(env as any, at('2026-12-05', 11))).nudged).toBe(20);
