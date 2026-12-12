@@ -85,7 +85,7 @@ export function drawShareCard(g: CanvasRenderingContext2D, r: RugLike, lang: Lan
   credit(g, lang);
 }
 
-/** Draws the card once the fonts are ready and returns it as a PNG, or null where a canvas can't be made. */
+/** Draws the card once the fonts are ready and returns it as a JPEG (an eighth of the PNG's size, so it uploads fast on a phone), or null where a canvas can't be made. */
 export async function makeShareCard(r: RugLike, lang: Lang): Promise<Blob | null> {
   const c = document.createElement('canvas');
   c.width = CARD_W; c.height = CARD_H;
@@ -93,7 +93,7 @@ export async function makeShareCard(r: RugLike, lang: Lang): Promise<Blob | null
   if (!g) return null;
   try { await Promise.all([document.fonts?.load('150px Lalezar', 'رج'), document.fonts?.load('500 27px Vazirmatn', 'رج')]); } catch { /* draw with what we have */ }
   drawShareCard(g, r, lang);
-  return new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/png'));
+  return new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/jpeg', 0.9));
 }
 
 /** Kept on an object so tests can replace it. */

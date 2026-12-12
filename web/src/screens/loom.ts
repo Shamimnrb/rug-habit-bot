@@ -114,19 +114,31 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   }
 
   // Send my rug: newer Telegram shares the rug picture itself; older Telegram shares a link to the bot.
+  // The picture is prepared as soon as a finished rug opens, so the tap opens Telegram's chat picker at once.
+  const canShareMessage = () => { const tg = webApp(); return !!(tg?.shareMessage && tg.isVersionAtLeast?.('8.0')); };
+  const prepareShare = async (): Promise<string> => {
+    // The app draws the share card itself (fonts, gold, soft shadows); without a canvas the Worker paints a plain one.
+    const card = await cards.make(habit, lang()).catch(() => null);
+    const { id } = card
+      ? await api.upload<{ id: string }>(`/api/habits/${habit.id}/share`, card)
+      : await api.post<{ id: string }>(`/api/habits/${habit.id}/share`);
+    return id;
+  };
+  let prepared: Promise<string> | null = null;
+  if (habit.status === 'finished' && habit.woven >= 1 && canShareMessage()) {
+    prepared = prepareShare();
+    prepared.catch(() => {}); // a failure here is retried on the tap
+  }
   const sendRug = async () => {
     const tg = webApp();
-    if (tg?.shareMessage && tg.isVersionAtLeast?.('8.0')) {
+    if (tg && canShareMessage()) {
       busy(true);
       status.textContent = '';
       try {
-        // The app draws the share card itself (fonts, gold, soft shadows); without a canvas the Worker paints a plain one.
-        const card = await cards.make(habit, lang()).catch(() => null);
-        const { id } = card
-          ? await api.upload<{ id: string }>(`/api/habits/${habit.id}/share`, card)
-          : await api.post<{ id: string }>(`/api/habits/${habit.id}/share`);
-        tg.shareMessage(id, () => {});
+        const id = await (prepared ?? Promise.reject()).catch(() => (prepared = prepareShare()));
+        tg.shareMessage!(id, () => {});
       } catch {
+        prepared = null;
         status.textContent = tr('err_generic');
       }
       busy(false);

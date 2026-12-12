@@ -9,18 +9,34 @@ import { escapeHtml, rugPng } from './picture';
 import { getApi } from './telegram';
 import type { HabitView } from './views';
 
-/** The app's share card: a PNG of exactly 1080×1350 and at most 3 MB. Anything else is refused. */
+/** The app's share card: a PNG or JPEG of exactly 1080×1350 and at most 3 MB. Anything else is refused. */
 export const CARD = { w: 1080, h: 1350, maxBytes: 3 * 1024 * 1024 };
-export function isShareCard(b: Uint8Array): boolean {
-  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  if (b.length < 33 || b.length > CARD.maxBytes || sig.some((v, i) => b[i] !== v)) return false;
+
+/** Width and height from a PNG header or a JPEG frame header, or null when it is neither. */
+function imageSize(b: Uint8Array): { w: number; h: number } | null {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  return v.getUint32(16) === CARD.w && v.getUint32(20) === CARD.h;
+  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (b.length >= 33 && png.every((x, i) => b[i] === x)) return { w: v.getUint32(16), h: v.getUint32(20) };
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
+  // JPEG: walk the segments to the frame header (SOF0–SOF15, except DHT/JPG/DAC), which holds the size.
+  for (let i = 2; i + 9 <= b.length;) {
+    if (b[i] !== 0xff) return null;
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: v.getUint16(i + 5), w: v.getUint16(i + 7) };
+    i += 2 + v.getUint16(i + 2);
+  }
+  return null;
+}
+
+export function isShareCard(b: Uint8Array): boolean {
+  if (b.length > CARD.maxBytes) return false;
+  const size = imageSize(b);
+  return !!size && size.w === CARD.w && size.h === CARD.h;
 }
 
 export async function prepareRugShare(env: Env, userId: number, habit: HabitView, lang: Lang, card?: Uint8Array): Promise<string> {
   const api = getApi(env);
-  const sent = await api.sendPhoto(userId, new InputFile(card ?? (await rugPng(habit)), `rug-${habit.id}.png`), { disable_notification: true });
+  const sent = await api.sendPhoto(userId, new InputFile(card ?? (await rugPng(habit)), `rug-${habit.id}.${card && card[0] === 0xff ? 'jpg' : 'png'}`), { disable_notification: true });
   await api.deleteMessage(userId, sent.message_id).catch(() => {});
   const biggest = sent.photo[sent.photo.length - 1];
   const key = habit.status === 'finished' ? 'share_caption_done' : 'share_caption';

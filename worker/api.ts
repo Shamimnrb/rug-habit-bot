@@ -90,7 +90,8 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
   const method = request.method;
   // A share card arrives as a picture; everything else as JSON.
-  const isPicture = request.headers.get('content-type')?.startsWith('image/png') ?? false;
+  const type = request.headers.get('content-type') ?? '';
+  const isPicture = type.startsWith('image/png') || type.startsWith('image/jpeg');
   const picture = isPicture && method === 'POST' ? new Uint8Array(await request.arrayBuffer()) : null;
   const body = !isPicture && (method === 'POST' || method === 'PATCH') ? ((await request.json().catch(() => null)) as any) : null;
 

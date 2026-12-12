@@ -13,8 +13,9 @@ async function call(method: string, path: string, userId = 1, body?: unknown) {
   const auth = await signInitData({ id: userId }, TOKEN, Math.floor(NOW / 1000));
   const ctx = createExecutionContext();
   const png = body instanceof Uint8Array;
+  const type = png ? (body[0] === 0xff ? 'image/jpeg' : 'image/png') : 'application/json';
   const res = await handleApi(new Request(`https://rug.example${path}`, {
-    method, headers: { 'X-Telegram-Init-Data': auth, 'content-type': png ? 'image/png' : 'application/json' },
+    method, headers: { 'X-Telegram-Init-Data': auth, 'content-type': type },
     body: (body === undefined ? undefined : png ? body : JSON.stringify(body)) as any,
   }), env as any, ctx, NOW);
   await waitOnExecutionContext(ctx);
@@ -78,6 +79,29 @@ describe('sending my rug to a friend', () => {
     new DataView(b.buffer).setUint32(16, width); new DataView(b.buffer).setUint32(20, height);
     return b;
   }
+
+  /** The start of a JPEG: its start marker and a frame header (SOF0 or SOF2) with its height and width. */
+  function jpegOf(width: number, height: number, sof = 0xc0): Uint8Array {
+    const b = new Uint8Array(4 + 2 + 18 + 2 + 64);
+    b.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]); // SOI + a 16-byte JFIF APP0
+    const o = 20;
+    b.set([0xff, sof, 0x00, 0x11, 0x08], o);
+    new DataView(b.buffer).setUint16(o + 5, height); new DataView(b.buffer).setUint16(o + 7, width);
+    return b;
+  }
+
+  it('takes the card as a JPEG too, which is eight times lighter to upload than the PNG', async () => {
+    const habit = await finishedRug();
+    for (const card of [jpegOf(1080, 1350), jpegOf(1080, 1350, 0xc2)]) {
+      calls = [];
+      expect((await call('POST', `/api/habits/${habit.id}/share`, 1, card)).status).toBe(200);
+      const file = calls.find((c) => c.method === 'sendPhoto')!.payload.photo;
+      expect(Array.from(new Uint8Array(await new Response((file as any).fileData).arrayBuffer()))).toEqual(Array.from(card));
+    }
+    const bad = await call('POST', `/api/habits/${habit.id}/share`, 1, jpegOf(1080, 1080));
+    expect(bad.status).toBe(400);
+    expect((await bad.json<any>()).error).toBe('image_invalid');
+  });
 
   async function finishedRug() {
     const habit = await makeHabit();

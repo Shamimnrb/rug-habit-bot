@@ -5,7 +5,7 @@ import { loomScreen, renderLoom } from '../../web/src/screens/loom';
 import { parseRoute } from '../../web/src/router';
 import { animations, milestones } from '../../web/src/weave';
 import { art, celebration, frameFor } from '../../web/src/gallery';
-import { cards } from '../../web/src/shareCard';
+import { cards, makeShareCard } from '../../web/src/shareCard';
 import { applyLang } from '../../web/src/lang';
 import { state } from '../../web/src/main';
 import { MESSAGES } from '../../shared/i18n';
@@ -258,20 +258,50 @@ describe('the loom screen', () => {
     expect(document.querySelector('.celebrate-msg')).toBeNull();
   });
 
-  it('sends the share card picture the app drew, as a PNG', async () => {
+  const finishedHabit = () => habit({ status: 'finished', finishedAt: 5, today: 30, todayRow: 0, yesterdayRow: 0, checkable: [], rows: habit().rows.map((r, i) => (i < 25 ? 'done' : 'gap')) as HabitView['rows'], woven: 25, gaps: 5, toGo: 0 });
+
+  it('prepares the share card as soon as a finished rug opens, so tapping Send opens the chat picker at once', async () => {
     (globalThis as any).Telegram.WebApp.shareMessage = vi.fn();
     (globalThis as any).Telegram.WebApp.isVersionAtLeast = () => true;
-    const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+    const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
     vi.spyOn(cards, 'make').mockResolvedValue(blob);
     vi.spyOn(celebration, 'play').mockResolvedValue();
     vi.spyOn(art, 'load').mockResolvedValue(null);
     const sent: any[] = [];
     globalThis.fetch = vi.fn(async (url: any, init: any = {}) => { sent.push([init.method, String(url), init.headers['Content-Type'], init.body]); return Response.json({ id: 'prep-1' }); }) as any;
     const root = document.getElementById('app')!;
-    renderLoom(root, habit({ status: 'finished', finishedAt: 5, today: 30, todayRow: 0, yesterdayRow: 0, checkable: [], rows: habit().rows.map((r, i) => (i < 25 ? 'done' : 'gap')) as HabitView['rows'], woven: 25, gaps: 5, toGo: 0 }));
-    root.querySelector<HTMLButtonElement>('[data-action="send-rug"]')!.click();
+    renderLoom(root, finishedHabit());
     await flush(); await flush(); await flush();
-    expect(sent).toEqual([['POST', '/api/habits/7/share', 'image/png', blob]]);
+    expect(sent).toEqual([['POST', '/api/habits/7/share', 'image/jpeg', blob]]);
+    root.querySelector<HTMLButtonElement>('[data-action="send-rug"]')!.click();
+    await flush(); await flush();
+    expect(sent).toHaveLength(1);
     expect((globalThis as any).Telegram.WebApp.shareMessage).toHaveBeenCalledWith('prep-1', expect.any(Function));
   });
+
+  it('prepares again on the tap when the early preparing failed', async () => {
+    (globalThis as any).Telegram.WebApp.shareMessage = vi.fn();
+    (globalThis as any).Telegram.WebApp.isVersionAtLeast = () => true;
+    vi.spyOn(cards, 'make').mockResolvedValue(new Blob([new Uint8Array([1])], { type: 'image/jpeg' }));
+    vi.spyOn(celebration, 'play').mockResolvedValue();
+    vi.spyOn(art, 'load').mockResolvedValue(null);
+    let n = 0;
+    globalThis.fetch = vi.fn(async () => (++n === 1 ? Response.json({ error: 'x' }, { status: 500 }) : Response.json({ id: 'prep-2' }))) as any;
+    const root = document.getElementById('app')!;
+    renderLoom(root, finishedHabit());
+    await flush(); await flush(); await flush();
+    root.querySelector<HTMLButtonElement>('[data-action="send-rug"]')!.click();
+    await flush(); await flush(); await flush();
+    expect(n).toBe(2);
+    expect((globalThis as any).Telegram.WebApp.shareMessage).toHaveBeenCalledWith('prep-2', expect.any(Function));
+  });
+
+  it('draws the share card as a JPEG', async () => {
+    const ctx = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as any);
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: any) { cb(new Blob([])); });
+    await makeShareCard(finishedHabit(), 'en');
+    expect(toBlob.mock.calls[0].slice(1)).toEqual(['image/jpeg', 0.9]);
+  });
+
 });
