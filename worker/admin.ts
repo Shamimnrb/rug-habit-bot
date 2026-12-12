@@ -14,7 +14,7 @@ export interface AdminStats {
   totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number };
   /** People counts: made at least one rug / never did / wove in the last 3 days / have a rug on the loom but no row in 3 days / opened the app today /
    *  brought in someone who joined / ever pressed Invite. */
-  signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number };
+  signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number; wove1: number; rows3: number; finishedRug: number };
   days: { date: string; newUsers: number; rows: number; active: number }[];
 }
 
@@ -29,7 +29,7 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
   const users = (await env.DB.prepare('SELECT id, created_at, invited_by FROM users ORDER BY created_at, id').all<any>()).results.filter((u) => !isAdmin(env, u.id));
   const allHabits = (await env.DB.prepare('SELECT user_id, status, deleted FROM habits').all<any>()).results.filter(notOwner);
   const habits = allHabits.filter((h) => !h.deleted);
-  const rows = (await env.DB.prepare('SELECT h.user_id, c.at FROM checkins c JOIN habits h ON h.id = c.habit_id').all<any>()).results.filter(notOwner);
+  const rows = (await env.DB.prepare('SELECT h.user_id, c.habit_id, c.at FROM checkins c JOIN habits h ON h.id = c.habit_id').all<any>()).results.filter(notOwner);
 
   const today = localDate(tz, now);
   const weekStart = addDays(today, -6);
@@ -56,6 +56,13 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
   const inviters = new Set(users.map((u) => u.invited_by).filter((id) => id != null && !isAdmin(env, id)));
   const pressedInvite = (await env.DB.prepare(`SELECT DISTINCT user_id FROM events WHERE kind = 'invite'`).all<{ user_id: number }>()).results.filter(notOwner).length;
 
+  // The funnel: each step counts people (ever), so every number is at most the one before it.
+  const perRug = new Map<number, { user: number; n: number }>();
+  for (const r of rows) { const e = perRug.get(r.habit_id) ?? { user: r.user_id, n: 0 }; e.n++; perRug.set(r.habit_id, e); }
+  const wove1 = new Set(rows.map((r) => r.user_id)).size;
+  const rows3 = new Set([...perRug.values()].filter((e) => e.n >= 3).map((e) => e.user)).size;
+  const finishedRug = new Set(allHabits.filter((h) => h.status === 'finished').map((h) => h.user_id)).size;
+
   const todayStats = days.get(today)!;
   return {
     totals: {
@@ -67,7 +74,7 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
     signals: {
       startedRug: madeRug.size, noRug: users.filter((u) => !madeRug.has(u.id)).length, wove3: wove3.size,
       quiet: [...onLoom].filter((u) => !wove3.has(u)).length, openedToday,
-      invitedSomeone: inviters.size, pressedInvite,
+      invitedSomeone: inviters.size, pressedInvite, wove1, rows3, finishedRug,
     },
   };
 }

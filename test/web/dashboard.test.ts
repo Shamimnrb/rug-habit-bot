@@ -8,7 +8,7 @@ import { renderSettings } from '../../web/src/screens/settings';
 const days = Array.from({ length: 14 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, newUsers: i === 13 ? 2 : 0, rows: i, active: i ? 1 : 0 }));
 const STATS = {
   totals: { users: 12, newToday: 2, activeToday: 5, active7: 8, weaving: 9, finished: 1, rows: 140, rowsToday: 6, rows7: 30, invited: 7 },
-  signals: { startedRug: 8, noRug: 4, wove3: 6, quiet: 2, openedToday: 5, invitedSomeone: 3, pressedInvite: 7 },
+  signals: { startedRug: 8, noRug: 4, wove3: 6, quiet: 2, openedToday: 5, invitedSomeone: 3, pressedInvite: 7, wove1: 6, rows3: 4, finishedRug: 1 },
   days,
 };
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -37,6 +37,13 @@ describe('the owner dashboard screen', () => {
     state.user = { ...state.user!, admin: false };
     renderSettings(root);
     expect(root.querySelector('a[href="#/dashboard"]')).toBeNull();
+  });
+
+  it('shows the funnel in order, as numbers only: joined, started a rug, wove a row, reached 3 rows, finished', async () => {
+    renderDashboard(root);
+    await flush(); await flush();
+    const steps = [...root.querySelectorAll('.funnel li')].map((li) => [li.querySelector('.funnel-label')!.textContent, li.querySelector('.funnel-num')!.textContent]);
+    expect(steps).toEqual([['Joined', '12'], ['Started a rug', '8'], ['Wove 1 row', '6'], ['Reached 3 rows', '4'], ['Finished a rug', '1']]);
   });
 
   it('shows only the headline numbers, the signals and a bar per day', async () => {

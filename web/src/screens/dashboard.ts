@@ -6,7 +6,7 @@ import { go } from '../router';
 
 interface Stats {
   totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number };
-  signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number };
+  signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number; wove1: number; rows3: number; finishedRug: number };
   days: { date: string; newUsers: number; rows: number; active: number }[];
 }
 
@@ -94,6 +94,9 @@ export function renderDashboard(root: HTMLElement): void {
         tile('Rows today', t.rowsToday, `${t.rows7} this week`),
         tile('Rugs on the loom', t.weaving, `${t.finished} finished`),
         tile('Joined by invite', t.invited)),
+      h('h2', { class: 'dash-h2' }, 'The funnel'),
+      h('ol', { class: 'funnel' }, ...([['Joined', t.users], ['Started a rug', g.startedRug], ['Wove 1 row', g.wove1], ['Reached 3 rows', g.rows3], ['Finished a rug', g.finishedRug]] as const)
+        .map(([label, n]) => h('li', {}, h('span', { class: 'funnel-label' }, label), h('span', { class: 'funnel-num' }, String(n))))),
       h('h2', { class: 'dash-h2' }, 'Signals'),
       h('div', { class: 'tiles' },
         tile('Started a rug', g.startedRug, `${g.noRug} never did`, 'tile signal'),

@@ -68,13 +68,19 @@ describe('the owner dashboard', () => {
     expect(s.signals).toMatchObject({ invitedSomeone: 1, pressedInvite: 1 });
   });
 
+  it('gives the funnel: who wove a first row, who reached three rows on a rug, who finished one (the owner left out)', async () => {
+    const s = await (await get('/api/admin', 1)).json<any>();
+    // #1 (user 4) wove 3 rows on one rug and has a finished rug; #2 wove 1 row; #3 has no rug. The owner wove too, but doesn't count.
+    expect(s.signals).toMatchObject({ startedRug: 2, wove1: 2, rows3: 1, finishedRug: 1 });
+  });
+
   it('gives the signals that matter: who started a rug, who is weaving, who went quiet', async () => {
     await env.DB.exec('DELETE FROM visits;');
     await env.DB.prepare('INSERT INTO visits (user_id, date) VALUES (2, ?), (3, ?)').bind('2026-12-10', '2026-12-09').run();
     const s = await (await get('/api/admin', 1)).json<any>();
     // #1 and #2 made rugs, #3 hasn't; both rug makers wove in the last 3 days, so nobody has gone quiet.
     // Opened today: only #2. The owner opening the dashboard doesn't count.
-    expect(s.signals).toEqual({ startedRug: 2, noRug: 1, wove3: 2, quiet: 0, openedToday: 1, invitedSomeone: 0, pressedInvite: 0 });
+    expect(s.signals).toMatchObject({ startedRug: 2, noRug: 1, wove3: 2, quiet: 0, openedToday: 1, invitedSomeone: 0, pressedInvite: 0 });
     expect(s.people).toBeUndefined(); // the details live in the data files, not on the dashboard
     // Four days later with no new rows, both people with a rug on the loom have gone quiet.
     const later = await call('GET', '/api/admin', 1, undefined, at('2026-12-14', 12));
