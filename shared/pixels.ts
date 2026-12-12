@@ -104,8 +104,9 @@ const ink = (t: number) => mix(NAVY, PAPER, t);
 /** Where everything sits in the chat picture: three picture pixels to a knot. */
 export function pictureLayout(days: number): { w: number; h: number; k: number; ox: number; rugTop: number; rugH: number; floor: number } {
   const { width, rowH } = rugGeometry(days);
-  const k = 3, rugTop = 84, rugH = days * rowH * k;
-  const floor = rugTop + rugH + 22;
+  // Every picture is as tall as the tallest rug's, so the chat stays tidy: short rugs get more sky above them.
+  const k = 3, rugH = days * rowH * k, MAX_RUG_H = 90 * k;
+  const floor = 84 + MAX_RUG_H + 22, rugTop = floor - 22 - rugH;
   return { w: width * k + 104, h: floor + 8, k, ox: 52, rugTop, rugH, floor };
 }
 

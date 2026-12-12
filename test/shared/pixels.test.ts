@@ -67,7 +67,14 @@ describe('drawLoomPicture', () => {
     expect(l).toMatchObject({ w: 260, k: 3, ox: 52, rugTop: 84, rugH: 270 });
     expect(pictureLayout(7).rugH).toBe(42 * 3);
     expect(pictureLayout(90).h).toBe(pictureLayout(30).h);
-    expect(pictureLayout(7).h).toBeLessThan(pictureLayout(30).h);
+  });
+  it('gives every rug the same picture size, so the chat looks tidy; short rugs get more sky, all stand on one floor', () => {
+    const big = pictureLayout(90);
+    for (const days of [7, 8, 21, 30, 66, 90]) {
+      const l = pictureLayout(days);
+      expect([l.w, l.h, l.floor]).toEqual([big.w, big.h, big.floor]);
+      expect(l.rugTop + l.rugH + 22).toBe(l.floor);
+    }
   });
 
   it('paints cream paper, knots with dark seams, gaps left open and the saffron comb', () => {
