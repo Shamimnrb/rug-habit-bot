@@ -1,7 +1,7 @@
 // A plain grid of pixels with a palette. The same drawing code runs on the phone (copied onto a canvas)
 // and in the Worker (encoded as a PNG for the chat).
 import { OPEN_WARP, RUG_PALETTES, WARP, shade } from './palette';
-import { patternColor } from './pattern';
+import { designColor } from './designs';
 import type { RowStatus } from './rules';
 import type { Colorway } from './types';
 
@@ -62,10 +62,10 @@ export interface RevealOptions {
 }
 
 /** Draw a rug whose bottom pixel row is `bottomY`, woven bottom-up (row index 0 = day 1). */
-export function drawRug(grid: PixelGrid, ox: number, bottomY: number, days: number, rows: RowStatus[], colorway: Colorway, opts: RevealOptions = {}): void {
-  const p = RUG_PALETTES[colorway];
+export function drawRug(grid: PixelGrid, ox: number, bottomY: number, days: number, rows: RowStatus[], colorway: Colorway | string, opts: RevealOptions = {}): void {
   const { width: W, rowH } = rugGeometry(days);
   const H = days * rowH;
+  const ink = RUG_PALETTES[colorway as Colorway]?.ink ?? designColor(colorway, 0, 0, W, H);
   for (let y = 0; y < H; y++) {
     const fromBottom = H - 1 - y;
     const day = Math.floor(fromBottom / rowH) + 1;
@@ -79,12 +79,12 @@ export function drawRug(grid: PixelGrid, ox: number, bottomY: number, days: numb
         let factor = 1;
         if ((x + y) & 1) factor *= 0.9;
         if (seam) factor *= 0.9;
-        const c = patternColor(x, y, W, H, p);
+        const c = designColor(colorway, x, y, W, H);
         set(grid, ox + x, sy, factor === 1 ? c : shade(c, factor));
       } else if (s === 'open') {
         if (x % 2 === 0) set(grid, ox + x, sy, OPEN_WARP);
       } else if (s === 'gap') {
-        if (x === 0 || x === W - 1) set(grid, ox + x, sy, p.ink);
+        if (x === 0 || x === W - 1) set(grid, ox + x, sy, ink);
         else if (x % 2 === 0) set(grid, ox + x, sy, WARP);
       }
     }
