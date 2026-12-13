@@ -2,7 +2,9 @@
 export type Route = { screen: 'rugs' } | { screen: 'loom'; id: number; weave?: number } | { screen: 'new' } | { screen: 'settings' } | { screen: 'dashboard' } | { screen: 'edit'; id: number };
 
 export function parseRoute(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  // Telegram appends its launch data after the route ("#/rug/7?tgWebAppData=…"): the route is what comes before it.
+  const path = hash.replace(/^#\/?/, '').split(/[?&]/)[0];
+  const parts = (path.includes('=') ? '' : path).split('/').filter(Boolean);
   if (parts[0] === 'rug' && /^\d+$/.test(parts[1] ?? '')) {
     const id = Number(parts[1]);
     if (parts[2] === 'edit') return { screen: 'edit', id };

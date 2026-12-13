@@ -30,7 +30,12 @@ h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 32px; 
 .btn { min-height: 52px; border: 0; border-radius: 999px; padding: 10px 20px; font-weight: 700; font-size: 17px; background: var(--navy); color: var(--paper);
   display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; transition: transform 0.1s ease, background 0.2s ease; }
 .btn:active { transform: scale(0.98); }
-.btn.done { background: var(--saffron); color: var(--navy); }
+/* Close stays at the bottom of the screen, under the thumb. */
+.panel > [data-action="close"] { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1; box-shadow: 0 6px 18px rgba(28, 35, 80, 0.18); }
+.woven-note { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; color: var(--navy); }
+.woven-check { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--saffron); font-size: 13px; font-weight: 700; }
+.link-btn { border: 0; background: none; padding: 6px 4px; font: inherit; font-size: 14px; color: rgba(28, 35, 80, 0.6); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link-btn:disabled { opacity: 0.5; }
 .btn.secondary { background: transparent; color: var(--navy); box-shadow: inset 0 0 0 1px rgba(28, 35, 80, 0.4); }
 .btn.danger { background: transparent; color: var(--madder); box-shadow: inset 0 0 0 1px rgba(168, 35, 43, 0.5); }
 .choices.weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
@@ -159,5 +164,5 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .designs .choice { align-items: center; text-align: center; padding: 8px 6px 6px; }
 .design-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 1.25; }
 .design-thumb { display: block; width: 100% !important; height: auto !important; max-width: 84px; }
-/* The rug list is long: Back and Start weaving stay at the bottom of the screen while it scrolls. */
-.wizard-step[data-step="colorway"] .wizard-nav { position: sticky; bottom: 0; z-index: 2; margin-inline: -24px; padding: 12px 24px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--paper) 30%); }
+/* On a short phone screen a step can run past the bottom: Next / Back stay in view while it scrolls. */
+.wizard-step .wizard-nav { position: sticky; bottom: 0; z-index: 2; margin-inline: -24px; padding: 12px 24px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--paper) 30%); }

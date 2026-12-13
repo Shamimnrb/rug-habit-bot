@@ -76,7 +76,7 @@ describe('the loom screen', () => {
     await flush(); await flush();
     expect(order).toEqual(['fetch POST /api/habits/7/checkins {"day":12}', 'play 12']);
     expect(play).toHaveBeenCalledTimes(1);
-    expect(root.querySelector('[data-action="undo-today"]')!.textContent).toBe("Today's row is woven");
+    expect(root.querySelector('.woven-text')!.textContent).toBe("Today's row is woven");
     expect(root.querySelector('.stat-num')!.textContent).toBe('12');
     expect(state.habits[0].woven).toBe(12);
   });
@@ -201,6 +201,49 @@ describe('the loom screen', () => {
     // The address drops "weave", so reopening or refreshing never weaves twice.
     expect(location.hash).toBe('#/rug/7');
     expect(root.querySelector('[data-action="undo-today"]')).toBeTruthy();
+  });
+
+  it('after weaving, a close button sits at hand and unweaving is a quiet link that asks first', async () => {
+    const close = vi.fn();
+    const showConfirm = vi.fn((_m: string, cb: (ok: boolean) => void) => cb(true));
+    Object.assign((globalThis as any).Telegram.WebApp, { close, showConfirm });
+    const woven = habit({ rows: habit().rows.map((r, i) => (i === 11 ? 'done' : r)), woven: 12, toGo: 18 });
+    const calls: string[] = [];
+    globalThis.fetch = vi.fn(async (url: any, init: any) => { calls.push(`${init.method} ${url}`); return Response.json(habit()); }) as any;
+    const root = document.getElementById('app')!;
+    state.habits = [woven];
+    renderLoom(root, woven);
+    // The close button is the main one; nothing that looks like a big button unweaves.
+    const closeBtn = root.querySelector<HTMLButtonElement>('[data-action="close"]')!;
+    expect(closeBtn.className).toBe('btn');
+    expect(closeBtn.textContent).toBe('Close');
+    const undo = root.querySelector<HTMLButtonElement>('[data-action="undo-today"]')!;
+    expect(undo.className).toBe('link-btn');
+    expect(undo.textContent).toBe('Unweave');
+    expect(root.querySelector('.btn.done')).toBeNull();
+    closeBtn.click();
+    expect(close).toHaveBeenCalledTimes(1);
+    undo.click();
+    await flush(); await flush();
+    expect(showConfirm).toHaveBeenCalledWith("Unweave today's row?", expect.any(Function));
+    expect(calls).toEqual(['DELETE /api/habits/7/checkins/12']);
+    expect(root.querySelector('[data-action="weave-today"]')).toBeTruthy();
+  });
+
+  it('shows no close button outside Telegram, where there is nothing to close', () => {
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit({ rows: habit().rows.map((r, i) => (i === 11 ? 'done' : r)) }));
+    expect(root.querySelector('[data-action="close"]')).toBeNull();
+    expect(root.querySelector('.woven-note')).toBeTruthy();
+  });
+
+  it("still finds the row to weave when Telegram adds its launch data to the address", () => {
+    // Telegram opens a Mini App link by appending "?tgWebAppData=…&tgWebAppVersion=…" to the part after "#".
+    const tg = '?tgWebAppData=query_id%3DAAH%26user%3D%257B%2522id%2522%253A1%257D&tgWebAppVersion=8.0&tgWebAppPlatform=ios';
+    expect(parseRoute(`#/rug/7/weave/12${tg}`)).toEqual({ screen: 'loom', id: 7, weave: 12 });
+    expect(parseRoute(`#/rug/7${tg}`)).toEqual({ screen: 'loom', id: 7 });
+    expect(parseRoute(`#/settings${tg}`)).toEqual({ screen: 'settings' });
+    expect(parseRoute('#tgWebAppData=query_id%3DAAH&tgWebAppVersion=8.0')).toEqual({ screen: 'rugs' });
   });
 
   it('just shows the rug when that row is already woven or closed', async () => {

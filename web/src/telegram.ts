@@ -3,6 +3,7 @@ export interface WebApp {
   initData: string;
   ready(): void;
   expand(): void;
+  close?(): void;
   setHeaderColor?(c: string): void;
   setBackgroundColor?(c: string): void;
   showConfirm?(msg: string, cb: (ok: boolean) => void): void;

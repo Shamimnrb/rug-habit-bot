@@ -111,11 +111,19 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
 
   if (habit.status === 'weaving' && todayRow === 'open' && habit.checkable.includes(habit.todayRow)) {
     buttons.push(h('button', { class: 'btn', 'data-action': 'weave-today', onclick: () => void weave(habit.todayRow) }, tr('weave_today')));
-  } else if (habit.status === 'weaving' && todayRow === 'done') {
-    buttons.push(h('button', { class: 'btn done', 'data-action': 'undo-today', onclick: () => void undo() }, tr('today_woven')));
   }
   if (habit.status === 'weaving' && yesterdayOpen) {
     buttons.push(h('button', { class: 'btn secondary', 'data-action': 'weave-yesterday', onclick: () => void weave(yesterday) }, tr('weave_yesterday')));
+  }
+  // Today is woven: say so quietly, put closing the app at hand, and keep unweaving to a small link that asks first.
+  const wovenToday = habit.status === 'weaving' && todayRow === 'done';
+  let after: HTMLElement | null = null;
+  if (wovenToday) {
+    const tg = webApp();
+    const undoLink = h('button', { class: 'link-btn', 'data-action': 'undo-today', onclick: () => void undo() }, tr('unweave'));
+    buttons.push(undoLink);
+    if (tg?.close) buttons.unshift(h('button', { class: 'btn', 'data-action': 'close', onclick: () => tg.close!() }, tr('close_app')));
+    after = h('p', { class: 'woven-note' }, h('span', { class: 'woven-check', 'aria-hidden': 'true' }, '✓'), h('span', { class: 'woven-text' }, tr('today_woven')), undoLink);
   }
 
   // Send my rug: newer Telegram shares the rug picture itself; older Telegram shares a link to the bot.
@@ -201,7 +209,8 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
     h('section', { class: 'panel' },
       message,
       stats(habit),
-      ...buttons,
+      after,
+      ...buttons.filter((b) => b.dataset.action !== 'undo-today'),
       status,
       habit.status === 'weaving'
         ? h('div', { class: 'panel-times' }, state.user?.lastCall === false ? tr('reminder_only', { time: local(habit.reminder) }) : tr('reminder_times', { time: local(habit.reminder) }))
