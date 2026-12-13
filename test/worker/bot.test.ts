@@ -63,6 +63,31 @@ describe('bot', () => {
   const startCmd = (id: number, lang = 'en') =>
     update({ message: { message_id: 1, date: 0, chat: { id, type: 'private' }, from: from(id, lang), text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }] } });
 
+  const introCmd = (id: number, arg = '') => {
+    const text = arg ? `/intro ${arg}` : '/intro';
+    return update({ message: { message_id: 1, date: 0, chat: { id, type: 'private' }, from: from(id), text, entities: [{ type: 'bot_command', offset: 0, length: 6 }] } });
+  };
+
+  it("/intro shows the owner the newcomer's welcome film, in their language or the one asked for", async () => {
+    // User 1 is the owner (ADMIN_ID) and already has a rug, so /start would never show them the film.
+    await makeHabit(1);
+    calls = [];
+    await send(introCmd(1));
+    const first = calls.find((c) => c.method === 'sendVideo')!;
+    expect(first.payload.video).toBe(`${env.APP_URL}/intro/raj-intro-en.mp4`);
+    expect(first.payload.caption).toBe(MESSAGES.en.welcome);
+    expect(first.payload.reply_markup.inline_keyboard.flat()[0].text).toBe(MESSAGES.en.start_first_rug);
+    calls = [];
+    await send(introCmd(1, 'fa'));
+    expect(calls.find((c) => c.method === 'sendVideo')!.payload.video).toBe(`${env.APP_URL}/intro/raj-intro-fa.mp4`);
+  });
+
+  it('/intro does nothing for anyone but the owner', async () => {
+    await env.DB.prepare("INSERT INTO users (id, lang, tz, tz_set, created_at) VALUES (8, 'en', ?, 1, 0)").bind(TZ).run();
+    await send(introCmd(8));
+    expect(calls.filter((c) => c.method === 'sendVideo' || c.method === 'sendMessage')).toHaveLength(0);
+  });
+
   it('welcomes a Persian speaker in Persian and remembers them', async () => {
     await send(startCmd(7, 'fa'));
     const msg = calls.find((c) => c.method === 'sendVideo')!;

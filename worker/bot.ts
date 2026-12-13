@@ -6,6 +6,7 @@ import type { Lang } from '../shared/types';
 import { langFromCode, setCheckin } from './api';
 import * as db from './db';
 import type { Env } from './env';
+import { isAdmin } from './admin';
 import { rescheduleUser } from './schedule';
 import { getApi, telegramTestHooks } from './telegram';
 import type { HabitView } from './views';
@@ -84,6 +85,15 @@ function createBot(env: Env, now: number): Bot {
     if (hasRug) await ctx.reply(t(lang, 'welcome'), { reply_markup: button });
     else await sendIntro(env, ctx.api, ctx.chat.id, lang, button);
     await ctx.api.setChatMenuButton({ chat_id: ctx.chat.id, menu_button: { type: 'web_app', text: t(lang, 'open_rugs'), web_app: { url: appLink(env, 'rugs') } } });
+  });
+
+  // For the owner only, and not in the command menu: the welcome a newcomer gets, so it can be seen without a new account.
+  // "/intro en" or "/intro fa" picks the language; plain "/intro" uses the owner's own.
+  bot.command('intro', async (ctx) => {
+    if (!isAdmin(env, ctx.from!.id)) return;
+    const asked = String(ctx.match ?? '').trim();
+    const lang: Lang = asked === 'en' || asked === 'fa' ? asked : await langOf(ctx);
+    await sendIntro(env, ctx.api, ctx.chat.id, lang, new InlineKeyboard().webApp(t(lang, 'start_first_rug'), appLink(env, 'new')));
   });
 
   bot.command('new', async (ctx) => {
