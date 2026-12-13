@@ -1,5 +1,5 @@
 import { env, createExecutionContext } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../worker/index';
 
 describe('router', () => {
@@ -42,5 +42,42 @@ describe('the app page', () => {
   it('answers unknown addresses with 404', async () => {
     const res = await worker.fetch(new Request('https://rug.example/nope.png'), env, createExecutionContext());
     expect(res.status).toBe(404);
+  });
+});
+
+describe('the intro films', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('serves each film as mp4 from the copy in the repository, for Telegram to fetch', async () => {
+    const fetched: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      fetched.push(String(input instanceof Request ? input.url : input));
+      return new Response(new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]), { headers: { 'content-type': 'application/octet-stream' } });
+    });
+    for (const lang of ['en', 'fa']) {
+      const res = await worker.fetch(new Request(`https://rug.example/intro/raj-intro-${lang}.mp4`), env, createExecutionContext());
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('video/mp4');
+      expect((await res.arrayBuffer()).byteLength).toBe(8);
+    }
+    expect(fetched).toEqual([
+      'https://raw.githubusercontent.com/Shamimnrb/rug-habit-bot/main/public/intro/raj-intro-en.mp4',
+      'https://raw.githubusercontent.com/Shamimnrb/rug-habit-bot/main/public/intro/raj-intro-fa.mp4',
+    ]);
+  });
+
+  it('serves nothing else under /intro/', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch');
+    for (const path of ['/intro/raj-intro-de.mp4', '/intro/../wrangler.toml', '/intro/']) {
+      const res = await worker.fetch(new Request(`https://rug.example${path}`), env, createExecutionContext());
+      expect(res.status).toBe(404);
+    }
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('says so if the film cannot be fetched', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('nope', { status: 404 }));
+    const res = await worker.fetch(new Request('https://rug.example/intro/raj-intro-en.mp4'), env, createExecutionContext());
+    expect(res.status).toBe(502);
   });
 });
