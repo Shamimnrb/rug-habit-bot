@@ -117,7 +117,7 @@ function drawCaption(g: CanvasRenderingContext2D, t: number): void {
   const text = captionAt(t, lang);
   if (!text) return;
   const i = partAt(t), p = PARTS[i];
-  const fadeIn = p.from === 0 ? 1 : Math.min(1, (t - p.from) / 0.3); // the first caption is there from frame one (the cover)
+  const fadeIn = Math.min(1, (t - p.from) / 0.3);
   const a = Math.min(fadeIn, p.to > DURATION ? 1 : (p.to - t) / 0.3);
   const rise = (1 - fadeIn) * 16;
   g.save();

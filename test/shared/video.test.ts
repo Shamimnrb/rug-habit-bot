@@ -5,6 +5,12 @@ import { rugPattern } from '../../video/woven/rug';
 const frames = Math.round(DURATION * FPS);
 
 describe('the video score', () => {
+  it('weaves for two seconds before the first caption', () => {
+    expect(captionAt(1.9, 'en')).toBeNull();
+    expect(captionAt(2.1, 'en')).toBe(PARTS[0].en);
+    expect(rugAt(2).day).toBeGreaterThan(0);
+  });
+
   it('lasts 31 seconds', () => {
     expect(DURATION).toBe(31);
   });
