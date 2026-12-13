@@ -32,6 +32,13 @@ describe('the video score', () => {
     expect(Math.abs(GAP_DAY / DAYS - 0.5)).toBeGreaterThanOrEqual(0.15);
   });
 
+  it('says "every day" on its own, after "do it, weave a row"', () => {
+    const i = PARTS.findIndex((p) => p.en === 'Do it, weave a row');
+    expect(i).toBeGreaterThan(0);
+    expect(PARTS[i + 1].en).toBe('Every day');
+    expect(PARTS[i + 1].from).toBe(PARTS[i].to);
+  });
+
   it('lasts 31 seconds', () => {
     expect(DURATION).toBe(31);
   });
@@ -53,7 +60,7 @@ describe('the video score', () => {
   });
 
   it('keeps every caption on screen long enough to read, in both languages', () => {
-    expect(PARTS).toHaveLength(6);
+    expect(PARTS).toHaveLength(7);
     for (const lang of ['en', 'fa'] as const) {
       for (const p of PARTS) {
         let shown = 0;
@@ -64,7 +71,7 @@ describe('the video score', () => {
   });
 
   it('gives each caption time for its words, and none outstays its welcome', () => {
-    for (const p of PARTS.slice(0, 5)) {
+    for (const p of PARTS.slice(0, -1)) {
       const words = Math.max(p.en.split(' ').length, p.fa.split(' ').length);
       expect(p.to - p.from).toBeGreaterThanOrEqual(Math.max(2.5, 0.8 + 0.3 * words));
       expect(p.to - p.from).toBeLessThanOrEqual(6);
@@ -75,7 +82,8 @@ describe('the video score', () => {
     expect(PARTS.map((p) => p.fa)).toEqual([
       'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن',
       'یه کار کوچیک انتخاب کن',
-      'انجامش بده، یه رج بباف. هر روز',
+      'انجامش بده، یه رج بباف',
+      'هر روز',
       'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور',
       'روز به روز، رج به رج',
       'قالیت بافته شد',
@@ -83,7 +91,7 @@ describe('the video score', () => {
   });
 
   it('weaves the gap day while its caption is on screen', () => {
-    const t = PARTS[3];
+    const t = PARTS.find((p) => p.en.startsWith('Missed a day'))!;
     const days = [t.from, t.to].map((s) => rugAt(s).day);
     expect(days[0]).toBeLessThan(GAP_DAY);
     expect(days[1]).toBeGreaterThanOrEqual(GAP_DAY);
@@ -92,7 +100,7 @@ describe('the video score', () => {
   it('shows the cheer only at the end', () => {
     expect(cheerAt(10)).toBe(0);
     expect(cheerAt(DURATION)).toBe(1);
-    expect(cheerAt(PARTS[5].from - 0.01)).toBe(0);
+    expect(cheerAt(PARTS[PARTS.length - 1].from - 0.01)).toBe(0);
   });
 
   it('puts the cover on the first frame only, with a line in each language', () => {

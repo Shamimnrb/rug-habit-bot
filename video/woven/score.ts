@@ -1,4 +1,4 @@
-// The intro video's timing: one rug of DAYS rows woven from WEAVE_FROM to WEAVE_TO seconds, six captions,
+// The intro video's timing: one rug of DAYS rows woven from WEAVE_FROM to WEAVE_TO seconds, seven captions,
 // the cover on the first frame and the cheering at the end. Everything else (frames, sound) reads from here.
 
 export const DAYS = 35;
@@ -16,7 +16,8 @@ export interface Part { from: number; to: number; en: string; fa: string }
 export const PARTS: Part[] = [
   { from: 2, to: 6.6, en: 'Do a good thing again and again, until it becomes a habit', fa: 'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن' },
   { from: 6.6, to: 9.4, en: 'Pick one small thing', fa: 'یه کار کوچیک انتخاب کن' },
-  { from: 9.4, to: 13.4, en: 'Do it, weave a row. Every day', fa: 'انجامش بده، یه رج بباف. هر روز' },
+  { from: 9.4, to: 12.4, en: 'Do it, weave a row', fa: 'انجامش بده، یه رج بباف' },
+  { from: 12.4, to: 15.6, en: 'Every day', fa: 'هر روز' },
   { from: 16.3, to: 20.7, en: 'Missed a day? The rug goes on. So does life', fa: 'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور' },
   { from: 20.7, to: 25.2, en: 'Day by day, row by row', fa: 'روز به روز، رج به رج' },
   { from: 26.2, to: DURATION + 1, en: 'Your rug is woven', fa: 'قالیت بافته شد' },
@@ -62,5 +63,5 @@ export const isCover = (t: number): boolean => t < 0.5 / FPS;
 
 /** 0..1: the cheering at the end, from the last caption on. */
 export function cheerAt(t: number): number {
-  return clamp01((t - PARTS[5].from) / 0.5);
+  return clamp01((t - PARTS[PARTS.length - 1].from) / 0.5);
 }

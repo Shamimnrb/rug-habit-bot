@@ -203,7 +203,7 @@ function drawPerson(g: CanvasRenderingContext2D, cx: number, feet: number, p: (t
 function drawCheer(g: CanvasRenderingContext2D, t: number): void {
   const a = cheerAt(t);
   if (a <= 0) return;
-  const since = t - PARTS[5].from;
+  const since = t - PARTS[PARTS.length - 1].from;
   // confetti knots falling over the loom
   const cols = ['#e3a83b', '#a3302a', '#3fa69a', '#253a74', '#efe2c6', '#5f7d3a'];
   for (let i = 0; i < 70; i++) {

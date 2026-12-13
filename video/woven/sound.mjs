@@ -129,7 +129,7 @@ santur(F, freq(0, -1), 0.2, 0, 3.5);
 [[F + 2.2, 4], [F + 2.5, 3], [F + 2.8, 2], [F + 3.1, 1], [F + 3.4, 0]].forEach(([tt, deg]) => santur(tt, freq(deg), 0.15, 0, 1.6));
 
 // five people clapping, six claps a second each, a little out of step, fading at the end
-const C0 = S.PARTS[5].from;
+const C0 = S.PARTS[PARTS.length - 1].from;
 for (let p = 0; p < 5; p++) {
   for (let c = C0 + 0.15 + p * 0.03; c < S.DURATION - 0.6; c += 1 / 6 + (rand() - 0.5) * 0.02) {
     const fade = Math.min(1, (c - C0) / 0.4) * Math.min(1, (S.DURATION - 0.6 - c) / 1.8);
