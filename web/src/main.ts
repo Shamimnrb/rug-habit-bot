@@ -2,7 +2,7 @@
 import type { HabitView, UserView } from '../../shared/views';
 import { api, ApiError } from './api';
 import { applyLang, tr } from './lang';
-import { go, parseRoute, type Route } from './router';
+import { backPath, go, parseRoute, type Route } from './router';
 import { sound } from './sound';
 import { webApp } from './telegram';
 
@@ -50,7 +50,7 @@ export async function boot(): Promise<void> {
   tg?.expand();
   tg?.setHeaderColor?.('#f0e4c9');
   tg?.setBackgroundColor?.('#f0e4c9');
-  tg?.BackButton.onClick(() => go('rugs')); // every other screen sits one step away from "My rugs"
+  tg?.BackButton.onClick(() => go(backPath(parseRoute(location.hash), state.habits))); // a finished rug sits in the gallery; the rest one step from "My rugs"
   try {
     await refresh();
     if (state.user && !state.user.tzSet) {

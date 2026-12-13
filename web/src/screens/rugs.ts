@@ -1,4 +1,4 @@
-// "My rugs": your rugs hanging on a cord, then the list (weaving first, finished after).
+// "My rugs": the rugs on the loom hanging on a cord, then their list; finished rugs wait behind one link to the gallery.
 import { faDigits } from '../../../shared/i18n';
 import { BOT_USERNAME } from '../../../shared/types';
 import { webApp } from '../telegram';
@@ -52,8 +52,18 @@ function invitedLine(): HTMLElement | null {
   return h('p', { class: 'invited' }, n === 1 ? tr('invited_one') : tr('invited_many', { count: lang() === 'fa' ? faDigits(String(n)) : n }));
 }
 
+/** One quiet row that opens the gallery of finished rugs, with how many hang there. */
+function galleryLink(n: number): HTMLElement | null {
+  if (n < 1) return null;
+  return h('a', { class: 'gallery-link', href: '#/gallery' },
+    h('span', { class: 'gallery-link-text' }, tr('finished_rugs')),
+    h('span', { class: 'gallery-count' }, lang() === 'fa' ? faDigits(String(n)) : String(n)));
+}
+
 export function renderRugs(root: HTMLElement): void {
-  const rugs = orderRugs(state.habits);
+  const rugs = orderRugs(state.habits).filter((x) => x.status !== 'finished');
+  const finishedCount = state.habits.filter((x) => x.status === 'finished').length;
+  const any = rugs.length + finishedCount > 0;
   const rtl = lang() === 'fa';
   const { width } = hallSlots(rugs.length, rtl);
   const canvas = h('canvas', { class: 'hall-canvas', 'aria-hidden': 'true' });
@@ -68,8 +78,9 @@ export function renderRugs(root: HTMLElement): void {
       h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': tr('settings') }, gearIcon())),
     h('section', { class: scrolls ? 'hall-stage scrolls' : 'hall-stage' }, canvas),
     h('section', { class: 'rugs-panel' },
-      rugs.length ? h('div', { class: 'rug-list' }, ...rugs.map(rugItem)) : h('p', { class: 'empty' }, tr('empty_rugs')),
-      h('a', { class: 'btn new-rug', href: '#/new' }, rugs.length ? tr('new_rug') : tr('start_first_rug')),
+      rugs.length ? h('div', { class: 'rug-list' }, ...rugs.map(rugItem)) : any ? null : h('p', { class: 'empty' }, tr('empty_rugs')),
+      galleryLink(finishedCount),
+      h('a', { class: 'btn new-rug', href: '#/new' }, any ? tr('new_rug') : tr('start_first_rug')),
       state.user?.invite ? h('button', { class: 'btn secondary', 'data-action': 'invite', onclick: invite }, tr('invite_friend')) : null,
       invitedLine(),
     ),

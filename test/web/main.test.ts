@@ -49,6 +49,7 @@ describe('the app shell', () => {
     expect(parseRoute('#/new')).toEqual({ screen: 'new' });
     expect(parseRoute('#/settings')).toEqual({ screen: 'settings' });
     expect(parseRoute('#/rug/abc')).toEqual({ screen: 'rugs' });
+    expect(parseRoute('#/gallery')).toEqual({ screen: 'gallery' });
   });
 
   it("sends the phone's time zone once, the first time", async () => {
@@ -66,5 +67,20 @@ describe('the app shell', () => {
     const calls = mockServer(true);
     await boot();
     expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(0);
+  });
+
+  it("Telegram's back button steps back from a finished rug to the gallery, and from anywhere else to My rugs", async () => {
+    mockServer(true);
+    await boot();
+    const back = (globalThis as any).Telegram.WebApp.BackButton.onClick.mock.calls[0][0] as () => void;
+    state.habits = [{ id: 3, status: 'finished' } as any, { id: 4, status: 'weaving' } as any];
+    location.hash = '#/rug/3';
+    back();
+    expect(location.hash).toBe('#/gallery');
+    back();
+    expect(location.hash).toBe('#/rugs');
+    location.hash = '#/rug/4';
+    back();
+    expect(location.hash).toBe('#/rugs');
   });
 });

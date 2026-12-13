@@ -4,6 +4,7 @@ import { applyLang } from '../../web/src/lang';
 import { MESSAGES } from '../../shared/i18n';
 import { state } from '../../web/src/main';
 import { renderRugs } from '../../web/src/screens/rugs';
+import { renderGallery } from '../../web/src/screens/gallery';
 import { renderNewRug } from '../../web/src/screens/newRug';
 import { renderSettings } from '../../web/src/screens/settings';
 import { renderEditRug } from '../../web/src/screens/editRug';
@@ -42,14 +43,51 @@ describe('the other screens', () => {
     }) as any;
   });
 
-  it('lists weaving rugs before finished ones, with their pills', () => {
-    state.habits = [habit(1, { status: 'finished', finishedAt: 5, rows: habit(1).rows.map((r) => (r === 'done' ? 'done' : 'gap')) }), habit(2)];
+  it('keeps finished rugs out of My rugs, behind one link to the gallery with their count', () => {
+    state.habits = [habit(1, { status: 'finished', finishedAt: 5 }), habit(2), habit(3, { status: 'finished', finishedAt: 9 })];
     renderRugs(root);
     const items = [...root.querySelectorAll<HTMLAnchorElement>('.rug-item')];
-    expect(items.map((a) => a.getAttribute('href'))).toEqual(['#/rug/2', '#/rug/1']);
+    expect(items.map((a) => a.getAttribute('href'))).toEqual(['#/rug/2']);
     expect(items[0].querySelector('.pill')!.textContent).toBe("Today's row");
-    expect(items[1].querySelector('.pill')!.textContent).toBe('Finished');
     expect(root.querySelector('[dir="auto"]')!.textContent).toBe('Rug 2');
+    const link = root.querySelector<HTMLAnchorElement>('a.gallery-link')!;
+    expect(link.getAttribute('href')).toBe('#/gallery');
+    expect(link.textContent).toContain('Finished rugs');
+    expect(link.querySelector('.gallery-count')!.textContent).toBe('2');
+  });
+
+  it('shows no gallery link before any rug is finished', () => {
+    state.habits = [habit(2)];
+    renderRugs(root);
+    expect(root.querySelector('.gallery-link')).toBeNull();
+  });
+
+  it('with only finished rugs, My rugs invites a new rug instead of saying the first one is waiting', () => {
+    state.habits = [habit(1, { status: 'finished', finishedAt: 5 })];
+    renderRugs(root);
+    expect(root.querySelector('.rug-item')).toBeNull();
+    expect(root.querySelector('.empty')).toBeNull();
+    expect(root.querySelector('.gallery-link')).toBeTruthy();
+    expect(root.querySelector('.new-rug')!.textContent).toBe('+ Start a new rug');
+  });
+
+  it('the gallery hangs finished rugs side by side, newest first, each opening its own rug', () => {
+    applyLang('fa');
+    state.habits = [habit(1, { status: 'finished', finishedAt: 5, woven: 18 }), habit(2), habit(3, { status: 'finished', finishedAt: 9, woven: 21 })];
+    renderGallery(root);
+    expect(root.querySelector('h1')!.textContent).toBe('قالی‌های بافته‌شده');
+    const frames = [...root.querySelectorAll<HTMLAnchorElement>('a.gallery-item')];
+    expect(frames.map((a) => a.getAttribute('href'))).toEqual(['#/rug/3', '#/rug/1']);
+    expect(frames[0].querySelector('.gallery-step')!.textContent).toBe('Rug 3');
+    expect(frames[0].querySelector('.rug-meta')!.textContent).toBe('۲۱ رج، ۲۱ بافته');
+    root.querySelector<HTMLButtonElement>('[data-action="back"]')!.click();
+    expect(location.hash).toBe('#/rugs');
+  });
+
+  it('the gallery with nothing in it goes back to My rugs', () => {
+    state.habits = [habit(2)];
+    renderGallery(root);
+    expect(location.hash).toBe('#/rugs');
   });
 
   it('invites a friend with a personal link through Telegram\'s share sheet', () => {

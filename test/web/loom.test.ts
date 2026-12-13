@@ -163,6 +163,19 @@ describe('the loom screen', () => {
     expect(openTelegramLink.mock.calls[0][0]).toMatch(/^https:\/\/t\.me\/share\/url\?url=https%3A%2F%2Ft\.me%2FRajHabitBot/);
   });
 
+  it('goes back to the gallery from a finished rug, and to My rugs from one on the loom', () => {
+    const root = document.getElementById('app')!;
+    const done = habit({ status: 'finished', finishedAt: 5, today: 31, checkable: [], toGo: 0 });
+    state.habits = [done];
+    renderLoom(root, done);
+    root.querySelector<HTMLButtonElement>('.topbar .icon-btn.flip')!.click();
+    expect(location.hash).toBe('#/gallery');
+    state.habits = [habit()];
+    renderLoom(root, habit());
+    root.querySelector<HTMLButtonElement>('.topbar .icon-btn.flip')!.click();
+    expect(location.hash).toBe('#/rugs');
+  });
+
   it('offers the rug for sending only once it is finished', () => {
     const root = document.getElementById('app')!;
     renderLoom(root, habit());

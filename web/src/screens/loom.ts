@@ -198,7 +198,7 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
 
   root.append(
     h('header', { class: 'topbar' },
-      h('button', { class: 'icon-btn flip', 'aria-label': tr('my_rugs'), onclick: () => go('rugs') }, backIcon()),
+      h('button', { class: 'icon-btn flip', 'aria-label': finished ? tr('finished_rugs') : tr('my_rugs'), onclick: () => go(finished ? 'gallery' : 'rugs') }, backIcon()),
       h('span', { class: 'brand' }, habit.status === 'finished' ? tr('finished_tag') : tr('workshop')),
       h('a', { class: 'icon-btn', href: `#/rug/${habit.id}/edit`, 'aria-label': tr('edit') }, pencilIcon()),
     ),

@@ -82,6 +82,20 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .pill.finished { background: rgba(28, 35, 80, 0.1); color: var(--navy); }
 .empty { margin: 4px 8px; font-size: 17px; text-align: center; color: var(--ink-soft); }
 .new-rug { margin-top: 6px; background: var(--madder); }
+.gallery-link { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-radius: 14px;
+  border: 1px dashed rgba(28, 35, 80, 0.35); color: var(--navy); text-decoration: none; font-size: 16px; font-weight: 700; }
+.gallery-count { min-width: 28px; padding: 2px 9px; border-radius: 999px; background: rgba(28, 35, 80, 0.1); text-align: center; font-size: 14px; }
+
+/* The gallery: finished rugs framed side by side. */
+#app[data-screen="gallery"] { background: rgba(220, 193, 154, 0.55); }
+.gallery-title { margin: 0; font-family: var(--display); font-size: 24px; color: var(--navy); }
+.gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 16px 16px 24px; }
+.gallery-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 10px 12px; background: var(--paper-card);
+  border: 1px solid var(--hair); border-radius: 14px; color: var(--navy); text-decoration: none; text-align: center; }
+.gallery-frame { display: grid; place-items: center; height: 150px; padding: 8px; margin-bottom: 6px; border: 3px solid #b8894a; border-radius: 3px;
+  background: #f8ecdc; box-shadow: 0 4px 10px rgba(28, 35, 80, 0.18); }
+.gallery-rug { display: block; }
+.gallery-step { font-family: var(--display); font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
  /* Owner dashboard */
 .dash { gap: 16px; }
 .muted { margin: 0; font-size: 13px; color: var(--ink-soft); }
