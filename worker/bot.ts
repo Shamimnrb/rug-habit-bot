@@ -135,23 +135,21 @@ export async function handleTelegram(request: Request, env: Env, _ctx: Execution
  * The Worker uses its own stored bot token, so the token never has to leave Cloudflare.
  */
 /** The text on the bot's profile in Telegram: what people read before they press Start. */
-export const BOT_DESCRIPTION = `Raj by Raj. Do it small. Do it every day.
-رج به رج.
-کوچیک انجامش بده. ولی هر روز انجامش بده.
+export const BOT_DESCRIPTION = `عادت‌هات رو رج به رج بباف 🧶
+اینجا هر عادت یه قالیه. هر روز که کارت رو انجام بدی، یه رج به قالیت اضافه می‌شه. یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور.
+کوچیک انجامش بده، ولی هر روز.
 ------------------------------
-هر روز که کارت رو انجام بدی، یک رج به قالیت اضافه می‌شه.
-این مینی‌اپ فقط قراره یک همراه ساده باشه که کمکت کنه عادت‌های جدید بسازی. اگر ایده‌ای برای بهتر کردنش داری، بهم پیام بده. @shamimnrb`;
-export const BOT_SHORT_DESCRIPTION = `Raj by Raj. Do it small. Do it every day.
-رج به رج. کوچیک انجامش بده. ولی هر روز انجامش بده.`;
+این مینی‌اپ فقط قراره یه همراه ساده باشه که کمکت کنه عادت‌های جدید بسازی. اگه ایده‌ای برای بهتر کردنش داری، بهم پیام بده: @shamimnrb`;
+export const BOT_SHORT_DESCRIPTION = 'عادت‌هات رو رج به رج بباف. هر روز که انجامش بدی، یه رج به قالیت اضافه می‌شه 🧶';
 
 /** What people whose Telegram is in English read instead. */
-export const BOT_DESCRIPTION_EN = `Raj by Raj. Do it small. Do it every day.
+export const BOT_DESCRIPTION_EN = `Weave your habits, row by row 🧶
+Here every habit is a rug. Each day you do your small thing, one row is woven. Missed a day? The rug goes on. So does life.
+Do it small. Do it every day.
 (A raj is one row of knots in a Persian rug.)
 ------------------------------
-Every day you do your small thing, one row is added to your rug.
-This mini app is just meant to be a simple companion that helps you build new habits. If you have an idea to make it better, message me. @shamimnrb`;
-export const BOT_SHORT_DESCRIPTION_EN = `Raj by Raj. Do it small. Do it every day.
-Each day you do it, one row is added to your rug.`;
+This mini app is just a simple companion to help you build new habits. Have an idea to make it better? Message me: @shamimnrb`;
+export const BOT_SHORT_DESCRIPTION_EN = 'Weave your habits, row by row. Each day you do it, one row is added to your rug 🧶';
 
 export async function handleSetup(request: Request, env: Env): Promise<Response> {
   if (request.headers.get('X-Setup-Secret') !== env.WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });

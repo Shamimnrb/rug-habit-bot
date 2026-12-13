@@ -38,15 +38,17 @@ describe('connecting the bot to Telegram', () => {
     await post('/telegram/setup', 'test-secret');
     const desc = calls.filter((c) => c.method === 'setMyDescription');
     const main = desc.find((c) => !c.payload.language_code)!.payload.description;
-    expect(main).toContain('Raj by Raj. Do it small. Do it every day.');
-    expect(main).toContain('رج به رج.');
+    expect(main.startsWith('عادت‌هات رو رج به رج بباف 🧶')).toBe(true);
+    expect(main).toContain('یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور.');
+    expect(main).toContain('کوچیک انجامش بده، ولی هر روز.');
     expect(main).toContain('@shamimnrb');
-    expect(main).toContain('یک رج به قالیت اضافه می‌شه');
     expect(main).toContain('کمکت کنه');
     expect(main.length).toBeLessThanOrEqual(512);
     // English Telegram gets English; Persian falls back to the main text, with no older Persian-only text hiding it.
     const en = desc.find((c) => c.payload.language_code === 'en')!.payload.description;
-    expect(en).toContain('Every day you do your small thing, one row is added to your rug.');
+    expect(en.startsWith('Weave your habits, row by row 🧶')).toBe(true);
+    expect(en).toContain('Missed a day? The rug goes on. So does life.');
+    expect(en).toContain('(A raj is one row of knots in a Persian rug.)');
     expect(en).toContain('@shamimnrb');
     expect(en).not.toMatch(/[\u0600-\u06FF]/);
     expect(en.length).toBeLessThanOrEqual(512);
@@ -55,7 +57,8 @@ describe('connecting the bot to Telegram', () => {
     expect(shortEn.length).toBeLessThanOrEqual(120);
     expect(shortEn).not.toMatch(/[\u0600-\u06FF]/);
     const short = calls.find((c) => c.method === 'setMyShortDescription' && !c.payload.language_code)!.payload.short_description;
-    expect(short).toContain('Raj by Raj.');
+    expect(short).toBe('عادت‌هات رو رج به رج بباف. هر روز که انجامش بدی، یه رج به قالیت اضافه می‌شه 🧶');
+    expect(shortEn).toBe('Weave your habits, row by row. Each day you do it, one row is added to your rug 🧶');
     expect(short.length).toBeLessThanOrEqual(120);
   });
 });
