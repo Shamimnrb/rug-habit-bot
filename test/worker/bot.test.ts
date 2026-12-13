@@ -90,6 +90,8 @@ describe('bot', () => {
 
   it('welcomes a Persian speaker in Persian and remembers them', async () => {
     await send(startCmd(7, 'fa'));
+    const u = await env.DB.prepare('SELECT last_call, last_msg_kind, last_msg_at FROM users WHERE id = 7').first<any>();
+    expect(u).toEqual({ last_call: 0, last_msg_kind: 'welcome', last_msg_at: NOW });
     const msg = calls.find((c) => c.method === 'sendVideo')!;
     expect(msg.payload.caption).toBe(MESSAGES.fa.welcome);
     expect((await env.DB.prepare('SELECT lang FROM users WHERE id = 7').first<any>()).lang).toBe('fa');

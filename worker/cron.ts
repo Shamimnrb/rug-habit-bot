@@ -18,14 +18,15 @@ const isBlocked = (e: unknown) => e instanceof GrammyError && e.error_code === 4
 
 /** Telegram said "403": the person blocked the bot. Stop scheduling for them; /start brings them back. */
 async function markBlocked(env: Env, userId: number, now: number): Promise<void> {
-  await db.updateUser(env.DB, userId, { blocked: 1 });
+  await db.updateUser(env.DB, userId, { blocked: 1, blocked_at: now });
   await rescheduleUser(env.DB, userId, now);
 }
 
 /** Runs one person's sending; a failure for them never stops the clock for everyone else. */
-async function forUser(env: Env, userId: number, now: number, send: () => Promise<void>): Promise<boolean> {
+async function forUser(env: Env, userId: number, now: number, kind: db.MessageKind, send: () => Promise<void>): Promise<boolean> {
   try {
     await send();
+    await db.noteSent(env.DB, userId, kind, now);
     return true;
   } catch (e) {
     if (isBlocked(e)) await markBlocked(env, userId, now);
@@ -55,7 +56,7 @@ export async function announceFinished(env: Env, habitId: number, now: number): 
   if (!row || !user) return;
   const view = (await habitView(env, habitId, user.tz, now))!;
   if (!user.blocked) {
-    await forUser(env, user.id, now, async () => {
+    await forUser(env, user.id, now, 'finished', async () => {
       const msgId = await sendRugPicture(env, user.id, view, t(user.lang, 'finished', { woven: view.woven, days: view.days }), user.lang);
       await db.setFinishedMsg(env.DB, habitId, msgId);
     });
@@ -107,7 +108,7 @@ async function sendReminders(env: Env, now: number): Promise<number> {
     if (!items.length) continue;
     const steps = [...new Set(items.map((i) => i.habit))].map((h) => h.step);
     const text = steps.length === 1 ? t(user.lang, 'reminder', { step: steps[0] }) : t(user.lang, 'reminder_many', { steps: steps.map((s) => `• ${s}`).join('\n') });
-    const ok = await forUser(env, userId, now, async () => {
+    const ok = await forUser(env, userId, now, 'reminder', async () => {
       const msg = await getApi(env).sendMessage(userId, text, { reply_markup: reminderKeyboard(env, user.lang, items) });
       await db.addReminderMsg(env.DB, userId, msg.message_id);
     });
@@ -128,7 +129,7 @@ async function sendLastCalls(env: Env, now: number): Promise<number> {
     }
     const items = views.flatMap(openItems).filter((i) => !i.yesterday);
     if (!items.length) continue;
-    const ok = await forUser(env, user.id, now, async () => {
+    const ok = await forUser(env, user.id, now, 'last_call', async () => {
       const msg = await getApi(env).sendMessage(user.id, t(user.lang, 'last_call'), { reply_markup: reminderKeyboard(env, user.lang, items) });
       await db.setLastCallMsg(env.DB, user.id, msg.message_id);
     });
@@ -154,7 +155,7 @@ async function sendNudges(env: Env, now: number): Promise<number> {
     if (minutes < 10 * 60 || minutes >= 20 * 60) continue;
     // Mark first, so a slow or failed send can never repeat the invitation.
     await db.markNudged(env.DB, user.id, now);
-    const ok = await forUser(env, user.id, now, async () => {
+    const ok = await forUser(env, user.id, now, 'nudge', async () => {
       await getApi(env).sendMessage(user.id, t(user.lang, 'nudge'), {
         reply_markup: new InlineKeyboard().webApp(t(user.lang, 'start_first_rug'), appLink(env, 'new')),
       });

@@ -22,7 +22,8 @@ let msgSeq = 100;
 
 async function user(id: number, extra: db.UserPatch = {}) {
   await db.upsertUser(env.DB, id, 'en', 0);
-  await db.updateUser(env.DB, id, { tz: TZ, tz_set: 1, ...extra });
+  // The people here turned the 23:00 last call on in Settings (it starts off).
+  await db.updateUser(env.DB, id, { tz: TZ, tz_set: 1, last_call: 1, ...extra });
 }
 async function habit(userId: number, over: Partial<db.NewHabit> = {}) {
   return db.insertHabit(env.DB, {
@@ -115,6 +116,23 @@ describe('the clock', () => {
     expect(calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === 2)).toHaveLength(1);
   });
 
+  it('notes when a block was found, and the last message that reached them before it', async () => {
+    await user(1, { next_lastcall_at: at('2026-12-05', 23) });
+    await habit(1);
+    await runCron(env as any, at('2026-12-05', 8));
+    let u = (await db.getUser(env.DB, 1))!;
+    expect([u.last_msg_kind, u.last_msg_at, u.blocked_at]).toEqual(['reminder', at('2026-12-05', 8), null]);
+    await runCron(env as any, at('2026-12-05', 23));
+    u = (await db.getUser(env.DB, 1))!;
+    expect([u.last_msg_kind, u.last_msg_at]).toEqual(['last_call', at('2026-12-05', 23)]);
+    blockedIds.add(1);
+    await runCron(env as any, at('2026-12-06', 8));
+    u = (await db.getUser(env.DB, 1))!;
+    expect(u.blocked).toBe(1);
+    expect(u.blocked_at).toBe(at('2026-12-06', 8));
+    expect([u.last_msg_kind, u.last_msg_at]).toEqual(['last_call', at('2026-12-05', 23)]); // the failed send doesn't count
+  });
+
   it('welcomes a blocked person back on /start and resumes their reminders', async () => {
     await user(1, { blocked: 1 });
     const id = await habit(1, { next_reminder_at: null });
@@ -127,6 +145,7 @@ describe('the clock', () => {
     await handleTelegram(req, env as any, ctx, at('2026-12-05', 9));
     await waitOnExecutionContext(ctx);
     expect((await db.getUser(env.DB, 1))!.blocked).toBe(0);
+    expect((await db.getUser(env.DB, 1))!.blocked_at).toBeNull();
     expect((await db.getHabit(env.DB, id))!.next_reminder_at).toBe(at('2026-12-06', 8));
   });
 

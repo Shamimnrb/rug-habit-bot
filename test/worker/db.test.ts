@@ -56,8 +56,8 @@ describe('database', () => {
 
   it('finds users whose last call is due, skipping blocked ones', async () => {
     await db.upsertUser(env.DB, 2, 'en', NOW);
-    await db.updateUser(env.DB, 1, { next_lastcall_at: NOW });
-    await db.updateUser(env.DB, 2, { next_lastcall_at: NOW, blocked: 1 });
+    await db.updateUser(env.DB, 1, { next_lastcall_at: NOW, last_call: 1 });
+    await db.updateUser(env.DB, 2, { next_lastcall_at: NOW, last_call: 1, blocked: 1 });
     expect((await db.dueLastCalls(env.DB, NOW)).map((u) => u.id)).toEqual([1]);
   });
 });

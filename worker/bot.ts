@@ -75,7 +75,7 @@ function createBot(env: Env, now: number): Bot {
     if (isNew) await thankInviter(env, ctx.from!.id, ctx.from!.first_name, String(ctx.match ?? ''));
     if ((await db.getUser(env.DB, ctx.from!.id))?.blocked) {
       // They had blocked the bot and came back: start reminding them again.
-      await db.updateUser(env.DB, ctx.from!.id, { blocked: 0 });
+      await db.updateUser(env.DB, ctx.from!.id, { blocked: 0, blocked_at: null });
       await rescheduleUser(env.DB, ctx.from!.id, now);
     }
     const lang = await langOf(ctx);
@@ -84,6 +84,7 @@ function createBot(env: Env, now: number): Bot {
     const button = hasRug ? new InlineKeyboard().webApp(t(lang, 'open_rugs'), appLink(env, 'rugs')) : new InlineKeyboard().webApp(t(lang, 'start_first_rug'), appLink(env, 'new'));
     if (hasRug) await ctx.reply(t(lang, 'welcome'), { reply_markup: button });
     else await sendIntro(env, ctx.api, ctx.chat.id, lang, button);
+    await db.noteSent(env.DB, ctx.from!.id, 'welcome', now);
     await ctx.api.setChatMenuButton({ chat_id: ctx.chat.id, menu_button: { type: 'web_app', text: t(lang, 'open_rugs'), web_app: { url: appLink(env, 'rugs') } } });
   });
 

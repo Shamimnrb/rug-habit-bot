@@ -154,6 +154,13 @@ describe('the data files', () => {
     ]);
   });
 
+  it('says when a block was found and the last message that reached them before it', async () => {
+    await env.DB.prepare("UPDATE users SET blocked = 1, blocked_at = ?, last_msg_kind = 'nudge', last_msg_at = ? WHERE id = 3").bind(at('2026-12-10', 20), at('2026-12-10', 12)).run();
+    const { people } = await adminDetails(env as any, TZ, NOW);
+    expect(people.find((p) => p.person === 3)).toMatchObject({ blocked: 'yes', blocked_found: '2026-12-10 20:00', last_message: 'nudge', last_message_at: '2026-12-10 12:00' });
+    expect(people.find((p) => p.person === 2)).toMatchObject({ blocked: '', blocked_found: '', last_message: '', last_message_at: '' });
+  });
+
   it("lists each rug's category, settings and row-by-row pattern, never its text", async () => {
     const { rugs } = await adminDetails(env as any, TZ, NOW);
     expect(rugs).toHaveLength(4); // the deleted rug too, marked as deleted

@@ -14,6 +14,11 @@ export interface User {
   invite_code: string | null;
   invited_by: number | null;
   nudged_at?: number | null;
+  /** When a send found the bot blocked (null while they're reachable). */
+  blocked_at?: number | null;
+  /** The last message that reached them: which kind ('welcome', 'reminder', 'last_call', 'nudge', 'finished') and when. */
+  last_msg_kind?: string | null;
+  last_msg_at?: number | null;
   /** JSON list of the reminder messages still in the chat, newest last. */
   reminder_msg_ids?: string | null;
   lastcall_msg_id?: number | null;
@@ -43,10 +48,18 @@ export interface HabitRow {
 
 export type NewHabit = Pick<HabitRow, 'user_id' | 'step' | 'days' | 'start_date' | 'reminder_min' | 'colorway' | 'kind' | 'next_reminder_at' | 'finish_at' | 'created_at'> & { schedule?: string };
 export type HabitPatch = Partial<Pick<HabitRow, 'step' | 'reminder_min' | 'schedule' | 'next_reminder_at' | 'finish_at'>>;
-export type UserPatch = Partial<Pick<User, 'lang' | 'tz' | 'tz_set' | 'last_call' | 'blocked' | 'next_lastcall_at'>>;
+export type UserPatch = Partial<Pick<User, 'lang' | 'tz' | 'tz_set' | 'last_call' | 'blocked' | 'blocked_at' | 'next_lastcall_at'>>;
 
 export async function upsertUser(db: D1Database, id: number, lang: Lang, now: number): Promise<void> {
-  await db.prepare('INSERT INTO users (id, lang, created_at) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING').bind(id, lang, now).run();
+  // The 23:00 last call starts off: one message a day unless they turn it on in Settings.
+  await db.prepare('INSERT INTO users (id, lang, created_at, last_call) VALUES (?, ?, ?, 0) ON CONFLICT(id) DO NOTHING').bind(id, lang, now).run();
+}
+
+export type MessageKind = 'welcome' | 'reminder' | 'last_call' | 'nudge' | 'finished';
+
+/** A message of ours reached them: remember which kind and when, so a later block can be read against it. */
+export async function noteSent(db: D1Database, id: number, kind: MessageKind, now: number): Promise<void> {
+  await db.prepare('UPDATE users SET last_msg_kind = ?, last_msg_at = ? WHERE id = ?').bind(kind, now, id).run();
 }
 
 export async function getUser(db: D1Database, id: number): Promise<User | null> {

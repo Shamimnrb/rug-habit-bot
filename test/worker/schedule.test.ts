@@ -24,7 +24,7 @@ describe('scheduling', () => {
   it('keeps check-ins and moves reminders when the user changes time zone', async () => {
     const now = zonedTimeToUtc(TEH, '2026-12-03', 120);
     await db.upsertUser(env.DB, 1, 'en', now);
-    await db.updateUser(env.DB, 1, { tz: TEH, tz_set: 1 });
+    await db.updateUser(env.DB, 1, { tz: TEH, tz_set: 1, last_call: 1 }); // they turned the 23:00 last call on
     const id = await db.insertHabit(env.DB, {
       user_id: 1, step: 'Walk', days: 30, start_date: '2026-12-01', reminder_min: 480, colorway: 'ivory', kind: 'movement',
       next_reminder_at: 0, finish_at: 0, created_at: now,

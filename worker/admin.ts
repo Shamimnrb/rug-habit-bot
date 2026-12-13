@@ -99,7 +99,7 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
 // ---- The data files: one row per person, per rug, per woven row. Flat and plain, for a spreadsheet. ----------
 
 type Cell = string | number;
-export interface PersonLine { person: number; joined: string; language: string; time_zone: string; invited_by: Cell; blocked: string; last_seen: string; days_opened: number; invite_taps: number; shares: number; rugs: number; rows_woven: number; last_woven: string }
+export interface PersonLine { person: number; joined: string; language: string; time_zone: string; invited_by: Cell; blocked: string; blocked_found: string; last_message: string; last_message_at: string; last_seen: string; days_opened: number; invite_taps: number; shares: number; rugs: number; rows_woven: number; last_woven: string }
 export interface RugLine {
   rug: number; person: number; category: string; design: string; rows: number; weekdays: string; reminder: string; started: string; status: string; finished_on: string;
   woven: number; missed: number; streak: number; best_streak: number; minutes_after_reminder: Cell;
@@ -117,7 +117,7 @@ const stamp = (tz: string, at: number) => `${localDate(tz, at)} ${minutesToHHMM(
 /** Dates about people are in the owner's time zone; the times rows were woven are in the weaver's own. */
 export async function adminDetails(env: Env, tz: string, now: number): Promise<{ people: PersonLine[]; rugs: RugLine[]; rows: RowLine[] }> {
   // The owner's own weaving is left out: it's testing, not use.
-  const users = (await env.DB.prepare('SELECT id, lang, tz, created_at, invited_by, blocked, last_seen_at FROM users ORDER BY created_at, id').all<any>()).results.filter((u) => !isAdmin(env, u.id));
+  const users = (await env.DB.prepare('SELECT id, lang, tz, created_at, invited_by, blocked, blocked_at, last_msg_kind, last_msg_at, last_seen_at FROM users ORDER BY created_at, id').all<any>()).results.filter((u) => !isAdmin(env, u.id));
   const habits = (await env.DB.prepare('SELECT * FROM habits ORDER BY id').all<HabitRow>()).results.filter((h) => !isAdmin(env, h.user_id));
   const checkins = (await env.DB.prepare('SELECT habit_id, day, at, source FROM checkins ORDER BY habit_id, day').all<any>()).results;
   const visits = new Map((await env.DB.prepare('SELECT user_id, COUNT(*) AS n FROM visits GROUP BY user_id').all<any>()).results.map((v) => [v.user_id, v.n as number]));
@@ -166,7 +166,10 @@ export async function adminDetails(env: Env, tz: string, now: number): Promise<{
     const mine = rows.filter((r) => r.person === i + 1);
     return {
       person: i + 1, joined: localDate(tz, u.created_at), language: u.lang, time_zone: u.tz, invited_by: u.invited_by == null ? '' : isAdmin(env, u.invited_by) ? 'you' : num.get(u.invited_by) ?? '',
-      blocked: u.blocked ? 'yes' : '', last_seen: u.last_seen_at ? stamp(tz, u.last_seen_at) : '', days_opened: visits.get(u.id) ?? 0,
+      blocked: u.blocked ? 'yes' : '', blocked_found: u.blocked && u.blocked_at ? stamp(tz, u.blocked_at) : '',
+      // The last message that reached them; next to "blocked", it is the one they saw last before blocking.
+      last_message: u.last_msg_kind ?? '', last_message_at: u.last_msg_at ? stamp(tz, u.last_msg_at) : '',
+      last_seen: u.last_seen_at ? stamp(tz, u.last_seen_at) : '', days_opened: visits.get(u.id) ?? 0,
       invite_taps: eventCount(u.id, 'invite'), shares: eventCount(u.id, 'share'),
       rugs: habits.filter((h) => h.user_id === u.id && !h.deleted).length, rows_woven: mine.length,
       last_woven: mine.reduce((d, r) => (r.woven_on > d ? r.woven_on : d), ''),

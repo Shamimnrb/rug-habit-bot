@@ -41,7 +41,7 @@ describe('Mini App API', () => {
   it('creates the user on first visit with their Telegram language', async () => {
     const r = await call('GET', '/api/me', undefined, auth2);
     expect(r.status).toBe(200);
-    expect(r.json.user).toMatchObject({ lang: 'en', tzSet: false, lastCall: true });
+    expect(r.json.user).toMatchObject({ lang: 'en', tzSet: false, lastCall: false }); // one message a day unless they turn the 23:00 last call on
     expect(r.json.habits).toEqual([]);
   });
 
