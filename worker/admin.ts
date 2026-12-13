@@ -15,7 +15,7 @@ export interface AdminStats {
   /** People counts: made at least one rug / never did / wove in the last 3 days / have a rug on the loom but no row in 3 days / opened the app today /
    *  brought in someone who joined / ever pressed Invite. */
   signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number; wove1: number; rows3: number; finishedRug: number };
-  days: { date: string; newUsers: number; rows: number; active: number }[];
+  days: { date: string; newUsers: number; newRugs: number; rows: number; active: number }[];
   /** Rugs made (not deleted), by the habit category their design pictures and by design: most chosen first. */
   categories: { category: string; rugs: number }[];
   designs: { design: string; rugs: number }[];
@@ -40,14 +40,14 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
   // People who blocked the bot are counted apart: they're out of reach, so they leave the people count and the funnel.
   const users = everyone.filter((u) => !u.blocked);
   const reachable = new Set(users.map((u) => u.id));
-  const allHabits = (await env.DB.prepare('SELECT user_id, status, deleted, kind, colorway FROM habits ORDER BY id').all<any>()).results.filter(notOwner);
+  const allHabits = (await env.DB.prepare('SELECT user_id, status, deleted, kind, colorway, created_at FROM habits ORDER BY id').all<any>()).results.filter(notOwner);
   const habits = allHabits.filter((h) => !h.deleted);
   const rows = (await env.DB.prepare('SELECT h.user_id, c.habit_id, c.at FROM checkins c JOIN habits h ON h.id = c.habit_id').all<any>()).results.filter(notOwner);
 
   const today = localDate(tz, now);
   const weekStart = addDays(today, -6);
   const dates = Array.from({ length: DASHBOARD_DAYS }, (_, i) => addDays(today, i - (DASHBOARD_DAYS - 1)));
-  const days = new Map(dates.map((date) => [date, { date, newUsers: 0, rows: 0, active: new Set<number>() }]));
+  const days = new Map(dates.map((date) => [date, { date, newUsers: 0, newRugs: 0, rows: 0, active: new Set<number>() }]));
 
   const active7 = new Set<number>();
   let rows7 = 0;
@@ -58,6 +58,8 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
     if (date >= weekStart && date <= today) { rows7++; active7.add(r.user_id); }
   }
   for (const u of everyone) { const d = days.get(localDate(tz, u.created_at)); if (d) d.newUsers++; }
+  // Every rug started counts on its day, even one deleted later: someone still tried.
+  for (const h of allHabits) { const d = days.get(localDate(tz, h.created_at)); if (d) d.newRugs++; }
 
   // Signals: counts of people, over the last 3 days (today and the two before).
   const recentFrom = addDays(today, -2);
@@ -85,7 +87,7 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
     },
     categories: tally(habits.map((h) => h.kind), 'category'),
     designs: tally(habits.map((h) => h.colorway), 'design'),
-    days: dates.map((date) => { const d = days.get(date)!; return { date, newUsers: d.newUsers, rows: d.rows, active: d.active.size }; }),
+    days: dates.map((date) => { const d = days.get(date)!; return { date, newUsers: d.newUsers, newRugs: d.newRugs, rows: d.rows, active: d.active.size }; }),
     signals: {
       startedRug: madeRug.size, noRug: users.filter((u) => !madeRug.has(u.id)).length, wove3: wove3.size,
       quiet: [...onLoom].filter((u) => !wove3.has(u)).length, openedToday,

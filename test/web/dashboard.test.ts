@@ -5,7 +5,7 @@ import { parseRoute } from '../../web/src/router';
 import { renderDashboard } from '../../web/src/screens/dashboard';
 import { renderSettings } from '../../web/src/screens/settings';
 
-const days = Array.from({ length: 14 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, newUsers: i === 13 ? 2 : 0, rows: i, active: i ? 1 : 0 }));
+const days = Array.from({ length: 14 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, newUsers: i === 13 ? 2 : 0, newRugs: i === 12 ? 3 : 0, rows: i, active: i ? 1 : 0 }));
 const STATS = {
   totals: { users: 12, newToday: 2, activeToday: 5, active7: 8, weaving: 9, finished: 1, rows: 140, rowsToday: 6, rows7: 30, invited: 7, blocked: 3 },
   signals: { startedRug: 8, noRug: 4, wove3: 6, quiet: 2, openedToday: 5, invitedSomeone: 3, pressedInvite: 7, wove1: 6, rows3: 4, finishedRug: 1 },
@@ -62,8 +62,10 @@ describe('the owner dashboard screen', () => {
     const invited = [...root.querySelectorAll('.tile.signal')].find((t) => t.querySelector('.tile-label')!.textContent === 'Invited someone who joined')!;
     expect(invited.querySelector('.tile-note')!.textContent).toBe('7 pressed Invite');
     const charts = root.querySelectorAll('.chart');
-    expect(charts).toHaveLength(2);
+    expect([...charts].map((c) => c.querySelector('figcaption')!.textContent)).toEqual([
+      'Rows woven per day · last 14 days', 'New rugs per day · last 14 days', 'New people per day · last 14 days']);
     expect(charts[0].querySelectorAll('rect.bar')[13].querySelector('title')!.textContent).toBe('Dec 14: 13 rows');
+    expect(charts[1].querySelectorAll('rect.bar')[12].querySelector('title')!.textContent).toBe('Dec 13: 3 rugs');
     // The details live in the data files, not here.
     expect(root.querySelector('table')).toBeNull();
     expect(root.querySelector('.weaver')).toBeNull();

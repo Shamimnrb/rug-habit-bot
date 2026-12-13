@@ -24,14 +24,14 @@ async function seed() {
   await user(4, at('2026-12-01', 9));
   await user(2, at('2026-12-09', 9), 'fa', 1);
   await user(3, at('2026-12-10', 8), 'en', 1);
-  const habit = async (userId: number, status = 'weaving', deleted = 0) => (await env.DB.prepare(
+  const habit = async (userId: number, status = 'weaving', deleted = 0, created = 0) => (await env.DB.prepare(
     `INSERT INTO habits (user_id, step, days, start_date, reminder_min, colorway, kind, status, finish_at, created_at, deleted)
-     VALUES (?, 'Secret habit text', 30, '2026-12-01', 480, 'madder', 'reading', ?, 0, 0, ?) RETURNING id`).bind(userId, status, deleted).first<{ id: number }>())!.id;
-  const owners = await habit(1);
-  const h1 = await habit(4);
-  await habit(4, 'finished');
-  await habit(4, 'weaving', 1); // deleted: not counted as a rug
-  const h2 = await habit(2);
+     VALUES (?, 'Secret habit text', 30, '2026-12-01', 480, 'madder', 'reading', ?, 0, ?, ?) RETURNING id`).bind(userId, status, created, deleted).first<{ id: number }>())!.id;
+  const owners = await habit(1, 'weaving', 0, at('2026-12-10', 6));
+  const h1 = await habit(4, 'weaving', 0, at('2026-12-01', 10));
+  await habit(4, 'finished', 0, at('2026-12-01', 11));
+  await habit(4, 'weaving', 1, at('2026-12-10', 12)); // deleted: not counted as a rug, but it was started that day
+  const h2 = await habit(2, 'weaving', 0, at('2026-12-09', 10));
   const row = (h: number, day: number, when: number) => env.DB.prepare('INSERT INTO checkins (habit_id, day, at) VALUES (?, ?, ?)').bind(h, day, when).run();
   await row(h1, 1, at('2026-12-01', 20));
   await row(h1, 9, at('2026-12-09', 20));
@@ -54,8 +54,10 @@ describe('the owner dashboard', () => {
     const s = await (await get('/api/admin', 1)).json<any>();
     expect(s.totals).toEqual({ users: 3, newToday: 1, activeToday: 2, active7: 2, weaving: 2, finished: 1, rows: 4, rowsToday: 2, rows7: 3, invited: 2, blocked: 0 });
     expect(s.days).toHaveLength(14);
-    expect(s.days[13]).toEqual({ date: '2026-12-10', newUsers: 1, rows: 2, active: 2 });
-    expect(s.days[12]).toEqual({ date: '2026-12-09', newUsers: 1, rows: 1, active: 1 });
+    // New rugs count every rug started that day, even one deleted later; the owner's own are left out.
+    expect(s.days[13]).toEqual({ date: '2026-12-10', newUsers: 1, newRugs: 1, rows: 2, active: 2 });
+    expect(s.days[12]).toEqual({ date: '2026-12-09', newUsers: 1, newRugs: 1, rows: 1, active: 1 });
+    expect(s.days.find((d: any) => d.date === '2026-12-01').newRugs).toBe(2);
     expect(s.days[0].date).toBe('2026-11-27');
   });
 

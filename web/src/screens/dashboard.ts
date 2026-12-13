@@ -9,7 +9,7 @@ import { go } from '../router';
 interface Stats {
   totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number; blocked: number };
   signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number; wove1: number; rows3: number; finishedRug: number };
-  days: { date: string; newUsers: number; rows: number; active: number }[];
+  days: { date: string; newUsers: number; newRugs: number; rows: number; active: number }[];
   categories?: { category: string; rugs: number }[];
   designs?: { design: string; rugs: number }[];
 }
@@ -115,6 +115,7 @@ export function renderDashboard(root: HTMLElement): void {
         tile('Opened the app today', g.openedToday, undefined, 'tile signal'),
         tile('Invited someone who joined', g.invitedSomeone, `${g.pressedInvite} pressed Invite`, 'tile signal')),
       barChart('Rows woven per day · last 14 days', s.days, (d) => d.rows, ['row', 'rows'], 'var(--madder)'),
+      barChart('New rugs per day · last 14 days', s.days, (d) => d.newRugs, ['rug', 'rugs'], 'var(--firuzeh)'),
       barChart('New people per day · last 14 days', s.days, (d) => d.newUsers, ['person', 'people'], 'var(--navy)'),
       h('h2', { class: 'dash-h2' }, 'Rugs by category'),
       counts('by-category', (s.categories ?? []).map((c) => ({ name: categoryName(c.category), rugs: c.rugs }))),
