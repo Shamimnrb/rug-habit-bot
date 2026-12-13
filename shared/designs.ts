@@ -49,6 +49,15 @@ function cells(n: number, size: number, target: number) {
   return { i, l: n - i * len, len, count };
 }
 
+/** Columns for staggered rows: odd rows shift half a cell and drop the cut-off cell at each end. null = between motifs. */
+function staggered(fx: number, fw: number, target: number, odd: boolean) {
+  const base = cells(0, fw, target);
+  if (!odd) return cells(fx, fw, target);
+  const x = fx - base.len / 2, w = fw - base.len;
+  if (base.count < 2 || x < 0 || x >= w) return null;
+  return cells(x, w, target);
+}
+
 const hash = (a: number, b: number) => { let v = (a * 374761393 + b * 668265263) | 0; v = (v ^ (v >>> 13)) * 1274126177; return (v ^ (v >>> 16)) >>> 0; };
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
@@ -188,6 +197,15 @@ const LAMP = sprite([
   '.aaaaa.',
   '..a.a..',
 ], { a: C.gold, b: C.ochre, c: C.ivory });
+const FLOWER = sprite([
+  'l..P..l',
+  '.lPPPl.',
+  'PPPyPPP',
+  '.PyqyP.',
+  'PPPyPPP',
+  '.lPPPl.',
+  'l..P..l',
+], { P: 'P', y: C.gold, q: C.red, l: C.green });
 const KUFIC = sprite([
   'tttttttt.',
   't......t.',
@@ -252,28 +270,35 @@ const FRESH: Design[] = [
     return hash(fx, fy) % 31 === 0 ? C.red : C.cream;
   } })),
   d('goldani', 'health', 'Vase of flowers', 'گلدانی', framed({ bw: 6, ink: C.ink, guard: C.gold, border: bDiamonds(C.red, C.ivory, C.gold), field: (fx, fy, fw, fh) => {
-    const cx = (fw - 1) / 2;
-    const v = VASE.at(fx - (cx - 4), fy - (fh - 9));
+    const cx = (fw - 1) / 2, dx = Math.abs(fx - cx), top = fh - 9;
+    const v = VASE.at(fx - (cx - 4), fy - top);
     if (v) return v;
-    const top = fh - 9;
-    if (fy < top && fy > 1) {
-      const t = (top - fy) / top;
-      const sway = Math.sin(t * Math.PI * 2) * fw * 0.22;
-      for (const s of [-1, 0, 1]) {
-        const sx = cx + s * (fw * 0.14 + Math.abs(sway) * (s === 0 ? 0 : 1)) + (s === 0 ? 0 : 0);
-        if (Math.abs(fx - sx) < 0.6) return C.green;
-        if (mod(fy, 7) === 3 && Math.abs(fx - sx) <= 1.6) return s === 0 ? C.ivory : C.red;
-        if (mod(fy, 7) === 3 && Math.abs(fx - sx) <= 2.6) return C.pink;
-      }
+    if (fy >= top || fy < 1) return C.navy;
+    // the main stem, then pairs of curving branches that each end in a flower
+    if (dx < 0.6 && fy > 3) return C.green;
+    const reach = fw / 2 - 4, step = 9;
+    for (let by = top - 4, k = 0; by > 4; by -= step, k++) {
+      const len = Math.max(4, reach * (0.55 + 0.45 * (by / top)));
+      const t = dx / len, lift = Math.round(Math.sin(t * Math.PI * 0.5) * 4);
+      if (dx >= 1 && dx < len - 1 && by - fy === lift) return C.green;
+      if (dx >= 2 && dx < len - 2 && by - fy === lift - 1 && mod(Math.round(dx), 3) === 0) return C.dgreen;
+      const f = FLOWER.at(dx - (len - 3), fy - (by - 4 - 3));
+      if (f) return f === 'P' ? [C.red, C.ivory, C.pink][k % 3] : f;
     }
+    const crown = FLOWER.at(fx - (cx - 3), fy - 0);
+    if (crown) return crown === 'P' ? C.red : crown;
     return C.navy;
   } })),
   d('naein', 'health', 'Nain', 'نائین', framed({ bw: 6, ink: C.dnavy, guard: C.ivory, inner: C.sky, border: bDiamonds(C.sky, C.navy, C.ivory), field: (fx, fy, fw, fh) => {
-    const m = ellipse(fx - (fw - 1) / 2, fy - (fh - 1) / 2, fw * 0.24, Math.min(fh * 0.28, fw * 0.3));
-    if (m < 0.35) return C.ivory;
-    if (m < 0.75) return mod(fx + fy, 3) === 0 ? C.ivory : C.sky;
+    const dx = fx - (fw - 1) / 2, dy = fy - (fh - 1) / 2;
+    const ang = Math.atan2(dy, dx);
+    const m = ellipse(dx, dy, fw * 0.36, Math.min(fh * 0.3, fw * 0.42)) - 0.06 * Math.cos(12 * ang);
+    if (m < 0.2) return C.navy;
+    if (m < 0.32) return C.ivory;
+    if (m < 0.78) return Math.abs(mod(Math.round(ang * 6 / Math.PI * 2), 4) - 2) < 1 && m > 0.45 ? C.ivory : C.sky;
     if (m < 0.9) return C.navy;
     if (m < 1) return C.ivory;
+    if (Math.abs(dx) < 1.6 && Math.abs(Math.abs(dy) - Math.min(fh * 0.3, fw * 0.42) - 2) < 2) return C.navy;
     const p = 12, q = 14, t = mod(fy, q) / q, xx = mod(fx, p);
     const cv = p / 2 + (p / 2 - 1) * Math.sin(2 * Math.PI * t);
     if (Math.abs(xx - cv) < 0.7 || Math.abs(xx - (p - cv)) < 0.7) return C.navy;
@@ -283,11 +308,14 @@ const FRESH: Design[] = [
   // Diet: pomegranates, Bakhtiari garden panels, flowers and leaves.
   d('anar', 'diet', 'Pomegranates', 'انار', framed({ bw: 6, ink: C.ink, guard: C.ivory, border: bDiamonds(C.dgreen, C.red, C.gold), field: (fx, fy, fw, fh) => {
     const col = cells(fx, fw, 12), row = cells(fy, fh, 12);
-    const shift = row.i % 2 ? col.len / 2 : 0;
-    const c2 = cells(mod(fx + shift, fw), fw, 12);
-    const s = POMEGRANATE.centred(c2.l, row.l, c2.len, row.len);
-    if (s) return s;
-    if (Math.abs(row.l - row.len / 2) < 1 && Math.abs(c2.l - c2.len / 2) > 3.5 && Math.abs(c2.l - c2.len / 2) < 5) return C.green;
+    const c2 = staggered(fx, fw, 12, row.i % 2 === 1);
+    void col;
+    if (c2) {
+      const s = POMEGRANATE.centred(c2.l, row.l, c2.len, row.len);
+      if (s) return s;
+      const lx = c2.l - (c2.len - 1) / 2, ly = row.l - (row.len - 1) / 2;
+      if (Math.abs(ly + 3) < 0.6 && Math.abs(lx) >= 2 && Math.abs(lx) <= 3) return C.green;
+    }
     return mod(fx + fy * 2, 9) === 0 ? C.beige : C.ivory;
   } })),
   d('kheshti', 'diet', 'Garden panels', 'خشتی بختیاری', framed({ bw: 5, ink: C.ink, guard: C.gold, border: bRosettes(C.ivory, C.red, C.navy, 6), field: (fx, fy, fw, fh) => {
@@ -302,13 +330,15 @@ const FRESH: Design[] = [
     else { const m = diamond(lx - (cw - 1) / 2, ly - (ch - 1) / 2, cw * 0.38, ch * 0.38); if (m < 0.35) return C.gold; if (m < 1 && m > 0.75) return C.ivory; }
     return bg;
   } })),
-  d('golobarg', 'diet', 'Flowers and leaves', 'گل و برگ', framed({ bw: 6, ink: C.ink, guard: C.ivory, border: bZigzag(C.red, C.ivory), field: (fx, fy) => {
-    const p = 9, u = mod(fx + (mod(Math.floor(fy / p), 2) ? 4 : 0), p) - 4, v = mod(fy, p) - 4;
-    const r = Math.abs(u) + Math.abs(v);
-    if (r === 0) return C.gold;
-    if (r <= 2 && (u === 0 || v === 0)) return mod(Math.floor(fy / p), 2) ? C.pink : C.rose;
-    if (Math.abs(u - v) === 0 && Math.abs(u) >= 3) return C.green;
-    if (Math.abs(u + v) === 0 && Math.abs(u) === 3) return C.dgreen;
+  d('golobarg', 'diet', 'Flowers and leaves', 'گل و برگ', framed({ bw: 6, ink: C.ink, guard: C.ivory, border: bZigzag(C.red, C.ivory), field: (fx, fy, fw, fh) => {
+    const row = cells(fy, fh, 10), col = staggered(fx, fw, 11, row.i % 2 === 1);
+    if (col) {
+      const petals = [C.rose, C.ivory, C.gold][(row.i + col.i) % 3];
+      const f = FLOWER.centred(col.l, row.l, col.len, row.len);
+      if (f) return f === 'P' ? petals : f;
+    }
+    const v = mod(fx + fy, 10), u = mod(fx - fy, 10);
+    if ((v === 0 || u === 0) && mod(fy, 2) === 0) return C.dgreen;
     return C.dnavy;
   } })),
 
@@ -324,7 +354,10 @@ const FRESH: Design[] = [
     if (m < 1.05) return mod(fx + fy, 2) ? C.ivory : C.red;
     const sx = Math.min(fx, fw - 1 - fx), sy = Math.min(fy, fh - 1 - fy);
     if (sx + sy < fw * 0.28) return sx + sy > fw * 0.28 - 1.5 ? C.ivory : C.navy;
-    return hash(Math.floor(fx / 3), Math.floor(fy / 3)) % 11 === 0 ? C.teal : C.red;
+    const u = mod(fx, 8) - 4, v = mod(fy, 8) - 4;
+    if (Math.abs(u) + Math.abs(v) <= 1) return C.ivory;
+    if ((u === 0 || v === 0) && Math.abs(u) + Math.abs(v) <= 2) return C.teal;
+    return C.red;
   } })),
   d('eslimi', 'music', 'Arabesques', 'اسلیمی', framed({ bw: 6, ink: C.black, guard: C.gold, border: bMeander(C.dteal, C.gold), field: (fx, fy) => {
     const p = 14, q = 16, t = mod(fy, q) / q, xx = mod(fx, p);
@@ -460,8 +493,8 @@ const FRESH: Design[] = [
   // Reading: large Kerman botehs, scattered flowers, the roses of Qajar-era rugs.
   d('kerman', 'reading', 'Kerman boteh', 'بته‌جقهٔ کرمان', framed({ bw: 6, ink: C.ink, guard: C.ivory, border: bRosettes(C.rose, C.ivory, C.gold, 8), field: (fx, fy, fw, fh) => {
     const row = cells(fy, fh, 14);
-    const shift = row.i % 2 ? 9 : 0;
-    const col = cells(mod(fx + shift, fw), fw, 18);
+    const col = staggered(fx, fw, 18, row.i % 2 === 1);
+    if (!col) return mod(fx * 5 + fy * 3, 23) === 0 ? C.pink : C.ivory;
     const lx = (col.l - (col.len - 7 * 1.6) / 2) / 1.6, ly = (row.l - (row.len - 9 * 1.4) / 2) / 1.4;
     const s = BOTEH.at(lx, ly, row.i % 2 === 0);
     if (s) return s === C.ink ? C.navy : s === C.red ? [C.pink, C.sky, C.green][(row.i + col.i) % 3] : C.rose;
@@ -532,22 +565,37 @@ const FRESH: Design[] = [
     if (l) return l;
     if (Math.abs(fx - cx) < 0.6 && fy < archH * 0.3 + 1 && fy >= archY) return C.gold;
     if (fy > fh - 4) return mod(fx, 4) < 2 ? C.gold : C.dred;
-    return hash(fx, fy) % 41 === 0 ? C.gold : C.red;
+    const u = mod(fx - Math.round(cx) + 4, 9) - 4, v = mod(fy - fh, 9) - 4, r = Math.abs(u) + Math.abs(v);
+    if (r === 0) return C.gold;
+    if (r <= 2 && (u === 0 || v === 0)) return C.dred;
+    return C.red;
   } })),
   d('sotoondar', 'prayer', 'Pillared arch', 'محرابی ستون‌دار', framed({ bw: 6, ink: C.ink, guard: C.gold, border: bRosettes(C.red, C.ivory, C.navy, 8), field: (fx, fy, fw, fh) => {
     const cx = (fw - 1) / 2, archH = Math.min(fh * 0.35, 14), rx = fw / 2 - 4;
-    const colL = 3, colR = fw - 4;
-    const inCol = Math.abs(fx - colL) < 1.1 || Math.abs(fx - colR) < 1.1;
+    const inCol = Math.abs(fx - 3) < 1.1 || Math.abs(fx - (fw - 4)) < 1.1;
     if (inCol && fy >= archH) return mod(fy, 6) === 0 ? C.gold : C.navy;
     const t = Math.min(1, Math.abs(fx - cx) / rx);
     const archY = archH * (1 - Math.sqrt(1 - t * t)) + 1;
     if (Math.abs(fx - cx) <= rx && Math.abs(fy - archY) < 0.8) return C.red;
-    if (fy < archY || Math.abs(fx - cx) > rx + 1) return C.ivory;
-    const dx = Math.abs(fx - cx);
-    if (dx < 0.6 && fy > archH) return C.brown;
-    const k = mod(Math.round(fh - fy), 5);
-    if (fy > archH && dx < (fh - fy) * 0.35 && dx >= 1 && k === 0) return C.green;
-    if (fy > archH && dx < (fh - fy) * 0.35 && k === 1 && mod(Math.round(dx), 2) === 1) return C.dgreen;
+    if (fy < archY || Math.abs(fx - cx) > rx + 1) return mod(fx + fy, 4) === 0 ? C.gold : C.ivory;
+    const l = LAMP.at(fx - (cx - 3), fy - archH * 0.35 - 1);
+    if (l) return l;
+    if (Math.abs(fx - cx) < 0.6 && fy >= archY && fy < archH * 0.35 + 1) return C.gold;
+    // a vase of three flowers on the floor of the arch
+    const vTop = fh - 9;
+    const v = VASE.at(fx - (cx - 4), fy - vTop);
+    if (v) return v;
+    const bunch = vTop - 15;
+    if (bunch > archH * 0.35 + 8) {
+      for (const [ox, oy, col] of [[0, 0, C.red], [-7, 4, C.pink], [7, 4, C.navy]] as [number, number, string][]) {
+        const f = FLOWER.at(fx - (cx - 3 + ox), fy - (bunch + oy));
+        if (f) return f === 'P' ? col : f;
+        const y0 = bunch + oy + 7, k = (vTop - fy) / (vTop - y0);
+        if (fy >= y0 && fy < vTop && Math.abs(fx - (cx + ox * k)) < 0.7) return C.green;
+      }
+    }
+    const u = mod(fx - Math.round(cx) + 4, 9) - 4, w = mod(fy - fh, 9) - 4;
+    if (Math.abs(u) + Math.abs(w) === 0 && fy < bunch - 2) return C.beige;
     return C.cream;
   } })),
   d('shamseh', 'prayer', 'Shamseh sun', 'شمسه', framed({ bw: 6, ink: C.black, guard: C.gold, border: bMeander(C.dnavy, C.gold), field: (fx, fy, fw, fh) => {
