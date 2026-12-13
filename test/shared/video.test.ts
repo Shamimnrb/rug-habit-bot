@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { DAYS, GAP_DAY, FPS, DURATION, PARTS, rugAt, captionAt, reminderAt, cheerAt } from '../../video/woven/score';
+import { rugPattern } from '../../video/woven/rug';
+
+const frames = Math.round(DURATION * FPS);
+
+describe('the video score', () => {
+  it('starts on an empty loom and ends with every day woven', () => {
+    expect(rugAt(0)).toEqual({ day: 0, col: 0 });
+    expect(rugAt(DURATION).day).toBe(DAYS);
+    expect(rugAt((frames - 1) / FPS).day).toBe(DAYS);
+  });
+
+  it('never unweaves', () => {
+    let last = -1;
+    for (let f = 0; f < frames; f++) {
+      const { day, col } = rugAt(f / FPS);
+      const v = day * 1000 + col;
+      expect(v).toBeGreaterThanOrEqual(last);
+      last = v;
+    }
+  });
+
+  it('keeps every caption on screen long enough to read, in both languages', () => {
+    expect(PARTS).toHaveLength(6);
+    for (const lang of ['en', 'fa'] as const) {
+      for (const p of PARTS) {
+        let shown = 0;
+        for (let f = 0; f < frames; f++) if (captionAt(f / FPS, lang) === p[lang]) shown++;
+        expect(shown / FPS).toBeGreaterThanOrEqual(2.5);
+      }
+    }
+  });
+
+  it('uses the owner’s Persian captions', () => {
+    expect(PARTS.map((p) => p.fa)).toEqual([
+      'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن.',
+      'یه کار کوچیک انتخاب کن.',
+      'انجامش بده، یه رج بباف. هر روز.',
+      'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور.',
+      'روز به روز، رج به رج.',
+      'قالیت بافته شد.',
+    ]);
+  });
+
+  it('weaves the gap day while its caption is on screen', () => {
+    const t = PARTS[3];
+    const days = [t.from, t.to].map((s) => rugAt(s).day);
+    expect(days[0]).toBeLessThan(GAP_DAY);
+    expect(days[1]).toBeGreaterThanOrEqual(GAP_DAY);
+  });
+
+  it('shows the reminder only in part 3 and the cheer only at the end', () => {
+    expect(reminderAt(0)).toBe(0);
+    expect(reminderAt((PARTS[2].from + PARTS[2].to) / 2)).toBe(1);
+    expect(cheerAt(10)).toBe(0);
+    expect(cheerAt(DURATION)).toBe(1);
+    expect(cheerAt(PARTS[5].from - 0.01)).toBe(0);
+  });
+});
+
+describe('the video rug', () => {
+  const hex = /^#[0-9a-f]{6}$/;
+  it('is 100 knots wide and four knot-rows a day', () => {
+    const r = rugPattern('en');
+    expect(r.w).toBe(100);
+    expect(r.h).toBe(DAYS * 4);
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) expect(r.color(x, y)).toMatch(hex);
+  });
+
+  it('differs between English and Persian only in the word band', () => {
+    const en = rugPattern('en'), fa = rugPattern('fa');
+    const rows = new Set<number>();
+    for (let y = 0; y < en.h; y++) for (let x = 0; x < en.w; x++) if (en.color(x, y) !== fa.color(x, y)) rows.add(y);
+    expect(rows.size).toBeGreaterThan(5);
+    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(28);
+    expect(Math.min(...rows)).toBeGreaterThan(5); // below the top border
+  });
+});
