@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAYS, GAP_DAY, FPS, DURATION, PARTS, rugAt, captionAt, reminderAt, cheerAt } from '../../video/woven/score';
+import { DAYS, GAP_DAY, FPS, DURATION, PARTS, COVER, rugAt, captionAt, cheerAt, isCover } from '../../video/woven/score';
 import { rugPattern } from '../../video/woven/rug';
 
 const frames = Math.round(DURATION * FPS);
@@ -68,12 +68,17 @@ describe('the video score', () => {
     expect(days[1]).toBeGreaterThanOrEqual(GAP_DAY);
   });
 
-  it('shows the reminder only in part 3 and the cheer only at the end', () => {
-    expect(reminderAt(0)).toBe(0);
-    expect(reminderAt((PARTS[2].from + PARTS[2].to) / 2)).toBe(1);
+  it('shows the cheer only at the end', () => {
     expect(cheerAt(10)).toBe(0);
     expect(cheerAt(DURATION)).toBe(1);
     expect(cheerAt(PARTS[5].from - 0.01)).toBe(0);
+  });
+
+  it('puts the cover on the first frame only, with a line in each language', () => {
+    expect(isCover(0)).toBe(true);
+    expect(isCover(1 / FPS)).toBe(false);
+    expect(COVER.en).toBe('Weave your habits, row by row.');
+    expect(COVER.fa).toBe('عادت‌هات رو رج به رج بباف.');
   });
 });
 

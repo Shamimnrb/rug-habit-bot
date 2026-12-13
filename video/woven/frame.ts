@@ -2,7 +2,7 @@
 // arch and cypresses in fine ink, the loom, and the rug knot by knot. Captions are Lalezar; Persian is set right to left.
 import { drawArch, drawBird, drawCypress, NAVY, SAFFRON, MADDER } from '../../web/src/poster';
 import { shade } from '../../shared/palette';
-import { DAYS, DURATION, GAP_DAY, ROWS_PER_DAY, WIDTH, rugAt, captionAt, reminderAt, cheerAt, partAt, PARTS, type Lang } from './score';
+import { DAYS, DURATION, GAP_DAY, ROWS_PER_DAY, WIDTH, rugAt, captionAt, cheerAt, partAt, PARTS, COVER, isCover, type Lang } from './score';
 import { rugPattern, type RugPattern } from './rug';
 
 export const W = 1080, H = 1920;
@@ -155,35 +155,6 @@ function drawDayLabel(g: CanvasRenderingContext2D, t: number): void {
   g.restore();
 }
 
-/** A Telegram-style notification from the bot sliding down over the top of the arch, drawn in square pixels. */
-function drawReminder(g: CanvasRenderingContext2D, t: number): void {
-  const a = reminderAt(t);
-  if (a <= 0) return;
-  const w = 860, h = 150, x = (W - w) / 2, y = captionY(2) - 330 - (1 - a) * 60; // just above its caption
-  g.save(); g.globalAlpha = a;
-  const P = 8; // pixel corners
-  const box = (bx: number, by: number, bw: number, bh: number, c: string) => {
-    g.fillStyle = c;
-    g.fillRect(bx + 2 * P, by, bw - 4 * P, bh); g.fillRect(bx + P, by + P, bw - 2 * P, bh - 2 * P); g.fillRect(bx, by + 2 * P, bw, bh - 4 * P);
-  };
-  box(x + 6, y + 10, w, h, 'rgba(28,35,80,0.25)');
-  box(x - 4, y - 4, w + 8, h + 8, NAVY);
-  box(x, y, w, h, '#fbf6ea');
-  // the bot's icon: a tiny knotted rug
-  const ix = lang === 'fa' ? x + w - 130 : x + 24, iy = y + 27;
-  for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) {
-    const c = pattern.color(Math.floor(i * 8.3), RUG_H - 1 - Math.floor(j * 3));
-    g.fillStyle = c; g.fillRect(ix + i * 8, iy + j * 8, 8, 8);
-  }
-  g.direction = lang === 'fa' ? 'rtl' : 'ltr'; g.textAlign = lang === 'fa' ? 'right' : 'left';
-  const tx = lang === 'fa' ? x + w - 152 : x + 148;
-  g.fillStyle = '#2f80c8'; g.font = 'bold 34px Vazirmatn';
-  g.fillText(lang === 'fa' ? 'رج' : 'Raj', tx, y + 60);
-  g.fillStyle = NAVY; g.font = '38px Vazirmatn';
-  g.fillText(lang === 'fa' ? 'وقت رج امروزه! انجامش دادی؟' : 'Time for today’s row. Done it?', tx, y + 112);
-  g.restore();
-}
-
 // Pixel people, 12×20, two poses: hands apart and hands clapped together in front of the chest.
 const BODY = [
   '....hhhh....',
@@ -262,12 +233,28 @@ function drawCheer(g: CanvasRenderingContext2D, t: number): void {
   }
 }
 
+/** The cover: the rug finished on the loom, a line above it and the bot's name, as at the end but still. */
+function drawCover(g: CanvasRenderingContext2D): void {
+  g.drawImage(back, 0, 0);
+  drawRug(g, DURATION);
+  g.save();
+  g.fillStyle = NAVY; g.textAlign = 'center'; g.direction = lang === 'fa' ? 'rtl' : 'ltr';
+  g.font = `${lang === 'fa' ? 80 : 78}px Lalezar`;
+  const lines = wrap(g, COVER[lang], 940), lh = 104;
+  lines.forEach((l, j) => g.fillText(l, W / 2, 240 + (j - (lines.length - 1) / 2) * lh + 28));
+  const w = 560, h = 104, x = (W - w) / 2, y = 1700 + 40;
+  g.fillStyle = NAVY; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill();
+  g.fillStyle = PAPER; g.font = '56px Lalezar'; g.direction = 'ltr';
+  g.fillText('@RajHabitBot', W / 2, y + h / 2 + 20);
+  g.restore();
+}
+
 export function drawFrame(g: CanvasRenderingContext2D, t: number): void {
+  if (isCover(t)) { drawCover(g); return; }
   g.drawImage(back, 0, 0);
   drawRug(g, t);
   drawDayLabel(g, t);
   drawCaption(g, t);
-  drawReminder(g, t);
   drawCheer(g, t);
   if (cheerAt(t) <= 0) {
     g.save(); g.fillStyle = INK_SOFT; g.globalAlpha = 0.8; g.font = '40px Lalezar'; g.textAlign = 'center';

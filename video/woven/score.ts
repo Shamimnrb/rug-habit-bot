@@ -1,5 +1,5 @@
 // The intro video's timing: one rug of DAYS rows woven from WEAVE_FROM to WEAVE_TO seconds, six captions,
-// the Telegram reminder in part 3 and the cheering at the end. Everything else (frames, sound) reads from here.
+// the cover on the first frame and the cheering at the end. Everything else (frames, sound) reads from here.
 
 export const DAYS = 35;
 export const GAP_DAY = 18;
@@ -44,11 +44,9 @@ export function captionAt(t: number, lang: Lang): string | null {
   return i < 0 ? null : PARTS[i][lang];
 }
 
-/** 0..1: the Telegram reminder bubble, in the middle of part 3. */
-export function reminderAt(t: number): number {
-  const { from, to } = PARTS[2];
-  return clamp01(Math.min((t - from - 0.2) / 0.4, (to - 0.2 - t) / 0.4));
-}
+/** The first frame is a cover (Telegram and Instagram show it before the video plays): the finished rug and a line. */
+export const COVER: Record<Lang, string> = { en: 'Weave your habits, row by row.', fa: 'عادت‌هات رو رج به رج بباف.' };
+export const isCover = (t: number): boolean => t < 0.5 / FPS;
 
 /** 0..1: the cheering at the end, from the last caption on. */
 export function cheerAt(t: number): number {
