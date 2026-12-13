@@ -3,7 +3,7 @@
 import { OPEN_WARP, RUG_PALETTES, WARP, shade } from './palette';
 import { designColor } from './designs';
 import type { RowStatus } from './rules';
-import type { Colorway } from './types';
+import type { ClassicColorway, Colorway } from './types';
 
 export interface PixelGrid {
   w: number;
@@ -62,10 +62,10 @@ export interface RevealOptions {
 }
 
 /** Draw a rug whose bottom pixel row is `bottomY`, woven bottom-up (row index 0 = day 1). */
-export function drawRug(grid: PixelGrid, ox: number, bottomY: number, days: number, rows: RowStatus[], colorway: Colorway | string, opts: RevealOptions = {}): void {
+export function drawRug(grid: PixelGrid, ox: number, bottomY: number, days: number, rows: RowStatus[], colorway: Colorway, opts: RevealOptions = {}): void {
   const { width: W, rowH } = rugGeometry(days);
   const H = days * rowH;
-  const ink = RUG_PALETTES[colorway as Colorway]?.ink ?? designColor(colorway, 0, 0, W, H);
+  const ink = RUG_PALETTES[colorway as ClassicColorway]?.ink ?? designColor(colorway, 0, 0, W, H);
   for (let y = 0; y < H; y++) {
     const fromBottom = H - 1 - y;
     const day = Math.floor(fromBottom / rowH) + 1;

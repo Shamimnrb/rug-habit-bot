@@ -63,6 +63,19 @@ describe('Mini App API', () => {
     expect((await call('POST', '/api/habits', valid, auth2)).json.scene).toBe(0);
   });
 
+  it('accepts one of the new designs and files the rug under its category', async () => {
+    const r = await call('POST', '/api/habits', { ...valid, colorway: 'savar', kind: 'other' });
+    expect(r.status).toBe(201);
+    expect(r.json).toMatchObject({ colorway: 'savar', kind: 'movement' });
+  });
+
+  it('keeps the chosen kind for a classic rug and refuses an unknown design', async () => {
+    expect((await call('POST', '/api/habits', { ...valid, colorway: 'indigo', kind: 'other' })).json).toMatchObject({ colorway: 'indigo', kind: 'other' });
+    const r = await call('POST', '/api/habits', { ...valid, colorway: 'nope' });
+    expect(r.status).toBe(400);
+    expect(r.json.error).toBe('colorway_invalid');
+  });
+
   it('rejects lengths outside 7–90 days', async () => {
     expect((await call('POST', '/api/habits', { ...valid, days: 6 })).status).toBe(400);
     expect((await call('POST', '/api/habits', { ...valid, days: 91 })).status).toBe(400);

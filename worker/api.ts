@@ -1,7 +1,8 @@
 // The API: the addresses the in-app screen calls to read and change your rugs.
 import { changeWeekdays, DAILY, isEvery, isWeekdayMask, parseSchedule } from '../shared/rules';
 import { addDays, localDate, isValidTimeZone } from '../shared/time';
-import { COLORWAYS, KINDS, type Lang } from '../shared/types';
+import { KINDS, type Kind, type Lang } from '../shared/types';
+import { designOf, isDesign } from '../shared/designs';
 import { validateInitData } from './auth';
 import * as db from './db';
 import { adminStats, isAdmin, sendDataFiles } from './admin';
@@ -67,19 +68,25 @@ function parseReminder(v: unknown): Parsed<number> {
   return m ? { ok: true, v: Number(m[1]) * 60 + Number(m[2]) } : { ok: false, code: 'reminder_invalid' };
 }
 
+/** A new design files the rug under its category; a classic colourway keeps the kind the app sent. */
+function kindFor(design: string, sent: Kind): Kind {
+  const c = designOf(design).category;
+  return c === 'classic' ? sent : c;
+}
+
 function parseNewHabit(b: any): Parsed<{ step: string; days: number; reminderMin: number; colorway: any; kind: any; weekdays: number; every: number }> {
   const step = parseStep(b?.step);
   if (!step.ok) return step;
   if (!Number.isInteger(b.days) || b.days < 7 || b.days > 90) return { ok: false, code: 'days_out_of_range' };
   const reminder = parseReminder(b.reminder);
   if (!reminder.ok) return reminder;
-  if (!COLORWAYS.includes(b.colorway)) return { ok: false, code: 'colorway_invalid' };
+  if (!isDesign(b.colorway)) return { ok: false, code: 'colorway_invalid' };
   if (!KINDS.includes(b.kind)) return { ok: false, code: 'kind_invalid' };
   const weekdays = b.weekdays === undefined ? DAILY : b.weekdays;
   if (!isWeekdayMask(weekdays)) return { ok: false, code: 'weekdays_invalid' };
   const every = b.every === undefined ? 1 : b.every;
   if (!isEvery(every)) return { ok: false, code: 'every_invalid' };
-  return { ok: true, v: { step: step.v, days: b.days, reminderMin: reminder.v, colorway: b.colorway, kind: b.kind, weekdays, every } };
+  return { ok: true, v: { step: step.v, days: b.days, reminderMin: reminder.v, colorway: b.colorway, kind: kindFor(b.colorway, b.kind), weekdays, every } };
 }
 
 export async function handleApi(request: Request, env: Env, ctx: ExecutionContext, now = Date.now()): Promise<Response> {
