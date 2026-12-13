@@ -55,26 +55,60 @@ describe('bot', () => {
       calls.push({ method, payload });
       return { ok: true, result: method === 'sendPhoto' ? { message_id: 42 } : method === 'sendMessage' ? { message_id: 1 } : true } as any;
     }];
-    await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM users;');
+    await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM users; DELETE FROM settings;');
     await env.DB.prepare("INSERT INTO users (id, lang, tz, tz_set, created_at) VALUES (1, 'en', ?, 1, 0)").bind(TZ).run();
   });
   afterEach(() => { telegramTestHooks.transformers = []; });
 
+  const startCmd = (id: number, lang = 'en') =>
+    update({ message: { message_id: 1, date: 0, chat: { id, type: 'private' }, from: from(id, lang), text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }] } });
+
   it('welcomes a Persian speaker in Persian and remembers them', async () => {
-    await send(update({ message: { message_id: 1, date: 0, chat: { id: 7, type: 'private' }, from: from(7, 'fa'), text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }] } }));
-    const msg = calls.find((c) => c.method === 'sendMessage')!;
-    expect(msg.payload.text).toBe(MESSAGES.fa.welcome);
+    await send(startCmd(7, 'fa'));
+    const msg = calls.find((c) => c.method === 'sendVideo')!;
+    expect(msg.payload.caption).toBe(MESSAGES.fa.welcome);
     expect((await env.DB.prepare('SELECT lang FROM users WHERE id = 7').first<any>()).lang).toBe('fa');
   });
 
-  it('welcomes a newcomer with one warm line and one button that starts their first rug', async () => {
-    await send(update({ message: { message_id: 1, date: 0, chat: { id: 7, type: 'private' }, from: from(7, 'fa'), text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }] } }));
-    const msg = calls.find((c) => c.method === 'sendMessage')!;
-    expect(msg.payload.text).not.toContain('۱.'); // no instruction list any more
+  it('welcomes a newcomer with the intro film in their language, the welcome under it and one button that starts their first rug', async () => {
+    await send(startCmd(7, 'fa'));
+    expect(calls.filter((c) => c.method === 'sendMessage')).toHaveLength(0);
+    const msg = calls.find((c) => c.method === 'sendVideo')!;
+    expect(msg.payload.video).toBe(`${env.APP_URL}/intro/raj-intro-fa.mp4`);
+    expect(msg.payload).toMatchObject({ width: 1080, height: 1920, supports_streaming: true });
+    expect(msg.payload.caption).not.toContain('۱.'); // no instruction list any more
     const buttons = msg.payload.reply_markup.inline_keyboard.flat();
     expect(buttons).toHaveLength(1);
     expect(buttons[0].text).toBe(MESSAGES.fa.start_first_rug);
     expect(buttons[0].web_app.url).toMatch(/#\/new$/);
+  });
+
+  it('sends the English film to everyone else, and reuses Telegram\'s copy once it has one', async () => {
+    telegramTestHooks.transformers = [async (_prev, method, payload) => {
+      calls.push({ method, payload });
+      return { ok: true, result: method === 'sendVideo' ? { message_id: 3, video: { file_id: `VID_${(payload as any).video.slice(-6, -4)}` } } : true } as any;
+    }];
+    await send(startCmd(7, 'en'));
+    await send(startCmd(8, 'de'));
+    await send(startCmd(9, 'fa'));
+    await send(startCmd(10, 'fa'));
+    expect(calls.filter((c) => c.method === 'sendVideo').map((c) => c.payload.video)).toEqual([
+      `${env.APP_URL}/intro/raj-intro-en.mp4`, 'VID_en', `${env.APP_URL}/intro/raj-intro-fa.mp4`, 'VID_fa',
+    ]);
+  });
+
+  it('falls back to the plain welcome if the film cannot be sent, and forgets a copy Telegram no longer has', async () => {
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('intro_video_en', 'VID_gone')").run();
+    telegramTestHooks.transformers = [async (_prev, method, payload) => {
+      calls.push({ method, payload });
+      if (method === 'sendVideo') return { ok: false, error_code: 400, description: 'Bad Request: wrong file identifier' } as any;
+      return { ok: true, result: { message_id: 1 } } as any;
+    }];
+    await send(startCmd(7, 'en'));
+    const msg = calls.find((c) => c.method === 'sendMessage')!;
+    expect(msg.payload.text).toBe(MESSAGES.en.welcome);
+    expect(msg.payload.reply_markup.inline_keyboard.flat()[0].text).toBe(MESSAGES.en.start_first_rug);
+    expect(await env.DB.prepare("SELECT value FROM settings WHERE key = 'intro_video_en'").first()).toBeNull();
   });
 
   it('opens My rugs on /start for someone who already has a rug', async () => {

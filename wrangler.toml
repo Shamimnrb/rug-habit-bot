@@ -14,6 +14,10 @@ migrations_dir = "migrations"
 [vars]
 APP_URL = "https://rug-habit-bot.rug-habit-bot.workers.dev"
 
+# The intro films, served as plain files at /intro/… for Telegram to fetch the first time each is sent.
+[assets]
+directory = "./public"
+
 [triggers]
 crons = ["* * * * *"]
 

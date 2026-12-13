@@ -1,5 +1,5 @@
 // The bot's brain: answers /start, handles the "Done ✓" buttons and sends rug pictures.
-import { Bot, InlineKeyboard, InputFile, type Context } from 'grammy';
+import { Api, Bot, InlineKeyboard, InputFile, type Context } from 'grammy';
 import { t } from '../shared/i18n';
 import { isHalfwayRow } from '../shared/rules';
 import type { Lang } from '../shared/types';
@@ -81,7 +81,8 @@ function createBot(env: Env, now: number): Bot {
     // A newcomer gets one button that starts their first rug; someone with rugs goes to them.
     const hasRug = (await db.listHabits(env.DB, ctx.from!.id)).length > 0;
     const button = hasRug ? new InlineKeyboard().webApp(t(lang, 'open_rugs'), appLink(env, 'rugs')) : new InlineKeyboard().webApp(t(lang, 'start_first_rug'), appLink(env, 'new'));
-    await ctx.reply(t(lang, 'welcome'), { reply_markup: button });
+    if (hasRug) await ctx.reply(t(lang, 'welcome'), { reply_markup: button });
+    else await sendIntro(env, ctx.api, ctx.chat.id, lang, button);
     await ctx.api.setChatMenuButton({ chat_id: ctx.chat.id, menu_button: { type: 'web_app', text: t(lang, 'open_rugs'), web_app: { url: appLink(env, 'rugs') } } });
   });
 
@@ -168,4 +169,24 @@ export async function handleSetup(request: Request, env: Env): Promise<Response>
   await api.setMyDescription('', { language_code: 'fa' });
   await api.setMyShortDescription('', { language_code: 'fa' });
   return Response.json({ ok: true, webhook: `${origin}/telegram/webhook` });
+}
+
+/**
+ * A newcomer's welcome: the intro film in their language with the welcome under it and the button that starts
+ * their first rug. The first time, Telegram fetches the film from our /intro/ files; after that we send its own
+ * copy by id. If the film cannot be sent, the plain welcome goes instead, so nobody is left without one.
+ */
+async function sendIntro(env: Env, api: Api, chatId: number, lang: Lang, button: InlineKeyboard): Promise<void> {
+  const key = `intro_video_${lang}`;
+  const saved = await db.getSetting(env.DB, key);
+  try {
+    const msg = await api.sendVideo(chatId, saved ?? `${env.APP_URL}/intro/raj-intro-${lang}.mp4`, {
+      caption: t(lang, 'welcome'), reply_markup: button, width: 1080, height: 1920, duration: 31, supports_streaming: true,
+    });
+    if (!saved && msg.video?.file_id) await db.setSetting(env.DB, key, msg.video.file_id);
+  } catch (e) {
+    console.error('intro film not sent', e);
+    if (saved) await db.setSetting(env.DB, key, null);
+    await api.sendMessage(chatId, t(lang, 'welcome'), { reply_markup: button });
+  }
 }

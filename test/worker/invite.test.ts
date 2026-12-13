@@ -27,6 +27,7 @@ async function start(userId: number, payload: string, name = 'Sara', language_co
 }
 
 const toInviter = (id: number) => calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === id);
+const welcomed = (id: number) => calls.filter((c) => c.method === 'sendVideo' && c.payload.chat_id === id).map((c) => c.payload.caption);
 
 describe('inviting a friend', () => {
   beforeEach(async () => {
@@ -48,7 +49,7 @@ describe('inviting a friend', () => {
     const code = (await me(1)).invite;
     await start(9, `inv_${code}`, 'Sara');
     expect(toInviter(1).map((c) => c.payload.text)).toEqual(['Sara started weaving with Raj because of you 🧶']);
-    expect(toInviter(9).map((c) => c.payload.text)).toEqual([MESSAGES.en.welcome]);
+    expect(welcomed(9)).toEqual([MESSAGES.en.welcome]);
     expect((await me(1)).invited).toBe(1);
   });
 
@@ -73,7 +74,8 @@ describe('inviting a friend', () => {
     await start(1, `inv_${code}`);
     await start(9, 'inv_zzzzzzzz');
     await start(10, 'inv_<script>');
-    expect(calls.filter((c) => c.method === 'sendMessage').map((c) => c.payload.text)).toEqual([MESSAGES.en.welcome, MESSAGES.en.welcome, MESSAGES.en.welcome]);
+    expect(calls.filter((c) => c.method === 'sendMessage')).toHaveLength(0);
+    expect([1, 9, 10].flatMap(welcomed)).toEqual([MESSAGES.en.welcome, MESSAGES.en.welcome, MESSAGES.en.welcome]);
     expect((await me(1)).invited).toBe(0);
   });
 
@@ -82,7 +84,7 @@ describe('inviting a friend', () => {
     await env.DB.prepare('UPDATE users SET blocked = 1 WHERE id = 1').run();
     await start(9, `inv_${code}`);
     expect(toInviter(1)).toHaveLength(0);
-    expect(toInviter(9)).toHaveLength(1);
+    expect(welcomed(9)).toHaveLength(1);
     expect((await me(1)).invited).toBe(1);
   });
 });

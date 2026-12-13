@@ -261,3 +261,12 @@ export type EventKind = 'share' | 'invite';
 export async function addEvent(db: D1Database, userId: number, kind: EventKind, at: number): Promise<void> {
   await db.prepare('INSERT INTO events (user_id, kind, at) VALUES (?, ?, ?)').bind(userId, kind, at).run();
 }
+
+export async function getSetting(db: D1Database, key: string): Promise<string | null> {
+  return (await db.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first<{ value: string }>())?.value ?? null;
+}
+
+export async function setSetting(db: D1Database, key: string, value: string | null): Promise<void> {
+  if (value === null) await db.prepare('DELETE FROM settings WHERE key = ?').bind(key).run();
+  else await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value).run();
+}
