@@ -7,7 +7,7 @@ import { renderSettings } from '../../web/src/screens/settings';
 
 const days = Array.from({ length: 14 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, newUsers: i === 13 ? 2 : 0, rows: i, active: i ? 1 : 0 }));
 const STATS = {
-  totals: { users: 12, newToday: 2, activeToday: 5, active7: 8, weaving: 9, finished: 1, rows: 140, rowsToday: 6, rows7: 30, invited: 7 },
+  totals: { users: 12, newToday: 2, activeToday: 5, active7: 8, weaving: 9, finished: 1, rows: 140, rowsToday: 6, rows7: 30, invited: 7, blocked: 3 },
   signals: { startedRug: 8, noRug: 4, wove3: 6, quiet: 2, openedToday: 5, invitedSomeone: 3, pressedInvite: 7, wove1: 6, rows3: 4, finishedRug: 1 },
   days,
 };
@@ -56,6 +56,7 @@ describe('the owner dashboard screen', () => {
       'Started a rug': '8', 'Wove in the last 3 days': '6', 'Went quiet': '2', 'Opened the app today': '5', 'Invited someone who joined': '3',
     });
     expect(root.querySelector('.tile.signal .tile-note')!.textContent).toBe('4 never did');
+    expect(root.querySelector('.tile .tile-note')!.textContent).toBe('+2 today · 3 blocked the bot');
     const invited = [...root.querySelectorAll('.tile.signal')].find((t) => t.querySelector('.tile-label')!.textContent === 'Invited someone who joined')!;
     expect(invited.querySelector('.tile-note')!.textContent).toBe('7 pressed Invite');
     const charts = root.querySelectorAll('.chart');

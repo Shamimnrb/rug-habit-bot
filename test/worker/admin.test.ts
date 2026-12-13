@@ -52,7 +52,7 @@ describe('the owner dashboard', () => {
 
   it('counts people, rugs and rows, with days in the owner\'s time zone', async () => {
     const s = await (await get('/api/admin', 1)).json<any>();
-    expect(s.totals).toEqual({ users: 3, newToday: 1, activeToday: 2, active7: 2, weaving: 2, finished: 1, rows: 4, rowsToday: 2, rows7: 3, invited: 2 });
+    expect(s.totals).toEqual({ users: 3, newToday: 1, activeToday: 2, active7: 2, weaving: 2, finished: 1, rows: 4, rowsToday: 2, rows7: 3, invited: 2, blocked: 0 });
     expect(s.days).toHaveLength(14);
     expect(s.days[13]).toEqual({ date: '2026-12-10', newUsers: 1, rows: 2, active: 2 });
     expect(s.days[12]).toEqual({ date: '2026-12-09', newUsers: 1, rows: 1, active: 1 });
@@ -66,6 +66,13 @@ describe('the owner dashboard', () => {
     await env.DB.prepare("INSERT INTO events (user_id, kind, at) VALUES (2, 'invite', 0), (2, 'invite', 1), (1, 'invite', 2), (2, 'share', 3)").run();
     const s = await (await get('/api/admin', 1)).json<any>();
     expect(s.signals).toMatchObject({ invitedSomeone: 1, pressedInvite: 1 });
+  });
+
+  it('counts people who blocked the bot apart, and leaves them out of the people count and the funnel', async () => {
+    await env.DB.prepare('UPDATE users SET blocked = 1 WHERE id = 4').run();
+    const s = await (await get('/api/admin', 1)).json<any>();
+    expect(s.totals).toMatchObject({ users: 2, blocked: 1 });
+    expect(s.signals).toMatchObject({ startedRug: 1, noRug: 1, wove1: 1, rows3: 0, finishedRug: 0 });
   });
 
   it('gives the funnel: who wove a first row, who reached three rows on a rug, who finished one (the owner left out)', async () => {

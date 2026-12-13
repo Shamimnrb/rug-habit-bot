@@ -5,7 +5,7 @@ import { h } from '../dom';
 import { go } from '../router';
 
 interface Stats {
-  totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number };
+  totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number; blocked: number };
   signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number; wove1: number; rows3: number; finishedRug: number };
   days: { date: string; newUsers: number; rows: number; active: number }[];
 }
@@ -88,7 +88,7 @@ export function renderDashboard(root: HTMLElement): void {
     const g = s.signals;
     body.replaceChildren(
       h('div', { class: 'tiles' },
-        tile('People', t.users, t.newToday ? `+${t.newToday} today` : undefined),
+        tile('People', t.users, [t.newToday ? `+${t.newToday} today` : '', t.blocked ? `${t.blocked} blocked the bot` : ''].filter(Boolean).join(' · ') || undefined),
         tile('Active today', t.activeToday),
         tile('Active this week', t.active7),
         tile('Rows today', t.rowsToday, `${t.rows7} this week`),
