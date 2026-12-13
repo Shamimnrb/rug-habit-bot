@@ -59,6 +59,16 @@ describe('the owner dashboard', () => {
     expect(s.days[0].date).toBe('2026-11-27');
   });
 
+  it('counts rugs by category and design, most chosen first (the owner and deleted rugs left out)', async () => {
+    await env.DB.prepare(`INSERT INTO habits (user_id, step, days, start_date, reminder_min, colorway, kind, status, finish_at, created_at)
+      VALUES (3, 'x', 7, '2026-12-10', 480, 'savar', 'movement', 'weaving', 0, 0)`).run();
+    const s = await (await get('/api/admin', 1)).json<any>();
+    expect(s.categories).toEqual([{ category: 'reading', rugs: 3 }, { category: 'movement', rugs: 1 }]);
+    expect(s.designs).toEqual([{ design: 'madder', rugs: 3 }, { design: 'savar', rugs: 1 }]);
+    const { rugs } = await adminDetails(env as any, TZ, NOW);
+    expect(rugs.find((r) => r.person === 3)).toMatchObject({ category: 'movement', design: 'savar' });
+  });
+
   it('counts who brought in someone who joined, and who pressed Invite (the owner\'s own invites left out)', async () => {
     await env.DB.exec('DELETE FROM events;');
     // #1 (user 4) brings in user 5; #2 (user 2) presses Invite twice but nobody joins yet; the owner's 2 invites don't count.

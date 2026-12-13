@@ -1,6 +1,7 @@
-// Every rug design: the four classic colourways of the first pattern, and thirty more in ten habit categories.
+// Every rug design: the four classic colourways of the first pattern, and thirty pictorial ones in ten habit categories,
+// each with a clear picture of its habit in the middle (shared/emblems.ts).
 // A design is a colour for knot (x, y) of a w×h rug: 52 knots wide, as tall as its rows need (42 to 90 knots),
-// so it can be drawn at any length and woven row by row. Repeating designs fit a whole number of repeats to the length.
+// so it can be drawn at any length and woven row by row. Longer rugs fill the field above and below the picture with rows of small motifs.
 import { RUG_PALETTES } from './palette';
 import { patternColor } from './pattern';
 import { COLORWAYS } from './types';
@@ -44,23 +45,7 @@ function framed(o: { bw: number; ink: string; guard: string; inner?: string; bor
   };
 }
 
-/** Split a length into a whole number of cells close to `target`; where n falls. */
-function cells(n: number, size: number, target: number) {
-  const count = Math.max(1, Math.round(size / target)), len = size / count;
-  const i = Math.min(count - 1, Math.floor(n / len));
-  return { i, l: n - i * len, len, count };
-}
 
-/** Columns for staggered rows: odd rows shift half a cell and drop the cut-off cell at each end. null = between motifs. */
-function staggered(fx: number, fw: number, target: number, odd: boolean) {
-  const base = cells(0, fw, target);
-  if (!odd) return cells(fx, fw, target);
-  const x = fx - base.len / 2, w = fw - base.len;
-  if (base.count < 2 || x < 0 || x >= w) return null;
-  return cells(x, w, target);
-}
-
-const hash = (a: number, b: number) => { let v = (a * 374761393 + b * 668265263) | 0; v = (v ^ (v >>> 13)) * 1274126177; return (v ^ (v >>> 16)) >>> 0; };
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 /** A little picture drawn with letters; '.' is see-through. */
@@ -97,7 +82,6 @@ const bTeeth = (a1: string, a2: string, p = 6): Border => (a, c, cw) => {
   const t = Math.abs(mod(a, p) - p / 2) / (p / 2);
   return c + 0.5 < t * cw ? a1 : a2;
 };
-const bStripes = (...cols: string[]): Border => (_a, c) => cols[c % cols.length];
 const bMeander = (bg: string, fg: string): Border => (a, c, cw) => {
   const u = mod(a, 6), v = c;
   if (cw < 3) return (u + v) % 3 === 0 ? fg : bg;
@@ -105,13 +89,6 @@ const bMeander = (bg: string, fg: string): Border => (a, c, cw) => {
   return u === 0 || u === 3 ? fg : bg;
 };
 
-/** 1 inside a stepped diamond, more outside: the angular medallions of village rugs. */
-const diamond = (dx: number, dy: number, rx: number, ry: number) => Math.abs(dx) / rx + Math.abs(dy) / ry;
-const ellipse = (dx: number, dy: number, rx: number, ry: number) => Math.hypot(dx / rx, dy / ry);
-const octagon = (dx: number, dy: number, rx: number, ry: number) => {
-  const a = Math.abs(dx) / rx, b = Math.abs(dy) / ry;
-  return Math.max(a, b, (a + b) / 1.45);
-};
 
 type Small = { w: number; h: number; at(x: number, y: number, flip?: boolean): string | null };
 
@@ -165,15 +142,6 @@ const DEER = sprite([
   '.a.a..a.a.',
   '.a..a.a..a',
 ], { a: C.gold, c: C.ivory });
-const HORSE = sprite([
-  '.......aa.',
-  '......aaaa',
-  '.....aaa..',
-  'aaaaaaaa..',
-  'a.aaaaaa..',
-  '..a.a.a.a.',
-  '..a..a.a..',
-], { a: C.ivory });
 const CYPRESS = sprite([
   '...g...',
   '..ggg..',
@@ -222,16 +190,6 @@ const ROSE = sprite([
   '.prrrp.',
   '..ppp..',
 ], { p: C.pink, r: C.rose, q: C.wine });
-const VASE = sprite([
-  '..aaaaa..',
-  '...aba...',
-  '..aabaa..',
-  '.aabbbaa.',
-  'aabbcbbaa',
-  'aabbbbbaa',
-  '.aabbbaa.',
-  '..aaaaa..',
-], { a: C.gold, b: C.navy, c: C.ivory });
 const LAMP = sprite([
   '...a...',
   '...a...',
@@ -252,17 +210,6 @@ const FLOWER = sprite([
 ], { P: 'P', y: C.gold, q: C.red, l: C.green });
 const FLOWER_RED = { w: 7, h: 7, at: (x: number, y: number, f?: boolean) => { const c = FLOWER.at(x, y, f); return c === 'P' ? C.rose : c; } };
 const BIRD_GOLD = { w: 8, h: 6, at: (x: number, y: number, f?: boolean) => { const c = BIRD.at(x, y, f); return c === C.navy ? C.gold : c === C.gold ? C.red : c; } };
-const KUFIC = sprite([
-  'tttttttt.',
-  't......t.',
-  't.tttt.t.',
-  't.t..t.t.',
-  't.t.tt.t.',
-  't.t....t.',
-  't.tttttt.',
-  't........',
-  'ttttttttt',
-], { t: 'T' });
 
 // ---- The thirty designs ------------------------------------------------------------------------------------
 const d = (id: string, category: DesignCategory, en: string, fa: string, color: Color): Design => ({ id, category, name: { en, fa }, color });

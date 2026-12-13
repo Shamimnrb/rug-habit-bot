@@ -16,6 +16,16 @@ export interface AdminStats {
    *  brought in someone who joined / ever pressed Invite. */
   signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number; wove1: number; rows3: number; finishedRug: number };
   days: { date: string; newUsers: number; rows: number; active: number }[];
+  /** Rugs made (not deleted), by the habit category their design pictures and by design: most chosen first. */
+  categories: { category: string; rugs: number }[];
+  designs: { design: string; rugs: number }[];
+}
+
+/** Counts by a key, most first; ties keep the order first seen. */
+function tally<K extends string>(values: string[], key: K): ({ [P in K]: string } & { rugs: number })[] {
+  const m = new Map<string, number>();
+  for (const v of values) m.set(v, (m.get(v) ?? 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1]).map(([v, n]) => ({ [key]: v, rugs: n }) as { [P in K]: string } & { rugs: number });
 }
 
 export const DASHBOARD_DAYS = 14;
@@ -30,7 +40,7 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
   // People who blocked the bot are counted apart: they're out of reach, so they leave the people count and the funnel.
   const users = everyone.filter((u) => !u.blocked);
   const reachable = new Set(users.map((u) => u.id));
-  const allHabits = (await env.DB.prepare('SELECT user_id, status, deleted FROM habits').all<any>()).results.filter(notOwner);
+  const allHabits = (await env.DB.prepare('SELECT user_id, status, deleted, kind, colorway FROM habits ORDER BY id').all<any>()).results.filter(notOwner);
   const habits = allHabits.filter((h) => !h.deleted);
   const rows = (await env.DB.prepare('SELECT h.user_id, c.habit_id, c.at FROM checkins c JOIN habits h ON h.id = c.habit_id').all<any>()).results.filter(notOwner);
 
@@ -73,6 +83,8 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
       weaving: habits.filter((h) => h.status === 'weaving').length, finished: habits.filter((h) => h.status === 'finished').length,
       rows: rows.length, rowsToday: todayStats.rows, rows7, invited: everyone.filter((u) => u.invited_by != null).length, blocked: everyone.length - users.length,
     },
+    categories: tally(habits.map((h) => h.kind), 'category'),
+    designs: tally(habits.map((h) => h.colorway), 'design'),
     days: dates.map((date) => { const d = days.get(date)!; return { date, newUsers: d.newUsers, rows: d.rows, active: d.active.size }; }),
     signals: {
       startedRug: madeRug.size, noRug: users.filter((u) => !madeRug.has(u.id)).length, wove3: wove3.size,
@@ -87,7 +99,7 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
 type Cell = string | number;
 export interface PersonLine { person: number; joined: string; language: string; time_zone: string; invited_by: Cell; blocked: string; last_seen: string; days_opened: number; invite_taps: number; shares: number; rugs: number; rows_woven: number; last_woven: string }
 export interface RugLine {
-  rug: number; person: number; category: string; rows: number; weekdays: string; reminder: string; started: string; status: string; finished_on: string;
+  rug: number; person: number; category: string; design: string; rows: number; weekdays: string; reminder: string; started: string; status: string; finished_on: string;
   woven: number; missed: number; streak: number; best_streak: number; minutes_after_reminder: Cell;
   from_reminder: number; from_app: number; from_chat: number; from_unknown: number;
   /** One letter per row: W woven, x missed, o today (not woven yet), . still to come. */
@@ -140,7 +152,7 @@ export async function adminDetails(env: Env, tz: string, now: number): Promise<{
     }
     delays.sort((a, b) => a - b);
     rugs.push({
-      rug: i + 1, person, category: h.kind, rows: h.days, weekdays: view.every > 1 ? 'every other day' : weekdayText(view.weekdays), reminder: minutesToHHMM(h.reminder_min),
+      rug: i + 1, person, category: h.kind, design: h.colorway, rows: h.days, weekdays: view.every > 1 ? 'every other day' : weekdayText(view.weekdays), reminder: minutesToHHMM(h.reminder_min),
       started: h.start_date, status: h.deleted ? 'deleted' : h.status, finished_on: h.finished_at ? localDate(utz, h.finished_at) : '',
       woven: view.woven, missed: view.gaps, streak, best_streak: best, minutes_after_reminder: delays.length ? delays[Math.floor((delays.length - 1) / 2)] : '',
       from_reminder: from.reminder, from_app: from.app, from_chat: from.chat, from_unknown: from.unknown,

@@ -10,6 +10,8 @@ const STATS = {
   totals: { users: 12, newToday: 2, activeToday: 5, active7: 8, weaving: 9, finished: 1, rows: 140, rowsToday: 6, rows7: 30, invited: 7, blocked: 3 },
   signals: { startedRug: 8, noRug: 4, wove3: 6, quiet: 2, openedToday: 5, invitedSomeone: 3, pressedInvite: 7, wove1: 6, rows3: 4, finishedRug: 1 },
   days,
+  categories: [{ category: 'reading', rugs: 3 }, { category: 'other', rugs: 2 }, { category: 'movement', rugs: 1 }],
+  designs: [{ design: 'madder', rugs: 2 }, { design: 'ketabgol', rugs: 2 }, { design: 'savar', rugs: 1 }],
 };
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -65,6 +67,14 @@ describe('the owner dashboard screen', () => {
     // The details live in the data files, not here.
     expect(root.querySelector('table')).toBeNull();
     expect(root.querySelector('.weaver')).toBeNull();
+  });
+
+  it('shows which categories and designs people pick, by name, most chosen first', async () => {
+    renderDashboard(root);
+    await flush(); await flush();
+    const rows = (sel: string) => [...root.querySelectorAll(`${sel} li`)].map((li) => [li.querySelector('.funnel-label')!.textContent, li.querySelector('.funnel-num')!.textContent]);
+    expect(rows('.by-category')).toEqual([['Reading', '3'], ['Classic designs', '2'], ['Exercise', '1']]);
+    expect(rows('.by-design')).toEqual([['Madder red', '2'], ['Book in bloom', '2'], ['Horse rider', '1']]);
   });
 
   it('asks the bot to send the data files to the owner\'s chat', async () => {

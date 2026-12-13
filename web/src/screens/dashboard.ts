@@ -1,5 +1,7 @@
 // The owner's dashboard: the headline numbers and signals. The details (every person, rug and row) are sent as
 // spreadsheet files to the owner's chat. Only the owner's account can load either. English only: it's for the owner.
+import { MESSAGES } from '../../../shared/i18n';
+import { designOf, isDesign } from '../../../shared/designs';
 import { api } from '../api';
 import { h } from '../dom';
 import { go } from '../router';
@@ -8,7 +10,15 @@ interface Stats {
   totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number; blocked: number };
   signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number; wove1: number; rows3: number; finishedRug: number };
   days: { date: string; newUsers: number; rows: number; active: number }[];
+  categories?: { category: string; rugs: number }[];
+  designs?: { design: string; rugs: number }[];
 }
+
+/** A rug made in a classic colourway keeps the kind the app sent ("other"): those are the classic designs. */
+const categoryName = (c: string) => (c === 'other' ? 'Classic designs' : (MESSAGES.en as Record<string, string>)[`cat_${c}`] ?? c);
+const designName = (d: string) => (isDesign(d) ? designOf(d).name.en : d);
+const counts = (cls: string, list: { name: string; rugs: number }[]) =>
+  h('ol', { class: `tally ${cls}` }, ...list.map(({ name, rugs }) => h('li', {}, h('span', { class: 'funnel-label' }, name), h('span', { class: 'funnel-num' }, String(rugs)))));
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const short = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`;
@@ -106,6 +116,10 @@ export function renderDashboard(root: HTMLElement): void {
         tile('Invited someone who joined', g.invitedSomeone, `${g.pressedInvite} pressed Invite`, 'tile signal')),
       barChart('Rows woven per day · last 14 days', s.days, (d) => d.rows, ['row', 'rows'], 'var(--madder)'),
       barChart('New people per day · last 14 days', s.days, (d) => d.newUsers, ['person', 'people'], 'var(--navy)'),
+      h('h2', { class: 'dash-h2' }, 'Rugs by category'),
+      counts('by-category', (s.categories ?? []).map((c) => ({ name: categoryName(c.category), rugs: c.rugs }))),
+      h('h2', { class: 'dash-h2' }, 'Rugs by design'),
+      counts('by-design', (s.designs ?? []).map((d) => ({ name: designName(d.design), rugs: d.rugs }))),
       h('h2', { class: 'dash-h2' }, 'The details'),
       exportButton(),
     );
