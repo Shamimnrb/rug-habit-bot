@@ -3,7 +3,8 @@
 // On a phone the keyboard takes half the screen: while a field is being typed in, the rug picture steps aside so the
 // question, the field and Next stay in sight; Enter moves on, and a tap anywhere else closes the keyboard.
 import { faDigits, type MessageKey } from '../../../shared/i18n';
-import { COLORWAYS, type Colorway } from '../../../shared/types';
+import { CATEGORIES, DESIGNS } from '../../../shared/designs';
+import type { Colorway } from '../../../shared/types';
 import type { HabitView } from '../../../shared/views';
 import { api, ApiError } from '../api';
 import { h } from '../dom';
@@ -95,8 +96,13 @@ export function renderNewRug(root: HTMLElement): void {
       });
       body = [h('div', { class: 'choices' }, ...choices), h('label', { class: 'field other-time' }, h('span', {}, tr('days_custom')), custom)];
     } else {
-      body = [h('div', { class: 'choices swatches' }, ...COLORWAYS.map((c) =>
-        radio('colorway', c, a.colorway === c, h('span', {}, tr(`colorway_${c}` as MessageKey)), () => { a.colorway = c; redrawPreview(); })))];
+      // The four classic rugs first; below them every other design, grouped by the habit it pictures.
+      body = (['classic', ...CATEGORIES] as const).map((cat) => h('section', { class: 'design-group', 'data-category': cat },
+        h('h2', {}, tr(`cat_${cat}` as MessageKey)),
+        h('div', { class: 'choices swatches designs' }, ...DESIGNS.filter((d) => d.category === cat).map((d) =>
+          radio('colorway', d.id, a.colorway === d.id,
+            h('span', { class: 'design-pick' }, rugThumb({ days: 7, rows: Array(7).fill('done'), colorway: d.id }, 84, 70, 'design-thumb'), h('span', {}, d.name[lang()])),
+            () => { a.colorway = d.id; redrawPreview(); })))));
     }
 
     nextBtn.addEventListener('click', () => {

@@ -231,6 +231,29 @@ describe('the other screens', () => {
     expect(root.querySelector<HTMLElement>('.wizard-preview')!.dataset.colorway).toBe('firuzeh');
   });
 
+  it('shows the four classic rugs first, then every new design under its category', () => {
+    renderNewRug(root);
+    typeStep('Read'); next(); next(); next();
+    const values = [...root.querySelectorAll<HTMLInputElement>('[name="colorway"]')].map((r) => r.value);
+    expect(values.slice(0, 4)).toEqual(['madder', 'ivory', 'indigo', 'firuzeh']);
+    expect(values).toHaveLength(34);
+    const groups = [...root.querySelectorAll<HTMLElement>('.design-group')];
+    expect(groups.map((g) => g.dataset.category)).toEqual(['classic', 'movement', 'health', 'diet', 'music', 'study', 'coding', 'language', 'reading', 'writing', 'prayer']);
+    expect(groups[1].querySelector('h2')!.textContent).toBe('Exercise');
+    expect([...groups[1].querySelectorAll<HTMLInputElement>('input')].map((r) => r.value)).toEqual(['savar', 'pahlevan', 'chogan']);
+    expect(groups[1].querySelector('.choice')!.textContent).toContain('Horse rider');
+  });
+
+  it('weaves the picked design into the preview and sends it', async () => {
+    renderNewRug(root);
+    typeStep('Read'); next(); next(); next();
+    click('[name="colorway"][value="ghanun"]');
+    expect(root.querySelector<HTMLElement>('.wizard-preview')!.dataset.colorway).toBe('ghanun');
+    click('[data-action="finish"]');
+    await flush(); await flush();
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ colorway: 'ghanun' });
+  });
+
   it('sends exactly the new rug and opens its loom; going back keeps the answers', async () => {
     renderNewRug(root);
     typeStep('  Read 10 pages ');
