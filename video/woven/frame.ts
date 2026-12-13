@@ -105,21 +105,37 @@ function wrap(g: CanvasRenderingContext2D, text: string, max: number): string[] 
   return best;
 }
 
+/** Where a part's caption sits: on the bare warp just above where the rug will have reached by the part's end,
+ *  so the eye reads it beside the weaving. It stays put for its part. The last caption goes above the loom. */
+function captionY(i: number): number {
+  if (i === PARTS.length - 1) return 250;
+  const reached = rowTop(Math.min(DAYS, rugAt(PARTS[i].to).day + 1));
+  return Math.max(250, reached - 190);
+}
+
 function drawCaption(g: CanvasRenderingContext2D, t: number): void {
   const text = captionAt(t, lang);
   if (!text) return;
-  const p = PARTS[partAt(t)];
+  const i = partAt(t), p = PARTS[i];
   const fadeIn = p.from === 0 ? 1 : Math.min(1, (t - p.from) / 0.3); // the first caption is there from frame one (the cover)
   const a = Math.min(fadeIn, p.to > DURATION ? 1 : (p.to - t) / 0.3);
   const rise = (1 - fadeIn) * 16;
   g.save();
   g.globalAlpha = Math.max(0, a);
-  g.fillStyle = NAVY; g.textAlign = 'center'; g.direction = lang === 'fa' ? 'rtl' : 'ltr';
-  const size = lang === 'fa' ? 68 : 72;
+  g.textAlign = 'center'; g.direction = lang === 'fa' ? 'rtl' : 'ltr';
+  const size = lang === 'fa' ? 66 : 68;
   g.font = `${size}px Lalezar`;
-  const lines = wrap(g, text, 940);
-  const lh = size * 1.32, cy = 250;
-  lines.forEach((l, i) => g.fillText(l, W / 2, cy + rise + (i - (lines.length - 1) / 2) * lh + size * 0.35));
+  const lines = wrap(g, text, 860);
+  const lh = size * 1.3, cy = captionY(i) + rise;
+  if (i < PARTS.length - 1) {
+    // a paper card over the warp, so the words read cleanly
+    const w = Math.max(...lines.map((l) => g.measureText(l).width)) + 80, h = lines.length * lh + 44;
+    g.fillStyle = 'rgba(28,35,80,0.18)'; g.beginPath(); g.roundRect((W - w) / 2 + 5, cy - h / 2 + 8, w, h, 26); g.fill();
+    g.fillStyle = '#f7eedb'; g.beginPath(); g.roundRect((W - w) / 2, cy - h / 2, w, h, 26); g.fill();
+    g.strokeStyle = 'rgba(28,35,80,0.35)'; g.lineWidth = 2; g.stroke();
+  }
+  g.fillStyle = NAVY;
+  lines.forEach((l, j) => g.fillText(l, W / 2, cy + (j - (lines.length - 1) / 2) * lh + size * 0.35));
   g.restore();
 }
 
@@ -143,7 +159,7 @@ function drawDayLabel(g: CanvasRenderingContext2D, t: number): void {
 function drawReminder(g: CanvasRenderingContext2D, t: number): void {
   const a = reminderAt(t);
   if (a <= 0) return;
-  const w = 860, h = 150, x = (W - w) / 2, y = 420 - (1 - a) * 60;
+  const w = 860, h = 150, x = (W - w) / 2, y = captionY(2) - 330 - (1 - a) * 60; // just above its caption
   g.save(); g.globalAlpha = a;
   const P = 8; // pixel corners
   const box = (bx: number, by: number, bw: number, bh: number, c: string) => {

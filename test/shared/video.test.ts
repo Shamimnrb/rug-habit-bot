@@ -36,6 +36,14 @@ describe('the video score', () => {
     }
   });
 
+  it('gives each caption time for its words, and none outstays its welcome', () => {
+    for (const p of PARTS.slice(0, 5)) {
+      const words = Math.max(p.en.split(' ').length, p.fa.split(' ').length);
+      expect(p.to - p.from).toBeGreaterThanOrEqual(Math.max(2.5, 0.8 + 0.3 * words));
+      expect(p.to - p.from).toBeLessThanOrEqual(6);
+    }
+  });
+
   it('uses the owner’s Persian captions', () => {
     expect(PARTS.map((p) => p.fa)).toEqual([
       'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن.',
