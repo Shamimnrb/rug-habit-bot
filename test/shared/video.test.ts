@@ -5,6 +5,10 @@ import { rugPattern } from '../../video/woven/rug';
 const frames = Math.round(DURATION * FPS);
 
 describe('the video score', () => {
+  it('lasts 31 seconds', () => {
+    expect(DURATION).toBe(31);
+  });
+
   it('starts on an empty loom and ends with every day woven', () => {
     expect(rugAt(0)).toEqual({ day: 0, col: 0 });
     expect(rugAt(DURATION).day).toBe(DAYS);
@@ -68,12 +72,20 @@ describe('the video rug', () => {
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) expect(r.color(x, y)).toMatch(hex);
   });
 
-  it('differs between English and Persian only in the word band', () => {
+  it('is the same rug in both languages, with no words woven in', () => {
     const en = rugPattern('en'), fa = rugPattern('fa');
-    const rows = new Set<number>();
-    for (let y = 0; y < en.h; y++) for (let x = 0; x < en.w; x++) if (en.color(x, y) !== fa.color(x, y)) rows.add(y);
-    expect(rows.size).toBeGreaterThan(5);
-    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(28);
-    expect(Math.min(...rows)).toBeGreaterThan(5); // below the top border
+    for (let y = 0; y < en.h; y++) for (let x = 0; x < en.w; x++) expect(fa.color(x, y)).toBe(en.color(x, y));
+  });
+
+  it('is a classic medallion rug: mirrored left-right and top-bottom, a gold heart in the middle, a red field', () => {
+    const r = rugPattern('en');
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+      expect(r.color(r.w - 1 - x, y)).toBe(r.color(x, y));
+      expect(r.color(x, r.h - 1 - y)).toBe(r.color(x, y));
+    }
+    expect(r.color(49, 69)).toBe('#e3a83b');
+    let red = 0;
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (r.color(x, y) === '#a3302a') red++;
+    expect(red / (r.w * r.h)).toBeGreaterThan(0.2);
   });
 });

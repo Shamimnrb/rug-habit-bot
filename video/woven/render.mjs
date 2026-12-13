@@ -3,17 +3,19 @@
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 const { chromium } = createRequire(import.meta.url)('playwright');
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const lang = process.argv[2] ?? 'en';
 const only = process.argv.slice(3).map(Number);
-const FPS = 30, FRAMES = 35 * FPS;
+const FPS = 30, FRAMES = 31 * FPS;
 
 await build({ entryPoints: [join(here, 'frame.ts')], bundle: true, format: 'iife', outfile: join(here, 'out', 'frame.js'), logLevel: 'error' });
-const dir = join(here, 'out', lang); mkdirSync(dir, { recursive: true });
+const dir = join(here, 'out', lang);
+if (!only.length) rmSync(dir, { recursive: true, force: true }); // no stale frames from a longer cut
+mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 page.on('pageerror', (e) => { console.error(e); process.exit(1); });

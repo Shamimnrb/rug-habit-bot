@@ -4,9 +4,9 @@
 export const DAYS = 35;
 export const GAP_DAY = 12;
 export const FPS = 30;
-export const DURATION = 35;
-export const WEAVE_FROM = 1.5;
-export const WEAVE_TO = 29;
+export const DURATION = 31;
+export const WEAVE_FROM = 0.6;
+export const WEAVE_TO = 26;
 export const WIDTH = 100;
 export const ROWS_PER_DAY = 4;
 
@@ -14,12 +14,12 @@ export type Lang = 'en' | 'fa';
 export interface Part { from: number; to: number; en: string; fa: string }
 
 export const PARTS: Part[] = [
-  { from: 0, to: 3.6, en: 'Do a good thing again and again, until it becomes a habit.', fa: 'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن.' },
-  { from: 3.6, to: 7, en: 'Pick one small thing.', fa: 'یه کار کوچیک انتخاب کن.' },
-  { from: 7, to: 10, en: 'Do it, weave a row. Every day.', fa: 'انجامش بده، یه رج بباف. هر روز.' },
-  { from: 10, to: 14, en: 'Missed a day? The rug goes on. So does life.', fa: 'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور.' },
-  { from: 14, to: 29.2, en: 'Day by day, row by row.', fa: 'روز به روز، رج به رج.' },
-  { from: 29.2, to: DURATION + 1, en: 'Your rug is woven.', fa: 'قالیت بافته شد.' },
+  { from: 0, to: 3, en: 'Do a good thing again and again, until it becomes a habit.', fa: 'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن.' },
+  { from: 3, to: 5.8, en: 'Pick one small thing.', fa: 'یه کار کوچیک انتخاب کن.' },
+  { from: 5.8, to: 8.5, en: 'Do it, weave a row. Every day.', fa: 'انجامش بده، یه رج بباف. هر روز.' },
+  { from: 8.5, to: 12.5, en: 'Missed a day? The rug goes on. So does life.', fa: 'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور.' },
+  { from: 12.5, to: 26.2, en: 'Day by day, row by row.', fa: 'روز به روز، رج به رج.' },
+  { from: 26.2, to: DURATION + 1, en: 'Your rug is woven.', fa: 'قالیت بافته شد.' },
 ];
 
 const SEC_PER_DAY = (WEAVE_TO - WEAVE_FROM) / DAYS;

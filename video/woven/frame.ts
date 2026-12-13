@@ -2,7 +2,7 @@
 // arch and cypresses in fine ink, the loom, and the rug knot by knot. Captions are Lalezar; Persian is set right to left.
 import { drawArch, drawBird, drawCypress, NAVY, SAFFRON, MADDER } from '../../web/src/poster';
 import { shade } from '../../shared/palette';
-import { DAYS, GAP_DAY, ROWS_PER_DAY, WIDTH, rugAt, captionAt, reminderAt, cheerAt, partAt, PARTS, type Lang } from './score';
+import { DAYS, DURATION, GAP_DAY, ROWS_PER_DAY, WIDTH, rugAt, captionAt, reminderAt, cheerAt, partAt, PARTS, type Lang } from './score';
 import { rugPattern, type RugPattern } from './rug';
 
 export const W = 1080, H = 1920;
@@ -110,7 +110,7 @@ function drawCaption(g: CanvasRenderingContext2D, t: number): void {
   if (!text) return;
   const p = PARTS[partAt(t)];
   const fadeIn = p.from === 0 ? 1 : Math.min(1, (t - p.from) / 0.3); // the first caption is there from frame one (the cover)
-  const a = Math.min(fadeIn, p.to > 35 ? 1 : (p.to - t) / 0.3);
+  const a = Math.min(fadeIn, p.to > DURATION ? 1 : (p.to - t) / 0.3);
   const rise = (1 - fadeIn) * 16;
   g.save();
   g.globalAlpha = Math.max(0, a);
