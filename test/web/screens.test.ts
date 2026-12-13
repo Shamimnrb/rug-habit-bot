@@ -205,6 +205,15 @@ describe('the other screens', () => {
     expect(stepName()).toBe('days');
   });
 
+  it('keeps the rug picture in place while typing on a computer, where no keyboard covers the screen', () => {
+    window.matchMedia = ((q: string) => ({ matches: false, media: q })) as any;
+    try {
+      renderNewRug(root);
+      root.querySelector<HTMLInputElement>('[name="step"]')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      expect(root.querySelector('.wizard')!.classList.contains('typing')).toBe(false);
+    } finally { delete (window as any).matchMedia; }
+  });
+
   it('closes the keyboard when the page around the field is tapped', () => {
     renderNewRug(root);
     const step = root.querySelector<HTMLInputElement>('[name="step"]')!;

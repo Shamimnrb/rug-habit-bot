@@ -1,5 +1,6 @@
 // The poster look: the rug drawn knot by knot, and quiet line drawings around it (an arch, cypresses, a bird).
 // The rug pattern itself comes from the shared engine, so the app and the chat picture always agree.
+import { shade } from '../../shared/palette';
 import { createGrid, drawRug, getColor, rugGeometry, RUG_WIDTH, type PixelGrid, type RevealOptions } from '../../shared/pixels';
 import { SCENES, type Colorway, type Scene } from '../../shared/types';
 import type { HabitView } from '../../shared/views';
@@ -76,8 +77,10 @@ export function drawKnotRug(g: CanvasRenderingContext2D, rug: RugLike, ox: numbe
       const done = status === 'done' || (day === opts.revealDay && x < (opts.revealCols ?? 0));
       const px = ox + x * k, py = oy + y * k;
       if (done) {
-        if (inset) { g.fillStyle = '#2a1512'; g.fillRect(px, py, k, k); }
-        g.fillStyle = getColor(grid, x, y) ?? '#2a1512';
+        const c = getColor(grid, x, y) ?? '#2a1512';
+        // The line between knots is the knot's own colour darkened: near-black lines dulled small, long rugs.
+        if (inset) { g.fillStyle = shade(c, 0.78); g.fillRect(px, py, k, k); }
+        g.fillStyle = c;
         g.fillRect(px + inset, py + inset, k - inset * 2, k - inset * 2);
       } else if (status === 'gap' && firstOfDay && x % 2 === 0) {
         g.fillStyle = 'rgba(28,35,80,0.32)';

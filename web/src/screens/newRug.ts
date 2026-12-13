@@ -154,9 +154,12 @@ const typed = (el: EventTarget | null): el is HTMLInputElement =>
   el instanceof HTMLInputElement && ['text', 'number', 'time'].includes(el.type);
 
 /** While a field has the keyboard: hide the picture, keep Next just under the field, Enter = Next, a tap elsewhere = done. */
+/** A phone or tablet, whose on-screen keyboard takes half the screen. */
+const touchScreen = () => !window.matchMedia || window.matchMedia('(pointer: coarse)').matches;
+
 function keyboardFriendly(wizard: HTMLElement, nav: HTMLElement, next: HTMLButtonElement): void {
   wizard.addEventListener('focusin', (e) => {
-    if (!typed(e.target)) return;
+    if (!typed(e.target) || !touchScreen()) return; // a computer has no keyboard sliding over the page: nothing should move
     wizard.classList.add('typing');
     setTimeout(() => nav.scrollIntoView?.({ block: 'nearest' }), 300); // after the keyboard has slid up
   });
