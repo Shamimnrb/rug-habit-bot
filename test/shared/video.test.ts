@@ -28,6 +28,10 @@ describe('the video score', () => {
     expect(rugAt((from + to) / 2).day).toBe(GAP_DAY - 1);
   });
 
+  it('leaves the missed row a third of the way from an edge, not through the middle of the medallion', () => {
+    expect(Math.abs(GAP_DAY / DAYS - 0.5)).toBeGreaterThanOrEqual(0.15);
+  });
+
   it('lasts 31 seconds', () => {
     expect(DURATION).toBe(31);
   });

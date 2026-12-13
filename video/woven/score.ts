@@ -2,7 +2,7 @@
 // the cover on the first frame and the cheering at the end. Everything else (frames, sound) reads from here.
 
 export const DAYS = 35;
-export const GAP_DAY = 18;
+export const GAP_DAY = 24;
 export const FPS = 30;
 export const DURATION = 31;
 export const WEAVE_FROM = 0.6;
@@ -16,9 +16,9 @@ export interface Part { from: number; to: number; en: string; fa: string }
 export const PARTS: Part[] = [
   { from: 2, to: 6.6, en: 'Do a good thing again and again, until it becomes a habit', fa: 'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن' },
   { from: 6.6, to: 9.4, en: 'Pick one small thing', fa: 'یه کار کوچیک انتخاب کن' },
-  { from: 9.4, to: 12.6, en: 'Do it, weave a row. Every day', fa: 'انجامش بده، یه رج بباف. هر روز' },
-  { from: 12.6, to: 17, en: 'Missed a day? The rug goes on. So does life', fa: 'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور' },
-  { from: 17, to: 21.5, en: 'Day by day, row by row', fa: 'روز به روز، رج به رج' },
+  { from: 9.4, to: 13.4, en: 'Do it, weave a row. Every day', fa: 'انجامش بده، یه رج بباف. هر روز' },
+  { from: 16.3, to: 20.7, en: 'Missed a day? The rug goes on. So does life', fa: 'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور' },
+  { from: 20.7, to: 25.2, en: 'Day by day, row by row', fa: 'روز به روز، رج به رج' },
   { from: 26.2, to: DURATION + 1, en: 'Your rug is woven', fa: 'قالیت بافته شد' },
 ];
 
