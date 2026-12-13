@@ -4,6 +4,7 @@
 import { RUG_PALETTES } from './palette';
 import { patternColor } from './pattern';
 import { COLORWAYS } from './types';
+import { Pic, bookInBloom, qanun, rider } from './emblems';
 
 export const CATEGORIES = ['movement', 'health', 'diet', 'music', 'study', 'coding', 'language', 'reading', 'writing', 'prayer'] as const;
 export type DesignCategory = (typeof CATEGORIES)[number];
@@ -111,6 +112,48 @@ const octagon = (dx: number, dy: number, rx: number, ry: number) => {
   return Math.max(a, b, (a + b) / 1.45);
 };
 
+type Small = { w: number; h: number; at(x: number, y: number, flip?: boolean): string | null };
+
+/** A rug with one picture in the middle of its field. On longer rugs, rows of small motifs fill the field above
+ * and below it. `bg` paints the rest (near = within 2 knots of a picture, kept plain). */
+function emblemRug(o: { bw: number; ink: string; guard: string; inner?: string; border: Border; pic: Pic; extras?: Small[]; bg: (fx: number, fy: number, fw: number, fh: number, near: boolean) => string }): Color {
+  const gap = 3;
+  return framed({ ...o, field: (fx, fy, fw, fh) => {
+    const ox = Math.floor((fw - o.pic.w) / 2), oy = Math.floor((fh - o.pic.h) / 2);
+    const c = o.pic.get(fx - ox, fy - oy);
+    if (c) return c;
+    let near = fx >= ox - 2 && fx < ox + o.pic.w + 2 && fy >= oy - 2 && fy < oy + o.pic.h + 2;
+    const ex = o.extras;
+    if (ex?.length && !near) {
+      const eh = Math.max(...ex.map((e) => e.h)), ew = Math.max(...ex.map((e) => e.w));
+      const above = fy < oy, d = above ? oy - gap - 1 - fy : fy - (oy + o.pic.h + gap);
+      const room = above ? oy - gap : fh - (oy + o.pic.h + gap);
+      const rows = Math.floor((room + gap - 1) / (eh + gap));
+      const k = Math.floor(d / (eh + gap));
+      if (d >= 0 && k < rows) {
+        const ly = d - k * (eh + gap), n = Math.max(1, Math.min(3, Math.floor((fw + gap) / (ew + gap)) - (k % 2)));
+        const slot = fw / n, i = Math.min(n - 1, Math.floor(fx / slot));
+        const e = ex[(k + i + (above ? 0 : 1)) % ex.length];
+        const lx = fx - Math.round(i * slot + (slot - e.w) / 2);
+        const yy = above ? eh - 1 - ly : ly;
+        const pick = e.at(lx, yy - (eh - e.h), (i + k) % 2 === 1);
+        if (pick) return pick;
+        if (lx >= -1 && lx <= e.w && ly >= -1 && ly <= eh) near = true;
+      }
+    }
+    return o.bg(fx, fy, fw, fh, near);
+  } });
+}
+
+/** Small diamond florets on a plain ground, kept clear of the picture. */
+const florets = (ground: string, a: string, b: string, p = 7) => (fx: number, fy: number, _w: number, fh: number, near: boolean) => {
+  if (near) return ground;
+  const odd = mod(Math.floor((fy - fh) / p), 2) === 1;
+  const u = mod(fx + (odd ? Math.floor(p / 2) : 0), p) - Math.floor(p / 2), v = mod(fy - fh, p) - Math.floor(p / 2);
+  const r = Math.abs(u) + Math.abs(v);
+  return r === 0 ? a : r === 1 ? b : ground;
+};
+
 // ---- Sprites -------------------------------------------------------------------------------------------------
 const DEER = sprite([
   '.......c.c',
@@ -206,6 +249,8 @@ const FLOWER = sprite([
   '.lPPPl.',
   'l..P..l',
 ], { P: 'P', y: C.gold, q: C.red, l: C.green });
+const FLOWER_RED = { w: 7, h: 7, at: (x: number, y: number, f?: boolean) => { const c = FLOWER.at(x, y, f); return c === 'P' ? C.rose : c; } };
+const BIRD_GOLD = { w: 8, h: 6, at: (x: number, y: number, f?: boolean) => { const c = BIRD.at(x, y, f); return c === C.navy ? C.gold : c === C.gold ? C.red : c; } };
 const KUFIC = sprite([
   'tttttttt.',
   't......t.',
@@ -613,6 +658,12 @@ const FRESH: Design[] = [
   } })),
 ];
 
+export const SAMPLES: Design[] = [
+  d('savar', 'movement', 'Horse rider', 'سوارکار', emblemRug({ bw: 4, ink: C.ink, guard: C.ivory, border: bRosettes(C.navy, C.gold, C.ivory, 7), pic: rider(), extras: [DEER, CYPRESS], bg: florets(C.red, C.gold, C.dred) })),
+  d('ketabgol', 'reading', 'Book in bloom', 'کتاب و گل', emblemRug({ bw: 4, ink: C.ink, guard: C.red, border: bZigzag(C.dgreen, C.gold), pic: bookInBloom(), extras: [FLOWER_RED, BIRD], bg: florets(C.cream, C.green, C.beige, 8) })),
+  d('ghanun', 'music', 'Qanun', 'قانون', emblemRug({ bw: 4, ink: C.ink, guard: C.gold, border: bDiamonds(C.red, C.ivory, C.gold, 6), pic: qanun(), extras: [BIRD_GOLD, FLOWER_RED], bg: florets(C.navy, C.gold, C.dnavy) })),
+];
+
 const CLASSIC_NAMES: Record<string, { en: string; fa: string }> = {
   madder: { en: 'Madder red', fa: 'روناسی' }, ivory: { en: 'Ivory', fa: 'شیری' }, indigo: { en: 'Indigo', fa: 'نیلی' }, firuzeh: { en: 'Turquoise', fa: 'فیروزه‌ای' },
 };
@@ -620,6 +671,7 @@ const CLASSIC_NAMES: Record<string, { en: string; fa: string }> = {
 export const DESIGNS: Design[] = [
   ...COLORWAYS.map((c): Design => ({ id: c, category: 'classic', name: CLASSIC_NAMES[c], color: (x, y, w, h) => patternColor(x, y, w, h, RUG_PALETTES[c]) })),
   ...FRESH,
+  ...SAMPLES,
 ];
 
 const BY_ID = new Map(DESIGNS.map((x) => [x.id, x]));
