@@ -26,3 +26,6 @@ export function backPath(route: Route, habits: { id: number; status: string }[])
   if (route.screen === 'loom' && habits.find((x) => x.id === route.id)?.status === 'finished') return 'gallery';
   return 'rugs';
 }
+
+/** Whether the weaver has moved from screen to screen since the app opened. If not, they came straight from the chat. */
+export const journey = { inApp: false };

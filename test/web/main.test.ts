@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyLang } from '../../web/src/lang';
-import { parseRoute } from '../../web/src/router';
+import { journey, parseRoute } from '../../web/src/router';
 import { boot, state } from '../../web/src/main';
 
 function telegramStub() {
@@ -82,5 +82,16 @@ describe('the app shell', () => {
     location.hash = '#/rug/4';
     back();
     expect(location.hash).toBe('#/rugs');
+  });
+
+  it('remembers once the weaver has moved inside the app, so Back on a rug knows where they came from', async () => {
+    mockServer(true);
+    location.hash = '#/rug/3';
+    journey.inApp = false;
+    await boot();
+    expect(journey.inApp).toBe(false); // opened straight on the rug, from the chat
+    location.hash = '#/rugs';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(journey.inApp).toBe(true);
   });
 });

@@ -30,8 +30,8 @@ h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 32px; 
 .btn { min-height: 52px; border: 0; border-radius: 999px; padding: 10px 20px; font-weight: 700; font-size: 17px; background: var(--navy); color: var(--paper);
   display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; transition: transform 0.1s ease, background 0.2s ease; }
 .btn:active { transform: scale(0.98); }
-/* Close stays at the bottom of the screen, under the thumb. */
-.panel > [data-action="close"] { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1; box-shadow: 0 6px 18px rgba(28, 35, 80, 0.18); }
+/* Back stays at the bottom of the screen, under the thumb, on paper so the page doesn't show through. */
+.panel > .btn.secondary[data-action="back"] { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1; background: var(--paper-card); }
 .woven-note { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; color: var(--navy); }
 .woven-check { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--saffron); font-size: 13px; font-weight: 700; }
 .link-btn { border: 0; background: none; padding: 6px 4px; font: inherit; font-size: 14px; color: rgba(28, 35, 80, 0.6); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

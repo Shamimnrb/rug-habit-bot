@@ -7,7 +7,7 @@ import { h } from '../dom';
 import { lang, tr } from '../lang';
 import { state } from '../main';
 import { dayTop, drawLoomStage, loomLayout, sharpCanvas, STAGE_H, STAGE_W } from '../poster';
-import { go } from '../router';
+import { go, journey } from '../router';
 import { webApp } from '../telegram';
 import { sound } from '../sound';
 import { animations, milestones } from '../weave';
@@ -115,14 +115,16 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   if (habit.status === 'weaving' && yesterdayOpen) {
     buttons.push(h('button', { class: 'btn secondary', 'data-action': 'weave-yesterday', onclick: () => void weave(yesterday) }, tr('weave_yesterday')));
   }
-  // Today is woven: say so quietly, put closing the app at hand, and keep unweaving to a small link that asks first.
+  // Today is woven: say so quietly, put Back at hand, and keep unweaving to a small link that asks first.
+  // Back returns the way the weaver came: to the chat if the rug opened from there, else to My rugs.
   const wovenToday = habit.status === 'weaving' && todayRow === 'done';
   let after: HTMLElement | null = null;
   if (wovenToday) {
     const tg = webApp();
     const undoLink = h('button', { class: 'link-btn', 'data-action': 'undo-today', onclick: () => void undo() }, tr('unweave'));
     buttons.push(undoLink);
-    if (tg?.close) buttons.unshift(h('button', { class: 'btn', 'data-action': 'close', onclick: () => tg.close!() }, tr('close_app')));
+    const back = () => (!journey.inApp && tg?.close ? tg.close() : go('rugs'));
+    buttons.unshift(h('button', { class: 'btn secondary', 'data-action': 'back', onclick: back }, tr('back')));
     after = h('p', { class: 'woven-note' }, h('span', { class: 'woven-check', 'aria-hidden': 'true' }, '✓'), h('span', { class: 'woven-text' }, tr('today_woven')), undoLink);
   }
 

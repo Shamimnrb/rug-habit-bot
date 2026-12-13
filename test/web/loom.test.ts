@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HabitView } from '../../shared/views';
 import { rugLayout, sceneOf } from '../../web/src/poster';
 import { loomScreen, preparedShares, renderLoom } from '../../web/src/screens/loom';
-import { parseRoute } from '../../web/src/router';
+import { journey, parseRoute } from '../../web/src/router';
 import { animations, milestones } from '../../web/src/weave';
 import { art, celebration, frameFor } from '../../web/src/gallery';
 import { cards, makeShareCard } from '../../web/src/shareCard';
@@ -216,7 +216,7 @@ describe('the loom screen', () => {
     expect(root.querySelector('[data-action="undo-today"]')).toBeTruthy();
   });
 
-  it('after weaving, a close button sits at hand and unweaving is a quiet link that asks first', async () => {
+  it('after weaving, Back sits at hand and unweaving is a quiet link that asks first', async () => {
     const close = vi.fn();
     const showConfirm = vi.fn((_m: string, cb: (ok: boolean) => void) => cb(true));
     Object.assign((globalThis as any).Telegram.WebApp, { close, showConfirm });
@@ -225,17 +225,16 @@ describe('the loom screen', () => {
     globalThis.fetch = vi.fn(async (url: any, init: any) => { calls.push(`${init.method} ${url}`); return Response.json(habit()); }) as any;
     const root = document.getElementById('app')!;
     state.habits = [woven];
+    journey.inApp = false;
     renderLoom(root, woven);
-    // The close button is the main one; nothing that looks like a big button unweaves.
-    const closeBtn = root.querySelector<HTMLButtonElement>('[data-action="close"]')!;
-    expect(closeBtn.className).toBe('btn');
-    expect(closeBtn.textContent).toBe('Close');
+    // Back is a calm outlined button; nothing that looks like a big button unweaves.
+    const backBtn = root.querySelector<HTMLButtonElement>('[data-action="back"]')!;
+    expect(backBtn.className).toBe('btn secondary');
+    expect(backBtn.textContent).toBe('Back');
     const undo = root.querySelector<HTMLButtonElement>('[data-action="undo-today"]')!;
     expect(undo.className).toBe('link-btn');
     expect(undo.textContent).toBe('Unweave');
     expect(root.querySelector('.btn.done')).toBeNull();
-    closeBtn.click();
-    expect(close).toHaveBeenCalledTimes(1);
     undo.click();
     await flush(); await flush();
     expect(showConfirm).toHaveBeenCalledWith("Unweave today's row?", expect.any(Function));
@@ -243,10 +242,35 @@ describe('the loom screen', () => {
     expect(root.querySelector('[data-action="weave-today"]')).toBeTruthy();
   });
 
-  it('shows no close button outside Telegram, where there is nothing to close', () => {
+  it('Back closes the app when the rug was opened straight from the chat', () => {
+    const close = vi.fn();
+    Object.assign((globalThis as any).Telegram.WebApp, { close });
     const root = document.getElementById('app')!;
+    journey.inApp = false;
+    location.hash = '#/rug/7';
     renderLoom(root, habit({ rows: habit().rows.map((r, i) => (i === 11 ? 'done' : r)) }));
-    expect(root.querySelector('[data-action="close"]')).toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-action="back"]')!.click();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(location.hash).toBe('#/rug/7');
+  });
+
+  it('Back returns to My rugs when the rug was opened from inside the app', () => {
+    const close = vi.fn();
+    Object.assign((globalThis as any).Telegram.WebApp, { close });
+    const root = document.getElementById('app')!;
+    journey.inApp = true;
+    renderLoom(root, habit({ rows: habit().rows.map((r, i) => (i === 11 ? 'done' : r)) }));
+    root.querySelector<HTMLButtonElement>('[data-action="back"]')!.click();
+    expect(close).not.toHaveBeenCalled();
+    expect(location.hash).toBe('#/rugs');
+  });
+
+  it('outside Telegram, where there is nothing to close, Back returns to My rugs', () => {
+    const root = document.getElementById('app')!;
+    journey.inApp = false;
+    renderLoom(root, habit({ rows: habit().rows.map((r, i) => (i === 11 ? 'done' : r)) }));
+    root.querySelector<HTMLButtonElement>('[data-action="back"]')!.click();
+    expect(location.hash).toBe('#/rugs');
     expect(root.querySelector('.woven-note')).toBeTruthy();
   });
 

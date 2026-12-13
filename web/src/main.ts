@@ -2,7 +2,7 @@
 import type { HabitView, UserView } from '../../shared/views';
 import { api, ApiError } from './api';
 import { applyLang, tr } from './lang';
-import { backPath, go, parseRoute, type Route } from './router';
+import { backPath, go, journey, parseRoute, type Route } from './router';
 import { sound } from './sound';
 import { webApp } from './telegram';
 
@@ -64,6 +64,6 @@ export async function boot(): Promise<void> {
     showError(e instanceof ApiError && e.status === 401 ? tr('err_open_in_telegram') : tr('err_generic'));
     return;
   }
-  addEventListener('hashchange', render);
+  addEventListener('hashchange', () => { journey.inApp = true; render(); });
   render();
 }
