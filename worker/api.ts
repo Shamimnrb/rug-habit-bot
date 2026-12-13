@@ -1,5 +1,5 @@
 // The API: the addresses the in-app screen calls to read and change your rugs.
-import { changeWeekdays, DAILY, isWeekdayMask, parseSchedule } from '../shared/rules';
+import { changeWeekdays, DAILY, isEvery, isWeekdayMask, parseSchedule } from '../shared/rules';
 import { addDays, localDate, isValidTimeZone } from '../shared/time';
 import { COLORWAYS, KINDS, type Lang } from '../shared/types';
 import { validateInitData } from './auth';
@@ -67,7 +67,7 @@ function parseReminder(v: unknown): Parsed<number> {
   return m ? { ok: true, v: Number(m[1]) * 60 + Number(m[2]) } : { ok: false, code: 'reminder_invalid' };
 }
 
-function parseNewHabit(b: any): Parsed<{ step: string; days: number; reminderMin: number; colorway: any; kind: any; weekdays: number }> {
+function parseNewHabit(b: any): Parsed<{ step: string; days: number; reminderMin: number; colorway: any; kind: any; weekdays: number; every: number }> {
   const step = parseStep(b?.step);
   if (!step.ok) return step;
   if (!Number.isInteger(b.days) || b.days < 7 || b.days > 90) return { ok: false, code: 'days_out_of_range' };
@@ -77,7 +77,9 @@ function parseNewHabit(b: any): Parsed<{ step: string; days: number; reminderMin
   if (!KINDS.includes(b.kind)) return { ok: false, code: 'kind_invalid' };
   const weekdays = b.weekdays === undefined ? DAILY : b.weekdays;
   if (!isWeekdayMask(weekdays)) return { ok: false, code: 'weekdays_invalid' };
-  return { ok: true, v: { step: step.v, days: b.days, reminderMin: reminder.v, colorway: b.colorway, kind: b.kind, weekdays } };
+  const every = b.every === undefined ? 1 : b.every;
+  if (!isEvery(every)) return { ok: false, code: 'every_invalid' };
+  return { ok: true, v: { step: step.v, days: b.days, reminderMin: reminder.v, colorway: b.colorway, kind: b.kind, weekdays, every } };
 }
 
 export async function handleApi(request: Request, env: Env, ctx: ExecutionContext, now = Date.now()): Promise<Response> {
@@ -135,7 +137,8 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       const p = parseNewHabit(body);
       if (!p.ok) return error(400, p.code);
       const start = localDate(user.tz, now);
-      const schedule = p.v.weekdays === DAILY ? '' : JSON.stringify([{ from: start, mask: p.v.weekdays }]);
+      const schedule = p.v.weekdays === DAILY && p.v.every === 1 ? ''
+        : JSON.stringify([p.v.every > 1 ? { from: start, mask: p.v.weekdays, every: p.v.every } : { from: start, mask: p.v.weekdays }]);
       const id = await db.insertHabit(env.DB, {
         user_id: user.id, step: p.v.step, days: p.v.days, start_date: start, reminder_min: p.v.reminderMin,
         colorway: p.v.colorway, kind: p.v.kind, created_at: now, schedule,
@@ -152,14 +155,16 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       const patch: db.HabitPatch = {};
       if (body?.step !== undefined) { const s = parseStep(body.step); if (!s.ok) return error(400, s.code); patch.step = s.v; }
       if (body?.reminder !== undefined) { const r = parseReminder(body.reminder); if (!r.ok) return error(400, r.code); patch.reminder_min = r.v; }
-      if (body?.weekdays !== undefined) {
-        if (!isWeekdayMask(body.weekdays)) return error(400, 'weekdays_invalid');
+      if (body?.weekdays !== undefined || body?.every !== undefined) {
+        const weekdays = body.weekdays ?? DAILY, every = body.every ?? 1;
+        if (!isWeekdayMask(weekdays)) return error(400, 'weekdays_invalid');
+        if (!isEvery(every)) return error(400, 'every_invalid');
         // New days start today, unless today's row is already woven: then tomorrow, so that row keeps its place.
         // Rows before today never move either way.
         const before = (await habitView(env, id, user.tz, now))!;
         const wovenToday = before.todayRow > 0 && before.rows[before.todayRow - 1] === 'done';
         const today = localDate(user.tz, now);
-        patch.schedule = JSON.stringify(changeWeekdays(parseSchedule(row.schedule), row.start_date, wovenToday ? addDays(today, 1) : today, body.weekdays));
+        patch.schedule = JSON.stringify(changeWeekdays(parseSchedule(row.schedule), row.start_date, wovenToday ? addDays(today, 1) : today, weekdays, every));
       }
       if (row.status !== 'weaving' && (patch.reminder_min !== undefined || patch.schedule !== undefined)) return error(409, 'finished');
       if (patch.schedule !== undefined) patch.finish_at = habitFinishAt({ ...row, schedule: patch.schedule }, user.tz);

@@ -10,6 +10,8 @@ export interface HabitView {
   scene: number;
   /** Weekdays it's woven on now, as bits (Sunday 0 … Saturday 6); 127 = every day. */
   weekdays: number;
+  /** 2 when it's woven every other day (counted from when that began), otherwise 1. */
+  every: number;
   /** Today's row number, or 0 on a rest day; yesterday's row number, or 0. `today` counts rows whose day has come. */
   todayRow: number; yesterdayRow: number;
 }

@@ -137,7 +137,7 @@ export async function adminDetails(env: Env, tz: string, now: number): Promise<{
     }
     delays.sort((a, b) => a - b);
     rugs.push({
-      rug: i + 1, person, category: h.kind, rows: h.days, weekdays: weekdayText(view.weekdays), reminder: minutesToHHMM(h.reminder_min),
+      rug: i + 1, person, category: h.kind, rows: h.days, weekdays: view.every > 1 ? 'every other day' : weekdayText(view.weekdays), reminder: minutesToHHMM(h.reminder_min),
       started: h.start_date, status: h.deleted ? 'deleted' : h.status, finished_on: h.finished_at ? localDate(utz, h.finished_at) : '',
       woven: view.woven, missed: view.gaps, streak, best_streak: best, minutes_after_reminder: delays.length ? delays[Math.floor((delays.length - 1) / 2)] : '',
       from_reminder: from.reminder, from_app: from.app, from_chat: from.chat, from_unknown: from.unknown,

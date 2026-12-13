@@ -154,6 +154,52 @@ describe('the other screens', () => {
     expect(root.querySelector('.days-hint')!.textContent).toContain('7–90');
   });
 
+  it('asks how often too: every day to start with, every other day, or chosen weekdays', async () => {
+    renderNewRug(root);
+    typeStep('Read'); next();
+    expect([...root.querySelectorAll<HTMLInputElement>('[name="plan"]')].map((r) => r.value)).toEqual(['daily', 'alternate', 'weekdays']);
+    expect(root.querySelector<HTMLInputElement>('[name="plan"]:checked')!.value).toBe('daily');
+    expect(root.querySelector('input[name="weekday"]')).toBeNull();
+    click('[name="plan"][value="weekdays"]');
+    expect(root.querySelectorAll('input[name="weekday"]')).toHaveLength(7);
+    root.querySelectorAll<HTMLInputElement>('input[name="weekday"]').forEach((w) => { if (w.checked) w.click(); });
+    expect(root.querySelector<HTMLButtonElement>('[data-action="next"]')!.disabled).toBe(true);
+    click('input[name="weekday"][value="1"]'); click('input[name="weekday"][value="3"]');
+    expect(root.querySelector<HTMLButtonElement>('[data-action="next"]')!.disabled).toBe(false);
+    next(); next(); click('[data-action="finish"]');
+    await flush(); await flush();
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ weekdays: 2 | 8, every: 1 });
+  });
+
+  it('sends every other day as every: 2', async () => {
+    renderNewRug(root);
+    typeStep('Read'); next();
+    click('[name="plan"][value="alternate"]');
+    next(); next(); click('[data-action="finish"]');
+    await flush(); await flush();
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ weekdays: 127, every: 2 });
+  });
+
+  it('keeps Next in sight while typing: the rug picture steps aside and Enter moves on', () => {
+    renderNewRug(root);
+    const step = root.querySelector<HTMLInputElement>('[name="step"]')!;
+    expect(step.getAttribute('enterkeyhint')).toBe('next');
+    step.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(root.querySelector('.wizard')!.classList.contains('typing')).toBe(true);
+    typeStep('Read');
+    step.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(stepName()).toBe('days');
+  });
+
+  it('closes the keyboard when the page around the field is tapped', () => {
+    renderNewRug(root);
+    const step = root.querySelector<HTMLInputElement>('[name="step"]')!;
+    step.focus();
+    expect(document.activeElement).toBe(step);
+    root.querySelector<HTMLElement>('.wizard-q')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(document.activeElement).not.toBe(step);
+  });
+
   it('offers a few reminder times, 21:00 to start with, or any other time', () => {
     renderNewRug(root);
     typeStep('Read'); next(); next();
@@ -188,7 +234,7 @@ describe('the other screens', () => {
     click('[data-action="finish"]');
     await flush(); await flush();
     expect(calls.filter((c) => c.method === 'POST')).toEqual([
-      { method: 'POST', url: '/api/habits', body: { step: 'Read 10 pages', days: 21, reminder: '08:00', colorway: 'firuzeh', kind: 'other', weekdays: 127 } },
+      { method: 'POST', url: '/api/habits', body: { step: 'Read 10 pages', days: 21, reminder: '08:00', colorway: 'firuzeh', kind: 'other', weekdays: 127, every: 1 } },
     ]);
     expect(location.hash).toBe('#/rug/42');
     expect(state.habits.map((x) => x.id)).toContain(42);
@@ -204,7 +250,7 @@ describe('the other screens', () => {
 
   it('starts the Persian week on Saturday', () => {
     applyLang('fa');
-    state.habits = [habit(7)];
+    state.habits = [habit(7, { weekdays: 2 })]; // chosen days, so the weekday chips show
     renderEditRug(root, 7);
     expect([...root.querySelectorAll('input[name="weekday"]')].map((d) => d.closest('label')!.textContent)).toEqual(['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']);
   });
@@ -227,9 +273,23 @@ describe('the other screens', () => {
     root.querySelector<HTMLInputElement>('input[name="weekday"][value="3"]')!.click(); // Wednesday off
     root.querySelector<HTMLFormElement>('form')!.requestSubmit();
     await flush(); await flush();
-    expect(calls).toEqual([{ method: 'PATCH', url: '/api/habits/7', body: { step: 'Run 3 km', reminder: '07:15', weekdays: 2 | 64 } }]);
+    expect(calls).toEqual([{ method: 'PATCH', url: '/api/habits/7', body: { step: 'Run 3 km', reminder: '07:15', weekdays: 2 | 64, every: 1 } }]);
     expect(state.habits[0].step).toBe('Run 3 km');
     expect(location.hash).toBe('#/rug/7');
+  });
+
+  it('shows a rug woven every other day as such, and can switch it to weekdays', async () => {
+    state.habits = [habit(7, { weekdays: 127, every: 2 } as any)];
+    globalThis.fetch = vi.fn(async (url: any, init: any = {}) => {
+      calls.push({ method: init.method, url: String(url), body: init.body ? JSON.parse(init.body) : null });
+      return Response.json(habit(7));
+    }) as any;
+    renderEditRug(root, 7);
+    expect(root.querySelector<HTMLInputElement>('[name="plan"]:checked')!.value).toBe('alternate');
+    root.querySelector<HTMLInputElement>('[name="plan"][value="daily"]')!.click();
+    root.querySelector<HTMLFormElement>('form')!.requestSubmit();
+    await flush(); await flush();
+    expect(calls[0].body).toMatchObject({ weekdays: 127, every: 1 });
   });
 
   it('lets a finished rug only be renamed', () => {
@@ -238,6 +298,7 @@ describe('the other screens', () => {
     expect(root.querySelector('[name="step"]')).toBeTruthy();
     expect(root.querySelector('[name="reminder"]')).toBeNull();
     expect(root.querySelector('input[name="weekday"]')).toBeNull();
+    expect(root.querySelector('input[name="plan"]')).toBeNull();
   });
 
   it('deletes a rug only after asking', async () => {

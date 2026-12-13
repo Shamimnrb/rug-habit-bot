@@ -143,3 +143,10 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .funnel { list-style: none; margin: 0 0 8px; padding: 0; }
 .funnel li { display: flex; justify-content: space-between; padding: 8px 2px; border-bottom: 1px solid rgba(0,0,0,.08); }
 .funnel-num { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* The wizard keeps its children in the page's own column; while typing, the picture steps aside and Next sits under the field. */
+.wizard { display: contents; }
+.wizard.typing .wizard-stage { display: none; }
+.wizard.typing .wizard-nav { margin-top: 4px; }
+.wizard-sub { margin: 0; color: var(--navy); font-weight: 500; }
+.weekdays-pick { margin-top: 10px; }

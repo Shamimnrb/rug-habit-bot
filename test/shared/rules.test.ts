@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkableDays, DAILY, isHalfwayRow, finishAt, isFinished, rowDates, rowPlace, rowStatuses, summary, type HabitCore } from '../../shared/rules';
+import { checkableDays, DAILY, parseSchedule, isHalfwayRow, finishAt, isFinished, rowDates, rowPlace, rowStatuses, summary, type HabitCore } from '../../shared/rules';
 import { zonedTimeToUtc } from '../../shared/time';
 
 const TZ = 'Asia/Tehran';
@@ -49,6 +49,16 @@ describe('rugs that are not woven every day', () => {
   it('puts one row on each chosen weekday, starting from the first one on or after the start', () => {
     expect(rowDates(weekly([])).slice(0, 4)).toEqual(['2026-12-02', '2026-12-05', '2026-12-07', '2026-12-09']);
     expect(rowDates(weekly([]))).toHaveLength(7);
+  });
+
+  it('puts a row every other day, counted from the start, on whatever weekday that falls', () => {
+    const h = weekly([], 4, [{ from: '2026-12-01', mask: DAILY, every: 2 }] as any);
+    expect(rowDates(h)).toEqual(['2026-12-01', '2026-12-03', '2026-12-05', '2026-12-07']);
+  });
+
+  it('reads every-other-day from the stored schedule and ignores nonsense', () => {
+    expect(parseSchedule(JSON.stringify([{ from: '2026-12-01', mask: 127, every: 2 }]))).toEqual([{ from: '2026-12-01', mask: 127, every: 2 }]);
+    expect(parseSchedule(JSON.stringify([{ from: '2026-12-01', mask: 127, every: 'x' }]))).toEqual([{ from: '2026-12-01', mask: 127 }]);
   });
 
   it('treats a rug with no schedule as every day', () => {

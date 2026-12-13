@@ -138,6 +138,24 @@ describe('Mini App API', () => {
     expect((await call('POST', '/api/habits', valid)).json).toMatchObject({ weekdays: 127, todayRow: 1, today: 1 });
   });
 
+  it('creates a rug woven every other day: today, then the day after tomorrow', async () => {
+    const r = await call('POST', '/api/habits', { ...valid, every: 2 });
+    expect(r.status).toBe(201);
+    expect(r.json).toMatchObject({ every: 2, weekdays: 127, todayRow: 1 });
+    // 30 rows, one every other day from Saturday 5 December: the last on 1 February, finished at noon the day after.
+    const row = await env.DB.prepare('SELECT finish_at FROM habits WHERE id = ?').bind(r.json.id).first<any>();
+    expect(row.finish_at).toBe(zonedTimeToUtc(TZ, '2027-02-02', 12 * 60));
+    expect((await call('POST', '/api/habits', valid)).json).toMatchObject({ every: 1 });
+    for (const every of [0, 3, 'x']) expect((await call('POST', '/api/habits', { ...valid, every })).json.error).toBe('every_invalid');
+  });
+
+  it('switches a rug to every other day from today', async () => {
+    const h = (await call('POST', '/api/habits', valid)).json;
+    const r = await call('PATCH', `/api/habits/${h.id}`, { weekdays: 127, every: 2 });
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ every: 2, weekdays: 127, todayRow: 1 });
+  });
+
   it('refuses a rug with no weekdays or nonsense days', async () => {
     for (const weekdays of [0, 128, 'mon', 1.5]) {
       const r = await call('POST', '/api/habits', { ...valid, weekdays });

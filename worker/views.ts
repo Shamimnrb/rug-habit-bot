@@ -1,5 +1,5 @@
 // Turns a database row into what the screens and the bot need: the rug's rows and counts, worked out for "now".
-import { checkableDays, currentWeekdays, parseSchedule, rowPlace, rowStatuses, summary } from '../shared/rules';
+import { checkableDays, currentEvery, currentWeekdays, parseSchedule, rowPlace, rowStatuses, summary } from '../shared/rules';
 import type { HabitView, UserView } from '../shared/views';
 import type { HabitRow, User } from './db';
 
@@ -16,7 +16,7 @@ export function toHabitView(row: HabitRow, checkins: Set<number>, tz: string, no
   return {
     id: row.id, step: row.step, days: row.days, startDate: row.start_date, reminder: minutesToHHMM(row.reminder_min),
     colorway: row.colorway, kind: row.kind, status: row.status,
-    today: place.reached, todayRow: place.todayRow, yesterdayRow: place.yesterdayRow, weekdays: currentWeekdays(schedule),
+    today: place.reached, todayRow: place.todayRow, yesterdayRow: place.yesterdayRow, weekdays: currentWeekdays(schedule), every: currentEvery(schedule),
     rows: finished ? rows.map((r) => (r === 'done' ? 'done' : 'gap')) : rows,
     checkable: finished ? [] : checkableDays(core, tz, now),
     ...summary(finished ? rows.map((r) => (r === 'done' ? 'done' : 'gap')) : rows),

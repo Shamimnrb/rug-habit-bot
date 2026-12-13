@@ -1,5 +1,7 @@
 // "A new rug" as a short wizard: one question per screen, and the rug on its loom taking shape as you answer.
-// Weaving days start as every day and the kind as "other"; both can be changed later on the rug's edit screen.
+// The kind starts as "other" (changeable later); the days can be every day, every other day or chosen weekdays.
+// On a phone the keyboard takes half the screen: while a field is being typed in, the rug picture steps aside so the
+// question, the field and Next stay in sight; Enter moves on, and a tap anywhere else closes the keyboard.
 import { faDigits, type MessageKey } from '../../../shared/i18n';
 import { COLORWAYS, type Colorway } from '../../../shared/types';
 import type { HabitView } from '../../../shared/views';
@@ -9,11 +11,11 @@ import { lang, tr } from '../lang';
 import { state } from '../main';
 import { rugThumb } from '../poster';
 import { go } from '../router';
+import { dayPlanPicker, type DayPlan } from '../weekdays';
 
 const DAYS = [7, 21, 30];
 const TIMES = ['08:00', '12:00', '18:00', '21:00'];
 const MAX_STEP = 80;
-const EVERY_DAY = 127;
 type Step = 'step' | 'days' | 'reminder' | 'colorway';
 const STEPS: Step[] = ['step', 'days', 'reminder', 'colorway'];
 
@@ -21,12 +23,12 @@ const local = (s: string) => (lang() === 'fa' ? faDigits(s) : s);
 
 export function renderNewRug(root: HTMLElement): void {
   // Answers live only as long as this screen: leaving and coming back starts afresh.
-  const a = { step: '', days: 7, customDays: '', reminder: '21:00', customTime: '', colorway: 'madder' as Colorway };
+  const a = { step: '', days: 7, customDays: '', plan: { weekdays: 127, every: 1 } as DayPlan | null, reminder: '21:00', customTime: '', colorway: 'madder' as Colorway };
   let at = 0;
 
   const validDays = () => Number.isInteger(a.days) && a.days >= 7 && a.days <= 90;
   const stepOk = () => { const n = Array.from(a.step.trim()).length; return n > 0 && n <= MAX_STEP; };
-  const ready = (s: Step) => (s === 'step' ? stepOk() : s === 'days' ? validDays() : s === 'reminder' ? /^\d\d:\d\d$/.test(a.reminder) : true);
+  const ready = (s: Step) => (s === 'step' ? stepOk() : s === 'days' ? validDays() && !!a.plan : s === 'reminder' ? /^\d\d:\d\d$/.test(a.reminder) : true);
 
   const radio = (name: string, value: string, checked: boolean, label: string | Node, onPick: () => void) => {
     const input = h('input', { type: 'radio', name, value, checked });
@@ -53,7 +55,7 @@ export function renderNewRug(root: HTMLElement): void {
     let body: Node[];
 
     if (step === 'step') {
-      const input = h('input', { name: 'step', type: 'text', dir: 'auto', maxlength: String(MAX_STEP), placeholder: tr('step_placeholder'), autocomplete: 'off', value: a.step });
+      const input = h('input', { name: 'step', type: 'text', dir: 'auto', maxlength: String(MAX_STEP), placeholder: tr('step_placeholder'), autocomplete: 'off', enterkeyhint: 'next', value: a.step });
       input.value = a.step;
       input.addEventListener('input', () => { a.step = input.value; refresh(); });
       const examples = tr('wiz_examples').split('|').map((text) =>
@@ -61,7 +63,7 @@ export function renderNewRug(root: HTMLElement): void {
       body = [input, h('div', { class: 'choices chips' }, ...examples)];
     } else if (step === 'days') {
       const hint = h('p', { class: 'days-hint' });
-      const custom = h('input', { name: 'custom-days', type: 'number', min: '7', max: '90', inputmode: 'numeric', placeholder: tr('days_custom'), 'aria-label': tr('days_custom'), value: a.customDays });
+      const custom = h('input', { name: 'custom-days', type: 'number', min: '7', max: '90', inputmode: 'numeric', enterkeyhint: 'next', placeholder: tr('days_custom'), 'aria-label': tr('days_custom'), value: a.customDays });
       const choices = DAYS.map((n) => radio('days', String(n), !a.customDays && a.days === n, tr('days_value', { n }), () => {
         a.days = n; a.customDays = ''; custom.value = ''; hint.textContent = ''; redrawPreview(); refresh();
       }));
@@ -74,7 +76,10 @@ export function renderNewRug(root: HTMLElement): void {
         hint.textContent = validDays() ? '' : tr('days_hint');
         redrawPreview(); refresh();
       });
-      body = [h('div', { class: 'choices' }, ...choices, custom), hint];
+      // The plan picker keeps its own chips; its answer is read back whenever it changes.
+      const keep = a.plan ?? { weekdays: 127, every: 1 };
+      const plan = dayPlanPicker(keep, () => { a.plan = plan.value(); refresh(); });
+      body = [h('p', { class: 'wizard-sub' }, tr('days_label')), h('div', { class: 'choices' }, ...choices, custom), hint, plan.field];
     } else if (step === 'reminder') {
       const custom = h('input', { name: 'custom-time', type: 'time', 'aria-label': tr('days_custom'), value: a.customTime });
       const choices = TIMES.map((time) => radio('reminder', time, !a.customTime && a.reminder === time, local(time), () => {
@@ -100,7 +105,8 @@ export function renderNewRug(root: HTMLElement): void {
 
     let stage = preview();
     function redrawPreview() { const next = preview(); stage.replaceWith(next); stage = next; }
-    root.replaceChildren(
+    const nav = h('div', { class: 'wizard-nav' }, back, nextBtn);
+    const wizard = h('div', { class: 'wizard' },
       h('header', { class: 'topbar' }, h('span', { class: 'brand' }, tr('workshop')),
         h('span', { class: 'wizard-dots', 'aria-hidden': 'true' }, ...STEPS.map((_, i) => h('i', { class: i <= at ? 'on' : '' })))),
       stage,
@@ -108,8 +114,10 @@ export function renderNewRug(root: HTMLElement): void {
         h('h1', { class: 'wizard-q' }, tr(`wiz_${step}_q` as MessageKey)),
         ...body,
         status,
-        h('div', { class: 'wizard-nav' }, back, nextBtn)),
+        nav),
     );
+    keyboardFriendly(wizard, nav, nextBtn);
+    root.replaceChildren(wizard);
     refresh();
   };
 
@@ -118,7 +126,8 @@ export function renderNewRug(root: HTMLElement): void {
     status.textContent = '';
     try {
       const created = await api.post<HabitView>('/api/habits', {
-        step: a.step.trim(), days: a.days, reminder: a.reminder, colorway: a.colorway, kind: 'other', weekdays: EVERY_DAY,
+        step: a.step.trim(), days: a.days, reminder: a.reminder, colorway: a.colorway, kind: 'other',
+        weekdays: a.plan?.weekdays ?? 127, every: a.plan?.every ?? 1,
       });
       state.habits = [...state.habits, created];
       go(`rug/${created.id}`);
@@ -130,4 +139,28 @@ export function renderNewRug(root: HTMLElement): void {
   };
 
   draw();
+}
+
+const typed = (el: EventTarget | null): el is HTMLInputElement =>
+  el instanceof HTMLInputElement && ['text', 'number', 'time'].includes(el.type);
+
+/** While a field has the keyboard: hide the picture, keep Next just under the field, Enter = Next, a tap elsewhere = done. */
+function keyboardFriendly(wizard: HTMLElement, nav: HTMLElement, next: HTMLButtonElement): void {
+  wizard.addEventListener('focusin', (e) => {
+    if (!typed(e.target)) return;
+    wizard.classList.add('typing');
+    setTimeout(() => nav.scrollIntoView?.({ block: 'nearest' }), 300); // after the keyboard has slid up
+  });
+  wizard.addEventListener('focusout', () => setTimeout(() => { if (!typed(document.activeElement)) wizard.classList.remove('typing'); }, 0));
+  wizard.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !typed(e.target)) return;
+    e.preventDefault();
+    if (next.disabled) (e.target as HTMLInputElement).blur();
+    else next.click();
+  });
+  wizard.addEventListener('pointerdown', (e) => {
+    const t = e.target as Element;
+    if (t.closest?.('input, button, label, select, textarea')) return;
+    if (typed(document.activeElement)) document.activeElement.blur();
+  });
 }

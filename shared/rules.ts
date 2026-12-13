@@ -1,13 +1,18 @@
 // The rug's rules: which rows are woven, which are gaps, what can still be checked in, and when a rug is finished.
-import { addDays, localDate, localMinutes, zonedTimeToUtc, type LocalDate } from './time';
+import { addDays, daysBetween, localDate, localMinutes, zonedTimeToUtc, type LocalDate } from './time';
 
 export type RowStatus = 'done' | 'gap' | 'open' | 'future';
 
 /** Which weekdays a rug is woven on, as bits: Sunday is bit 0 … Saturday bit 6 (JavaScript's day numbers). */
 export const DAILY = 127;
 
-/** From `from` on, rows fall on the weekdays in `mask`. A rug's schedule is a list of these, oldest first. */
-export interface ScheduleSegment { from: LocalDate; mask: number }
+/** From `from` on, rows fall on the weekdays in `mask` — or, with `every: 2`, on every other day counted from `from`.
+ * A rug's schedule is a list of these, oldest first. */
+export interface ScheduleSegment { from: LocalDate; mask: number; every?: number }
+
+/** How often a rug can be woven: every day (1) or every other day (2). */
+export const EVERY = [1, 2] as const;
+export const isEvery = (v: unknown): v is number => EVERY.includes(v as 1 | 2);
 
 export interface HabitCore {
   id: number;
@@ -25,10 +30,13 @@ export const GRACE_MINUTES = 12 * 60;
 
 export const weekdayOf = (date: LocalDate) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
-function maskOn(schedule: ScheduleSegment[] | undefined, date: LocalDate): number {
-  let mask = DAILY;
-  for (const seg of schedule ?? []) if (seg.from <= date) mask = seg.mask;
-  return mask & DAILY || DAILY;
+/** Is `date` a weaving day under the schedule in force on it? */
+function weavesOn(schedule: ScheduleSegment[] | undefined, date: LocalDate): boolean {
+  let seg: ScheduleSegment | undefined;
+  for (const s of schedule ?? []) if (s.from <= date) seg = s;
+  if (!seg) return true;
+  if ((seg.every ?? 1) > 1 && daysBetween(seg.from, date) % seg.every! !== 0) return false;
+  return !!((seg.mask & DAILY || DAILY) & (1 << weekdayOf(date)));
 }
 
 /** Reads a rug's stored schedule; anything empty or unreadable means every day. */
@@ -36,7 +44,9 @@ export function parseSchedule(text: string | null | undefined): ScheduleSegment[
   if (!text) return [];
   try {
     const v = JSON.parse(text);
-    return Array.isArray(v) ? v.filter((s) => typeof s?.from === 'string' && Number.isInteger(s?.mask) && s.mask > 0 && s.mask <= DAILY) : [];
+    if (!Array.isArray(v)) return [];
+    return v.filter((s) => typeof s?.from === 'string' && Number.isInteger(s?.mask) && s.mask > 0 && s.mask <= DAILY)
+      .map((s) => (isEvery(s.every) && s.every > 1 ? { from: s.from, mask: s.mask, every: s.every } : { from: s.from, mask: s.mask }));
   } catch {
     return [];
   }
@@ -44,11 +54,13 @@ export function parseSchedule(text: string | null | undefined): ScheduleSegment[
 
 /** The weekdays a rug is woven on now (its latest schedule). */
 export const currentWeekdays = (schedule: ScheduleSegment[]) => schedule.at(-1)?.mask ?? DAILY;
+/** How often it's woven now: 1 every day (or on its weekdays), 2 every other day. */
+export const currentEvery = (schedule: ScheduleSegment[]) => schedule.at(-1)?.every ?? 1;
 
 /** New weekdays from `from` on: earlier rows keep their days, later plans are replaced. */
-export function changeWeekdays(schedule: ScheduleSegment[], startDate: LocalDate, from: LocalDate, mask: number): ScheduleSegment[] {
+export function changeWeekdays(schedule: ScheduleSegment[], startDate: LocalDate, from: LocalDate, mask: number, every = 1): ScheduleSegment[] {
   const kept = (schedule.length ? schedule : [{ from: startDate, mask: DAILY }]).filter((s) => s.from < from);
-  return [...kept, { from, mask }];
+  return [...kept, every > 1 ? { from, mask, every } : { from, mask }];
 }
 
 export const isWeekdayMask = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= DAILY;
@@ -61,7 +73,7 @@ export function rowDates(h: HabitCore): LocalDate[] {
   if (cached) return cached;
   const dates: LocalDate[] = [];
   for (let d = h.startDate; dates.length < h.days; d = addDays(d, 1)) {
-    if (maskOn(h.schedule, d) & (1 << weekdayOf(d))) dates.push(d);
+    if (weavesOn(h.schedule, d)) dates.push(d);
   }
   datesCache.set(h, dates);
   return dates;

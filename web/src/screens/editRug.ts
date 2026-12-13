@@ -6,7 +6,7 @@ import { tr } from '../lang';
 import { state } from '../main';
 import { go } from '../router';
 import { webApp } from '../telegram';
-import { weekdayPicker } from '../weekdays';
+import { dayPlanPicker } from '../weekdays';
 
 const MAX_STEP = 80;
 
@@ -22,7 +22,7 @@ export function renderEditRug(root: HTMLElement, id: number): void {
   const weaving = habit.status === 'weaving';
   const step = h('input', { name: 'step', type: 'text', dir: 'auto', maxlength: String(MAX_STEP), value: habit.step, autocomplete: 'off', required: true });
   const reminder = weaving ? h('input', { name: 'reminder', type: 'time', value: habit.reminder, required: true }) : null;
-  const weekdays = weaving ? weekdayPicker(habit.weekdays) : null;
+  const weekdays = weaving ? dayPlanPicker({ weekdays: habit.weekdays, every: habit.every ?? 1 }) : null;
   const status = h('p', { class: 'error', role: 'status', 'aria-live': 'polite' });
   const save = h('button', { class: 'btn', type: 'submit' }, tr('save'));
   const del = h('button', { class: 'btn danger', type: 'button', 'data-action': 'delete' }, tr('delete_rug'));
@@ -30,7 +30,7 @@ export function renderEditRug(root: HTMLElement, id: number): void {
   const values = () => ({
     step: step.value.trim(),
     ...(reminder ? { reminder: reminder.value } : {}),
-    ...(weekdays ? { weekdays: weekdays.value() } : {}),
+    ...(weekdays ? (weekdays.value() ?? { weekdays: 0, every: 1 }) : {}),
   });
   const update = () => {
     const v = values();
