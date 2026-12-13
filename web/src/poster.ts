@@ -145,9 +145,9 @@ export function drawFineRug(g: CanvasRenderingContext2D, rug: RugLike, ox: numbe
 }
 
 /** A pointed Persian arch: straight sides from `bottom` up to the springing line `sp`, meeting at `top`. */
-type ArchShape = 'pointed' | 'round' | 'onion';
+export type ArchShape = 'pointed' | 'round' | 'onion';
 
-function archPath(g: CanvasRenderingContext2D, cx: number, top: number, hw: number, sp: number, bottom: number, shape: ArchShape = 'pointed'): void {
+export function archPath(g: CanvasRenderingContext2D, cx: number, top: number, hw: number, sp: number, bottom: number, shape: ArchShape = 'pointed'): void {
   g.beginPath();
   g.moveTo(cx - hw, bottom);
   if (shape === 'round') {
@@ -167,7 +167,7 @@ function archPath(g: CanvasRenderingContext2D, cx: number, top: number, hw: numb
 }
 
 /** The arch in fine ink: an outer line, a dotted tile line, an inner line, and the faintest wash inside. */
-function drawArch(g: CanvasRenderingContext2D, cx: number, top: number, hw: number, sp: number, bottom: number, wash: string, shape: ArchShape): void {
+export function drawArch(g: CanvasRenderingContext2D, cx: number, top: number, hw: number, sp: number, bottom: number, wash: string, shape: ArchShape): void {
   archPath(g, cx, top + 12, hw - 12, sp + 4, bottom, shape); g.closePath();
   g.fillStyle = wash; g.fill();
   g.lineWidth = 1.4; g.strokeStyle = 'rgba(28,35,80,0.42)';
@@ -179,7 +179,7 @@ function drawArch(g: CanvasRenderingContext2D, cx: number, top: number, hw: numb
 }
 
 /** A cypress in outline, with a herringbone of branches. */
-function drawCypress(g: CanvasRenderingContext2D, cx: number, base: number, h: number, w: number): void {
+export function drawCypress(g: CanvasRenderingContext2D, cx: number, base: number, h: number, w: number): void {
   g.strokeStyle = 'rgba(30,122,108,0.5)'; g.lineWidth = 1.2;
   g.beginPath(); g.moveTo(cx, base - h);
   g.bezierCurveTo(cx + w, base - h * 0.7, cx + w * 0.9, base - h * 0.2, cx + w * 0.5, base);
@@ -197,7 +197,7 @@ function drawCypress(g: CanvasRenderingContext2D, cx: number, base: number, h: n
 }
 
 /** A small bird in outline, perched facing right with its feet at (x, y). */
-function drawBird(g: CanvasRenderingContext2D, x: number, y: number): void {
+export function drawBird(g: CanvasRenderingContext2D, x: number, y: number): void {
   g.save(); g.translate(x, y - 10); g.scale(0.62, 0.62);
   g.strokeStyle = 'rgba(28,35,80,0.6)'; g.lineWidth = 1.8; g.lineJoin = 'round';
   g.beginPath(); g.ellipse(0, 0, 15, 9, -0.25, 0, Math.PI * 2); g.stroke();
