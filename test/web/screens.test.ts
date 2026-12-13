@@ -75,7 +75,7 @@ describe('the other screens', () => {
     state.user = { ...state.user!, invited: 3 };
     applyLang('fa');
     renderRugs(root);
-    expect(root.querySelector('.invited')!.textContent).toBe('۳ دوست با دعوت تو آمدند');
+    expect(root.querySelector('.invited')!.textContent).toBe('۳ نفر با دعوتت اومدن');
   });
 
   it('hangs every rug on the cord: up to three fit the screen, more make the hall scroll sideways', () => {
@@ -169,6 +169,20 @@ describe('the other screens', () => {
     next(); next(); click('[data-action="finish"]');
     await flush(); await flush();
     expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ weekdays: 2 | 8, every: 1 });
+  });
+
+  it('shows a typed number of rows in Persian digits for Persian, and reads either kind', () => {
+    applyLang('fa');
+    renderNewRug(root);
+    typeStep('کتاب'); next();
+    const custom = root.querySelector<HTMLInputElement>('[name="custom-days"]')!;
+    custom.value = '45';
+    custom.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(custom.value).toBe('۴۵');
+    expect(root.querySelector<HTMLButtonElement>('[data-action="next"]')!.disabled).toBe(false);
+    custom.value = '۱۰۰';
+    custom.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(root.querySelector<HTMLButtonElement>('[data-action="next"]')!.disabled).toBe(true);
   });
 
   it('sends every other day as every: 2', async () => {

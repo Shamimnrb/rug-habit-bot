@@ -63,14 +63,17 @@ export function renderNewRug(root: HTMLElement): void {
       body = [input, h('div', { class: 'choices chips' }, ...examples)];
     } else if (step === 'days') {
       const hint = h('p', { class: 'days-hint' });
-      const custom = h('input', { name: 'custom-days', type: 'number', min: '7', max: '90', inputmode: 'numeric', enterkeyhint: 'next', placeholder: tr('days_custom'), 'aria-label': tr('days_custom'), value: a.customDays });
+      // A text field with the number keypad, so Persian shows Persian digits (a number field can't).
+      const custom = h('input', { name: 'custom-days', type: 'text', maxlength: '2', inputmode: 'numeric', autocomplete: 'off', enterkeyhint: 'next', placeholder: tr('days_custom'), 'aria-label': tr('days_custom'), value: local(a.customDays) });
       const choices = DAYS.map((n) => radio('days', String(n), !a.customDays && a.days === n, tr('days_value', { n }), () => {
         a.days = n; a.customDays = ''; custom.value = ''; hint.textContent = ''; redrawPreview(); refresh();
       }));
       custom.addEventListener('input', () => {
-        a.customDays = custom.value;
-        if (custom.value !== '') {
-          a.days = Number(custom.value);
+        const latin = custom.value.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/\D/g, '');
+        custom.value = local(latin);
+        a.customDays = latin;
+        if (latin !== '') {
+          a.days = Number(latin);
           choices.forEach((c) => (c.querySelector('input')!.checked = false));
         }
         hint.textContent = validDays() ? '' : tr('days_hint');

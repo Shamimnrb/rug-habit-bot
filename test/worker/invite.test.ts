@@ -56,7 +56,7 @@ describe('inviting a friend', () => {
     const code = (await me(1)).invite;
     await env.DB.prepare("UPDATE users SET lang = 'fa' WHERE id = 1").run();
     await start(9, `inv_${code}`, 'سارا', 'fa');
-    expect(toInviter(1)[0].payload.text).toBe('سارا با دعوت تو بافتن با «رج» را شروع کرد 🧶');
+    expect(toInviter(1)[0].payload.text).toBe('سارا با دعوتت بافتن با «رج» رو شروع کرد 🧶');
   });
 
   it('counts only people who are new to the bot', async () => {
