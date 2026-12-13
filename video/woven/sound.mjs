@@ -67,12 +67,20 @@ function clap(t, vel, pan) {
   }
 }
 
+// On the missed day the music stops: no notes from just before the empty row until the next row begins.
+const GAP = S.gapWindow();
+const silent = (t) => t > GAP.from - 0.15 && t < GAP.to - 0.05;
+const hush = (s) => { // the drone sinks under the silence and comes back
+  const d = Math.min(s - (GAP.from - 0.2), GAP.to - s);
+  return d <= 0 ? 1 : 1 - 0.85 * Math.min(1, d / 0.25);
+};
+
 // the drone: D and A, breathing slowly
 for (let n = 0; n < N; n++) {
   const s = n / SR;
   const fade = Math.min(1, s / 2.5) * Math.min(1, (S.DURATION - s) / 2.5);
   const breath = 0.75 + 0.25 * Math.sin(2 * Math.PI * 0.18 * s);
-  const v = (Math.sin(2 * Math.PI * 73.42 * s) * 0.6 + Math.sin(2 * Math.PI * 110 * s) * 0.3 + Math.sin(2 * Math.PI * 146.83 * s) * 0.15) * 0.05 * fade * breath;
+  const v = (Math.sin(2 * Math.PI * 73.42 * s) * 0.6 + Math.sin(2 * Math.PI * 110 * s) * 0.3 + Math.sin(2 * Math.PI * 146.83 * s) * 0.15) * 0.05 * fade * breath * hush(s);
   L[n] += v; R[n] += v;
 }
 
@@ -88,24 +96,35 @@ const PHRASES = [
   [2, 3, 2, 1, 0, 1, 0, null],
   [0, null, 4, null, 0, null, null, null],
 ];
-let t = 1.2, i = 0;
-while (t < S.WEAVE_TO - 0.4) {
-  const ph = PHRASES[i % PHRASES.length];
-  santur(t, freq(0, -1), 0.16, -0.3, 2.2); // the low D at each bar
+// The tune plays whole phrases only; the last one comes home to D, and the finishing run starts where it ends.
+const PHRASE = PHRASES[0].length * E;
+const RUN = Array.from({ length: 15 }, (_, k) => 0.078 - (0.034 * k) / 14); // gaps between run notes: speeding up
+const runLen = RUN.slice(1).reduce((a, b) => a + b, 0);
+const runFrom = S.WEAVE_TO - runLen; // so its top note lands as the last row is woven
+const CADENCE = [4, 3, 2, 1, 2, 1, 0, null];
+const phrases = Math.floor((runFrom - 1.2 + 0.15) / PHRASE);
+let t = runFrom - phrases * PHRASE;
+for (let i = 0; i < phrases; i++) {
+  const ph = i === phrases - 1 ? CADENCE : PHRASES[i % PHRASES.length];
+  if (!silent(t)) santur(t, freq(0, -1), 0.16, -0.3, 2.2); // the low D at each bar
   for (const deg of ph) {
-    if (deg !== null && t < S.WEAVE_TO - 0.4) santur(t, freq(deg), 0.2 + rand() * 0.05, 0.25, 1.1);
+    if (deg !== null && !silent(t)) santur(t, freq(deg), 0.2 + rand() * 0.05, 0.25, 1.1);
     t += E;
   }
-  i++;
 }
 
 // a tak for every finished row, except the missed day
 for (let d = 1; d <= S.DAYS; d++) if (d !== S.GAP_DAY) tak(S.dayDoneAt(d));
 
-// the finish: a quick rising run (a santur tremolo), then a ringing D
+// the finish: a run up two octaves that starts softly, speeds up and swells, then a ringing D chord
+let rt = runFrom;
+for (let k = 0; k < 15; k++) {
+  if (k > 0) rt += RUN[k];
+  santur(rt, freq(k), 0.06 + 0.12 * (k / 14) ** 1.5, k / 14 - 0.5, 0.9);
+}
 const F = S.WEAVE_TO;
-[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].forEach((deg, k) => santur(F - 0.75 + k * 0.05, freq(deg), 0.16, k / 14 - 0.5, 0.9));
 santur(F, freq(0, 1), 0.32, 0, 3); santur(F, freq(4), 0.22, -0.3, 3); santur(F, freq(0), 0.26, 0.3, 3);
+santur(F, freq(0, -1), 0.2, 0, 3.5);
 // gentle notes over the clapping
 [[F + 2.2, 4], [F + 2.5, 3], [F + 2.8, 2], [F + 3.1, 1], [F + 3.4, 0]].forEach(([tt, deg]) => santur(tt, freq(deg), 0.15, 0, 1.6));
 

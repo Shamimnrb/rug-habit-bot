@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAYS, GAP_DAY, FPS, DURATION, PARTS, COVER, rugAt, captionAt, cheerAt, isCover } from '../../video/woven/score';
+import { DAYS, GAP_DAY, FPS, DURATION, PARTS, COVER, WEAVE_TO, dayDoneAt, gapWindow, rugAt, captionAt, cheerAt, isCover } from '../../video/woven/score';
 import { rugPattern } from '../../video/woven/rug';
 
 const frames = Math.round(DURATION * FPS);
@@ -9,6 +9,23 @@ describe('the video score', () => {
     expect(captionAt(1.9, 'en')).toBeNull();
     expect(captionAt(2.1, 'en')).toBe(PARTS[0].en);
     expect(rugAt(2).day).toBeGreaterThan(0);
+  });
+
+  it('ends no caption with a full stop', () => {
+    for (const p of PARTS) for (const text of [p.en, p.fa]) expect(text.endsWith('.')).toBe(false);
+    expect(COVER.en.endsWith('.')).toBe(false);
+    expect(COVER.fa.endsWith('.')).toBe(false);
+  });
+
+  it('lingers on the missed day, a silence long enough to notice', () => {
+    const { from, to } = gapWindow();
+    expect(from).toBeCloseTo(dayDoneAt(GAP_DAY - 1));
+    expect(to).toBeCloseTo(dayDoneAt(GAP_DAY));
+    expect(to - from).toBeGreaterThanOrEqual(1.5);
+    const normal = dayDoneAt(5) - dayDoneAt(4);
+    expect(to - from).toBeGreaterThan(2 * normal);
+    expect(dayDoneAt(DAYS)).toBeCloseTo(WEAVE_TO);
+    expect(rugAt((from + to) / 2).day).toBe(GAP_DAY - 1);
   });
 
   it('lasts 31 seconds', () => {
@@ -52,12 +69,12 @@ describe('the video score', () => {
 
   it('uses the owner’s Persian captions', () => {
     expect(PARTS.map((p) => p.fa)).toEqual([
-      'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن.',
-      'یه کار کوچیک انتخاب کن.',
-      'انجامش بده، یه رج بباف. هر روز.',
-      'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور.',
-      'روز به روز، رج به رج.',
-      'قالیت بافته شد.',
+      'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن',
+      'یه کار کوچیک انتخاب کن',
+      'انجامش بده، یه رج بباف. هر روز',
+      'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور',
+      'روز به روز، رج به رج',
+      'قالیت بافته شد',
     ]);
   });
 
@@ -77,8 +94,8 @@ describe('the video score', () => {
   it('puts the cover on the first frame only, with a line in each language', () => {
     expect(isCover(0)).toBe(true);
     expect(isCover(1 / FPS)).toBe(false);
-    expect(COVER.en).toBe('Weave your habits, row by row.');
-    expect(COVER.fa).toBe('عادت‌هات رو رج به رج بباف.');
+    expect(COVER.en).toBe('Weave your habits, row by row');
+    expect(COVER.fa).toBe('عادت‌هات رو رج به رج بباف');
   });
 });
 

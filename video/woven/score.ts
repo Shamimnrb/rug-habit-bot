@@ -14,26 +14,38 @@ export type Lang = 'en' | 'fa';
 export interface Part { from: number; to: number; en: string; fa: string }
 
 export const PARTS: Part[] = [
-  { from: 2, to: 6.6, en: 'Do a good thing again and again, until it becomes a habit.', fa: 'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن.' },
-  { from: 6.6, to: 9.4, en: 'Pick one small thing.', fa: 'یه کار کوچیک انتخاب کن.' },
-  { from: 9.4, to: 12.6, en: 'Do it, weave a row. Every day.', fa: 'انجامش بده، یه رج بباف. هر روز.' },
-  { from: 12.6, to: 17, en: 'Missed a day? The rug goes on. So does life.', fa: 'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور.' },
-  { from: 17, to: 21.5, en: 'Day by day, row by row.', fa: 'روز به روز، رج به رج.' },
-  { from: 26.2, to: DURATION + 1, en: 'Your rug is woven.', fa: 'قالیت بافته شد.' },
+  { from: 2, to: 6.6, en: 'Do a good thing again and again, until it becomes a habit', fa: 'کار‌های خوب باید انقدر تکرار شن که یه عادت بشن' },
+  { from: 6.6, to: 9.4, en: 'Pick one small thing', fa: 'یه کار کوچیک انتخاب کن' },
+  { from: 9.4, to: 12.6, en: 'Do it, weave a row. Every day', fa: 'انجامش بده، یه رج بباف. هر روز' },
+  { from: 12.6, to: 17, en: 'Missed a day? The rug goes on. So does life', fa: 'یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور' },
+  { from: 17, to: 21.5, en: 'Day by day, row by row', fa: 'روز به روز، رج به رج' },
+  { from: 26.2, to: DURATION + 1, en: 'Your rug is woven', fa: 'قالیت بافته شد' },
 ];
 
-const SEC_PER_DAY = (WEAVE_TO - WEAVE_FROM) / DAYS;
+/** The missed day takes longer than the others: the comb waits over the empty row while the music falls silent. */
+export const GAP_SECONDS = 1.6;
+const SEC_PER_DAY = (WEAVE_TO - WEAVE_FROM - GAP_SECONDS) / (DAYS - 1);
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** When a day's row is finished, in seconds. */
+export const dayDoneAt = (day: number): number =>
+  WEAVE_FROM + day * SEC_PER_DAY + (day >= GAP_DAY ? GAP_SECONDS - SEC_PER_DAY : 0);
+
+/** The stretch of time spent on the missed day. */
+export const gapWindow = (): { from: number; to: number } => ({ from: dayDoneAt(GAP_DAY - 1), to: dayDoneAt(GAP_DAY) });
 
 /** Days fully woven at time t, and how many knots across the next row the weaving has reached. */
 export function rugAt(t: number): { day: number; col: number } {
-  const d = clamp01((t - WEAVE_FROM) / (WEAVE_TO - WEAVE_FROM)) * DAYS;
+  if (t >= WEAVE_TO) return { day: DAYS, col: 0 };
+  if (t <= WEAVE_FROM) return { day: 0, col: 0 };
+  const gap = gapWindow();
+  let d: number;
+  if (t < gap.from) d = (t - WEAVE_FROM) / SEC_PER_DAY;
+  else if (t < gap.to) d = GAP_DAY - 1 + (t - gap.from) / GAP_SECONDS;
+  else d = GAP_DAY + (t - gap.to) / SEC_PER_DAY;
   const day = Math.min(DAYS, Math.floor(d + 1e-9));
-  return { day, col: day === DAYS ? 0 : Math.floor((d - day) * WIDTH) };
+  return { day, col: day === DAYS ? 0 : Math.floor(clamp01(d - day) * WIDTH) };
 }
-
-/** When a day's row is finished, in seconds. */
-export const dayDoneAt = (day: number): number => WEAVE_FROM + day * SEC_PER_DAY;
 
 export function partAt(t: number): number {
   return PARTS.findIndex((p) => t >= p.from && t < p.to);
@@ -45,7 +57,7 @@ export function captionAt(t: number, lang: Lang): string | null {
 }
 
 /** The first frame is a cover (Telegram and Instagram show it before the video plays): the finished rug and a line. */
-export const COVER: Record<Lang, string> = { en: 'Weave your habits, row by row.', fa: 'عادت‌هات رو رج به رج بباف.' };
+export const COVER: Record<Lang, string> = { en: 'Weave your habits, row by row', fa: 'عادت‌هات رو رج به رج بباف' };
 export const isCover = (t: number): boolean => t < 0.5 / FPS;
 
 /** 0..1: the cheering at the end, from the last caption on. */
