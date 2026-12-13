@@ -2,7 +2,7 @@
 import type { Lang } from './types';
 
 const en = {
-  welcome: 'Hi! Here every habit becomes a rug, and each day you do it, you weave one row. 🧶',
+  welcome: 'Hi! Have you ever noticed how a handwoven rug is made? One small knot, tied again and again, until a beautiful rug that lasts for years. Good habits work the same way: a small thing you repeat every day slowly shapes your life and moves you a step forward. Here, each day you do your habit, one row of your rug is woven. 🧶',
   start_first_rug: 'Start your first rug',
   nudge: 'Your loom is still empty. Pick one small thing you can do every day, and weave its first row tonight. 🧶',
   open_rugs: 'Open my rugs',
