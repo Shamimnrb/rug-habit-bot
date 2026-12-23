@@ -224,6 +224,8 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
     // Drop "weave" from the address first, so a refresh or reopening never weaves twice.
     history.replaceState(null, '', `#/rug/${habit.id}`);
     if (habit.status === 'weaving' && habit.checkable.includes(autoWeave) && habit.rows[autoWeave - 1] === 'open') void weave(autoWeave, true);
+    // An old reminder whose day has closed (yesterday's, after noon): say so, rather than open the rug and do nothing.
+    else if (habit.status === 'weaving' && habit.rows[autoWeave - 1] !== 'done') status.textContent = tr('day_closed');
   }
 }
 

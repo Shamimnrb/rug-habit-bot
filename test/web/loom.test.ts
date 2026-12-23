@@ -283,15 +283,27 @@ describe('the loom screen', () => {
     expect(parseRoute('#tgWebAppData=query_id%3DAAH&tgWebAppVersion=8.0')).toEqual({ screen: 'rugs' });
   });
 
-  it('just shows the rug when that row is already woven or closed', async () => {
+  it('just shows the rug when that row is already woven', async () => {
     globalThis.fetch = vi.fn() as any;
     const root = document.getElementById('app')!;
     state.habits = [habit({ rows: habit().rows.map((r, i) => (i === 11 ? 'done' : r)) })];
     loomScreen(root, 7, 12);
-    loomScreen(root, 7, 5);
     await flush();
     expect(globalThis.fetch).not.toHaveBeenCalled();
     expect(root.querySelector('.loom-canvas')).toBeTruthy();
+    expect(root.querySelector('[role="status"]')!.textContent).toBe('');
+  });
+
+  it("says so when an old reminder's row has closed, instead of doing nothing", async () => {
+    // Yesterday's reminder still in the chat, tapped after noon: row 11 is a gap now, today's row 12 is open.
+    globalThis.fetch = vi.fn() as any;
+    const root = document.getElementById('app')!;
+    state.habits = [habit({ rows: habit().rows.map((r, i) => (i === 10 ? 'gap' : r)), checkable: [12] })];
+    loomScreen(root, 7, 11);
+    await flush();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(root.querySelector('[role="status"]')!.textContent).toBe(MESSAGES.en.day_closed);
+    expect(root.querySelector('[data-action="weave-today"]')).toBeTruthy();
   });
 
   it('celebrates a finished rug in the gallery the first time it is opened, and again on a tap', async () => {
