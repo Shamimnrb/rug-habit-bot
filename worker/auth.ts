@@ -19,7 +19,7 @@ function sameText(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function validateInitData(initData: string, botToken: string, now: number): Promise<{ userId: number; languageCode?: string } | null> {
+export async function validateInitData(initData: string, botToken: string, now: number): Promise<{ userId: number; languageCode?: string; firstName?: string } | null> {
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
   if (!hash) return null;
@@ -32,7 +32,7 @@ export async function validateInitData(initData: string, botToken: string, now: 
   try {
     const user = JSON.parse(params.get('user') ?? '');
     if (typeof user?.id !== 'number') return null;
-    return { userId: user.id, languageCode: typeof user.language_code === 'string' ? user.language_code : undefined };
+    return { userId: user.id, languageCode: typeof user.language_code === 'string' ? user.language_code : undefined, firstName: typeof user.first_name === 'string' ? user.first_name : undefined };
   } catch {
     return null;
   }

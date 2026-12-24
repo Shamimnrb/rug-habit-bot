@@ -1,5 +1,5 @@
 // The API: the addresses the in-app screen calls to read and change your rugs.
-import { changeWeekdays, DAILY, isEvery, isWeekdayMask, parseSchedule } from '../shared/rules';
+import { changeWeekdays, currentEvery, currentWeekdays, DAILY, firstOwnRow, isEvery, isWeekdayMask, parseSchedule, rowStatuses } from '../shared/rules';
 import { addDays, localDate, isValidTimeZone } from '../shared/time';
 import { KINDS, type Kind, type Lang } from '../shared/types';
 import { designOf, isDesign } from '../shared/designs';
@@ -11,6 +11,7 @@ import { getApi } from './telegram';
 import type { Env } from './env';
 import { habitFinishAt, nextReminderAt, rescheduleUser } from './schedule';
 import { toHabitView, toUserView, type HabitView } from './views';
+import type { JoinInfo, MemberView } from '../shared/views';
 
 export const MAX_STEP_CHARS = 80;
 const json = (data: unknown, status = 200) => Response.json(data, { status });
@@ -28,8 +29,51 @@ export async function habitView(env: Env, habitId: number, tz: string, now: numb
   const row = await db.getHabit(env.DB, habitId);
   if (!row) return null;
   const checkins = (await db.getCheckins(env.DB, [row.id])).get(row.id)!;
-  return toHabitView(row, checkins, tz, now);
+  return withWorkshop(env, toHabitView(row, checkins, tz, now), row, now);
 }
+
+const wovenToday = (v: HabitView) => v.todayRow > 0 && v.rows[v.todayRow - 1] === 'done';
+
+/** A group rug's view also shows everyone weaving it: their first name and rows, each for their own today, the weaver first. */
+export async function withWorkshop(env: Env, view: HabitView, row: db.HabitRow, now: number): Promise<HabitView> {
+  if (!row.workshop_id) return view;
+  const ws = await db.workshopOf(env.DB, row.workshop_id);
+  if (!ws) return view;
+  const members = await db.workshopMembers(env.DB, ws.id);
+  const checkins = await db.getCheckins(env.DB, members.map((m) => m.id));
+  const views: MemberView[] = members.map((m) => {
+    const v = m.id === row.id ? view : toHabitView(m, checkins.get(m.id)!, m.tz, now);
+    return { name: m.first_name ?? '🧶', mine: m.id === row.id, days: v.days, rows: v.rows, colorway: v.colorway, wovenToday: wovenToday(v) };
+  });
+  views.sort((a, b) => Number(b.mine) - Number(a.mine));
+  return { ...view, workshop: { code: ws.code, members: views, wove: views.filter((m) => m.wovenToday).length } };
+}
+
+/** Rows a group habit needs left (counting today) for someone to still join it. */
+const JOIN_MIN_ROWS = 3;
+
+/** What joining a group habit would mean for this person, worked out in their own time zone. Null for an unknown code. */
+export async function joinInfo(env: Env, code: string, user: db.User, now: number): Promise<(JoinInfo & { workshopId: number; base?: db.Member }) | null> {
+  const ws = await db.workshopByCode(env.DB, code);
+  if (!ws) return null;
+  const members = await db.workshopMembers(env.DB, ws.id);
+  const inviter = (await db.getUser(env.DB, ws.created_by))?.first_name ?? '🧶';
+  const base = members[0];
+  if (!base) return { workshopId: ws.id, step: '', days: 0, weekdays: DAILY, every: 1, startDate: '', joinRow: 1, members: 0, inviter, canJoin: false, closed: 'empty' };
+  const schedule = parseSchedule(base.schedule);
+  const today = localDate(user.tz, now);
+  const rows = rowStatuses({ id: 0, days: base.days, startDate: base.start_date, checkins: new Set(), schedule, joinedOn: today > base.start_date ? today : undefined }, user.tz, now);
+  const left = rows.filter((r) => r === 'open' || r === 'future').length;
+  const mine = members.find((m) => m.user_id === user.id)?.id;
+  return {
+    workshopId: ws.id, base, step: base.step, days: base.days, weekdays: currentWeekdays(schedule), every: currentEvery(schedule), startDate: base.start_date,
+    joinRow: firstOwnRow(rows), members: members.length, inviter, canJoin: left >= JOIN_MIN_ROWS && !mine,
+    ...(left < JOIN_MIN_ROWS ? { closed: 'nearly_done' as const } : {}), ...(mine ? { mine } : {}),
+  };
+}
+
+/** Hooks the bot attaches to someone joining a group habit (tell the others). */
+export const workshopHooks: { onJoined: ((env: Env, workshopId: number, habitId: number, now: number) => Promise<void>)[] } = { onJoined: [] };
 
 /** Hooks the bot and the clock attach to check-ins made in the app (set by later modules). */
 export const checkinHooks: { onWoven: ((env: Env, userId: number, habit: HabitView, day: number, now: number) => Promise<void>)[] } = { onWoven: [] };
@@ -93,7 +137,11 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   const who = await validateInitData(request.headers.get('X-Telegram-Init-Data') ?? '', env.BOT_TOKEN, now);
   if (!who) return error(401, 'unauthorized');
   await db.upsertUser(env.DB, who.userId, langFromCode(who.languageCode), now);
-  const user = (await db.getUser(env.DB, who.userId))!;
+  let user = (await db.getUser(env.DB, who.userId))!;
+  if (who.firstName && who.firstName.trim() && who.firstName.trim().slice(0, 32) !== user.first_name) {
+    await db.setFirstName(env.DB, user.id, who.firstName);
+    user = (await db.getUser(env.DB, user.id))!;
+  }
   await db.touchUser(env.DB, user.id, now, localDate(user.tz, now));
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
@@ -115,7 +163,8 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
     if (method === 'GET') {
       const rows = await db.listHabits(env.DB, user.id);
       const checkins = await db.getCheckins(env.DB, rows.map((r) => r.id));
-      return json({ user: await userView(env, user), habits: rows.map((r) => toHabitView(r, checkins.get(r.id)!, user.tz, now)) });
+      const habits = await Promise.all(rows.map((r) => withWorkshop(env, toHabitView(r, checkins.get(r.id)!, user.tz, now), r, now)));
+      return json({ user: await userView(env, user), habits });
     }
     if (method === 'PATCH') {
       const patch: db.UserPatch = {};
@@ -139,6 +188,33 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
     return new Response(null, { status: 204 });
   }
 
+  if (parts[0] === 'workshops' && parts.length >= 2) {
+    const info = await joinInfo(env, parts[1], user, now);
+    if (!info) return error(404, 'not_found');
+    const { workshopId, base, ...shown } = info;
+    if (parts.length === 2 && method === 'GET') return json(shown);
+    if (parts.length === 3 && parts[2] === 'join' && method === 'POST') {
+      if (info.mine) return json({ error: 'already_member', habit: info.mine }, 409);
+      if (!info.canJoin || !base) return error(409, 'closed');
+      const reminder = parseReminder(body?.reminder);
+      if (!reminder.ok) return error(400, reminder.code);
+      if (!isDesign(body?.colorway)) return error(400, 'colorway_invalid');
+      const today = localDate(user.tz, now);
+      const id = await db.insertHabit(env.DB, {
+        user_id: user.id, step: base.step, days: base.days, start_date: base.start_date, reminder_min: reminder.v,
+        colorway: body.colorway, kind: base.kind, created_at: now, schedule: base.schedule,
+        next_reminder_at: nextReminderAt(user.tz, reminder.v, now),
+        finish_at: habitFinishAt({ id: 0, days: base.days, start_date: base.start_date, schedule: base.schedule }, user.tz),
+        workshop_id: workshopId, joined_on: today > base.start_date ? today : null,
+      });
+      const ws = await db.workshopOf(env.DB, workshopId);
+      if (ws) await db.setInvitedBy(env.DB, user.id, ws.created_by);
+      for (const hook of workshopHooks.onJoined) ctx.waitUntil(hook(env, workshopId, id, now).catch((e) => console.error('joined hook failed', e)));
+      return json(await habitView(env, id, user.tz, now), 201);
+    }
+    return error(404, 'not_found');
+  }
+
   if (parts[0] === 'habits') {
     if (parts.length === 1 && method === 'POST') {
       const p = parseNewHabit(body);
@@ -157,7 +233,20 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
     const id = Number(parts[1]);
     const row = Number.isInteger(id) ? await db.getHabit(env.DB, id) : null;
     if (!row || row.user_id !== user.id) return error(404, 'not_found');
+    if (parts[2] === 'workshop' && parts.length === 3 && method === 'POST') {
+      if (row.status !== 'weaving') return error(409, 'finished');
+      if (row.workshop_id) return error(409, 'already_shared');
+      const ws = await db.createWorkshop(env.DB, user.id, id, now);
+      return json({ code: ws.code }, 201);
+    }
+    if (parts[2] === 'leave' && parts.length === 3 && method === 'POST') {
+      await db.leaveWorkshop(env.DB, id);
+      return json(await habitView(env, id, user.tz, now));
+    }
     if (parts.length === 2 && method === 'PATCH') {
+      // Once a second weaver has joined, what the group shares (name, length, weaving days) stays as it is.
+      const sharedChange = body?.step !== undefined || body?.weekdays !== undefined || body?.every !== undefined;
+      if (sharedChange && row.workshop_id && (await db.workshopMembers(env.DB, row.workshop_id)).length >= 2) return error(409, 'shared_locked');
       // Edit: the name any time; the reminder and the weekdays only while the rug is on the loom.
       const patch: db.HabitPatch = {};
       if (body?.step !== undefined) { const s = parseStep(body.step); if (!s.ok) return error(400, s.code); patch.step = s.v; }
