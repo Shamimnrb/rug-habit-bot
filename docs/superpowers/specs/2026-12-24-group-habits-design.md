@@ -56,7 +56,7 @@ Neither is in scope here, but nothing here may block them.
 2. The same wizard as a new rug (step, days and weaving days, reminder, design). The last button reads
    "Start and get the invite link".
 3. Their rug starts as usual; the loom opens with an **invite card** in the panel: the link, a Send button
-   (Telegram's share sheet, like Invite a friend today) and a line "Up to 8 can weave this together".
+   (Telegram's share sheet, like Invite a friend today).
 
 **Starter, from an existing rug**
 Settings (edit screen) → Share → "Invite to this habit". The rug becomes the group's first rug, keeping
@@ -86,9 +86,10 @@ The weaver's own rug is first. Tapping another member's rug does nothing in this
 - **Counts with kilim:** a rug's summary counts only its own rows. The finished line reads
   "{woven} of {own} rows woven" where own = rows minus kilim, and the gallery adds "joined at row {r}".
   The halfway moment is the middle of the person's own rows.
-- **Joining window:** a link works while at least 3 rows are left to weave (counting today) and the group
-  has fewer than 8 members. Otherwise the message says the group is full or nearly finished, and offers
-  "+ New rug" instead.
+- **Joining window:** a link works while at least 3 rows are left to weave (counting today). Otherwise the
+  message says the group is nearly finished, and offers "+ New rug" instead.
+- **Group size:** no limit (owner's decision: "no cap, let's see what happens"). The dashboard shows group
+  sizes so we can revisit.
 - **Joining twice:** someone already in the group who opens the link again is taken to their rug.
 - **Leaving:** deleting one's own group rug leaves the group; the others are not told and lose nothing.
   A member can also "Leave the group" from settings: their rug stays, becomes solo, keeps its rows and kilim.
@@ -127,7 +128,7 @@ The weaver's own rug is first. Tapping another member's rug does nothing in this
   join, leave, and the strip data with the habit view.
 - **App:** second button on "My rugs", wizard final button text, invite card on the loom, Share in settings,
   join screen (route `#/join/<code>`), workshop strip, leave. All text in English and Persian.
-- **Dashboard / files:** a tile "Group habits: N groups, M people"; a `group` column in the rugs file.
+- **Dashboard / files:** a tile "Group habits: N groups, M people, largest group K"; a `group` column in the rugs file.
 
 ## Left to the builder
 
@@ -137,7 +138,7 @@ phones (it scrolls sideways past 4).
 
 ## Calls I made (for the owner to check)
 
-- Max 8 members; joining closes with fewer than 3 rows left.
+- Joining closes with fewer than 3 rows left.
 - The joiner chooses reminder and design (2 short steps), not reminder only.
 - Members are told when someone joins; nobody is told when someone leaves.
 - No per-weave messages in this project; instead one line in the existing daily reminder.
