@@ -61,7 +61,7 @@ export async function upsertUser(db: D1Database, id: number, lang: Lang, now: nu
   await db.prepare('INSERT INTO users (id, lang, created_at, last_call) VALUES (?, ?, ?, 0) ON CONFLICT(id) DO NOTHING').bind(id, lang, now).run();
 }
 
-export type MessageKind = 'welcome' | 'reminder' | 'last_call' | 'nudge' | 'finished';
+export type MessageKind = 'welcome' | 'reminder' | 'last_call' | 'nudge' | 'finished' | 'joined';
 
 /** A message of ours reached them: remember which kind and when, so a later block can be read against it. */
 export async function noteSent(db: D1Database, id: number, kind: MessageKind, now: number): Promise<void> {

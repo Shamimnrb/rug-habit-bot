@@ -3,7 +3,7 @@ import { Api, Bot, InlineKeyboard, InputFile, type Context } from 'grammy';
 import { t } from '../shared/i18n';
 import { isHalfwayRow } from '../shared/rules';
 import type { Lang } from '../shared/types';
-import { langFromCode, setCheckin } from './api';
+import { joinInfo, langFromCode, setCheckin } from './api';
 import * as db from './db';
 import type { Env } from './env';
 import { isAdmin } from './admin';
@@ -72,6 +72,7 @@ function createBot(env: Env, now: number): Bot {
   bot.command('start', async (ctx) => {
     const isNew = !(await db.getUser(env.DB, ctx.from!.id));
     await db.upsertUser(env.DB, ctx.from!.id, langFromCode(ctx.from?.language_code), now);
+    if (ctx.from!.first_name) await db.setFirstName(env.DB, ctx.from!.id, ctx.from!.first_name);
     if (isNew) await thankInviter(env, ctx.from!.id, ctx.from!.first_name, String(ctx.match ?? ''));
     if ((await db.getUser(env.DB, ctx.from!.id))?.blocked) {
       // They had blocked the bot and came back: start reminding them again.
@@ -79,6 +80,13 @@ function createBot(env: Env, now: number): Bot {
       await rescheduleUser(env.DB, ctx.from!.id, now);
     }
     const lang = await langOf(ctx);
+    // Opened from a group habit's invite link: the invitation takes the welcome's place.
+    const wsCode = /^ws_([a-z0-9]{8})$/.exec(String(ctx.match ?? ''))?.[1];
+    if (wsCode && (await sendInvitation(env, ctx.api, ctx.from!.id, wsCode, isNew, lang, now))) {
+      await db.noteSent(env.DB, ctx.from!.id, 'welcome', now);
+      await ctx.api.setChatMenuButton({ chat_id: ctx.chat.id, menu_button: { type: 'web_app', text: t(lang, 'open_rugs'), web_app: { url: appLink(env, 'rugs') } } });
+      return;
+    }
     // A newcomer gets one button that starts their first rug; someone with rugs goes to them.
     const hasRug = (await db.listHabits(env.DB, ctx.from!.id)).length > 0;
     const button = hasRug ? new InlineKeyboard().webApp(t(lang, 'open_rugs'), appLink(env, 'rugs')) : new InlineKeyboard().webApp(t(lang, 'start_first_rug'), appLink(env, 'new'));
@@ -185,17 +193,45 @@ export async function handleSetup(request: Request, env: Env): Promise<Response>
  * their first rug. The first time, Telegram fetches the film from our /intro/ files; after that we send its own
  * copy by id. If the film cannot be sent, the plain welcome goes instead, so nobody is left without one.
  */
-async function sendIntro(env: Env, api: Api, chatId: number, lang: Lang, button: InlineKeyboard): Promise<void> {
+async function sendIntro(env: Env, api: Api, chatId: number, lang: Lang, button: InlineKeyboard, caption = t(lang, 'welcome')): Promise<void> {
   const key = `intro_video_${lang}`;
   const saved = await db.getSetting(env.DB, key);
   try {
     const msg = await api.sendVideo(chatId, saved ?? `${env.APP_URL}/intro/raj-intro-${lang}.mp4`, {
-      caption: t(lang, 'welcome'), reply_markup: button, width: 1080, height: 1920, duration: 31, supports_streaming: true,
+      caption, reply_markup: button, width: 1080, height: 1920, duration: 31, supports_streaming: true,
     });
     if (!saved && msg.video?.file_id) await db.setSetting(env.DB, key, msg.video.file_id);
   } catch (e) {
     console.error('intro film not sent', e);
     if (saved) await db.setSetting(env.DB, key, null);
-    await api.sendMessage(chatId, t(lang, 'welcome'), { reply_markup: button });
+    await api.sendMessage(chatId, caption, { reply_markup: button });
   }
+}
+
+/**
+ * Someone opened a group habit's invite link. A newcomer gets the intro film with the invitation as its caption
+ * (one message, not two); anyone else gets the invitation itself. Someone already in the group is taken to their rug,
+ * and a group that can't take anyone says so. False for an unknown code, so the usual welcome goes instead.
+ */
+async function sendInvitation(env: Env, api: Api, userId: number, code: string, isNew: boolean, lang: Lang, now: number): Promise<boolean> {
+  const user = await db.getUser(env.DB, userId);
+  const info = user && (await joinInfo(env, code, user, now));
+  if (!user || !info) return false;
+  if (info.mine) {
+    await api.sendMessage(userId, t(lang, 'ws_already', { step: info.step }), { reply_markup: new InlineKeyboard().webApp(t(lang, 'open_rug'), appLink(env, `rug/${info.mine}`)) });
+    return true;
+  }
+  if (isNew) {
+    const ws = await db.workshopByCode(env.DB, code);
+    if (ws && ws.created_by !== userId) await db.setInvitedBy(env.DB, userId, ws.created_by);
+  }
+  if (!info.canJoin) {
+    await api.sendMessage(userId, t(lang, 'ws_closed'), { reply_markup: new InlineKeyboard().webApp(t(lang, 'new_rug'), appLink(env, 'new')) });
+    return true;
+  }
+  const text = t(lang, 'ws_invite', { name: info.inviter, step: info.step, days: info.days, row: info.joinRow });
+  const button = new InlineKeyboard().webApp(t(lang, 'ws_join_button'), appLink(env, `join/${code}`));
+  if (isNew) await sendIntro(env, api, userId, lang, button, text);
+  else await api.sendMessage(userId, text, { reply_markup: button });
+  return true;
 }

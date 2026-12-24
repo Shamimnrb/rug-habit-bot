@@ -108,6 +108,15 @@ const en = {
   err_step_required: 'Write one small daily step.',
   err_step_too_long: 'Keep the step short (80 letters at most).',
   err_open_in_telegram: 'Open this from the bot in Telegram.',
+  ws_invite: "{name} invited you to weave together: «{step}», {days} rows. You'd start at row {row}.",
+  ws_join_button: "Join",
+  ws_already: "You're already weaving «{step}» with this group.",
+  ws_closed: "This group habit is nearly finished, so it can't take new weavers. Start a rug of your own?",
+  ws_joined: "{name} joined «{step}» 🧶",
+  ws_group_wove: "{n} of your group already wove today.",
+  ws_group_wove_step: "«{step}»: {n} of your group already wove today.",
+  ws_group_finished: "{n} of {m} rugs in your group are finished.",
+  finished_own: "{woven} of {own} rows woven. Here's your rug.",
 };
 
 const fa: Record<keyof typeof en, string> = {
@@ -216,6 +225,15 @@ const fa: Record<keyof typeof en, string> = {
   err_step_required: 'یه کار کوچیک روزانه بنویس.',
   err_step_too_long: 'کوتاه‌تر بنویس (حداکثر ۸۰ حرف).',
   err_open_in_telegram: 'اینو از توی ربات تلگرام باز کن.',
+  ws_invite: "{name} دعوتت کرده با هم ببافید: «{step}»، {days} رج. از رج {row} شروع می‌کنی.",
+  ws_join_button: "بپیوند",
+  ws_already: "تو همین الان «{step}» رو با این گروه می‌بافی.",
+  ws_closed: "این عادت گروهی دیگه نزدیک تمومه و کسی نمی‌تونه بهش بپیونده. یه قالی برای خودت شروع کنی؟",
+  ws_joined: "{name} به «{step}» پیوست 🧶",
+  ws_group_wove: "امروز {n} نفر از گروهت بافتن.",
+  ws_group_wove_step: "«{step}»: امروز {n} نفر از گروهت بافتن.",
+  ws_group_finished: "{n} از {m} قالی گروهت تموم شده.",
+  finished_own: "{woven} رج از {own} رو بافتی. اینم قالیت.",
 };
 
 export type MessageKey = keyof typeof en;

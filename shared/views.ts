@@ -21,7 +21,7 @@ export interface HabitView {
 }
 
 /** One weaver in a group habit, as the others see them: first name and the rug's rows, nothing else. */
-export interface MemberView { name: string; mine: boolean; days: number; rows: RowStatus[]; colorway: Colorway; wovenToday: boolean }
+export interface MemberView { name: string; mine: boolean; days: number; rows: RowStatus[]; colorway: Colorway; wovenToday: boolean; finished: boolean }
 
 /** What the join screen and the invitation show about a group habit before joining it. */
 export interface JoinInfo {

@@ -2,7 +2,8 @@
 // Three jobs: send reminders, send the 23:00 last call, and finish rugs whose days are over.
 import { GrammyError, InlineKeyboard } from 'grammy';
 import { t } from '../shared/i18n';
-import { habitView, isComplete } from './api';
+import { habitView, isComplete, workshopHooks } from './api';
+import { ownRows } from '../shared/rules';
 import { afterWoven, appLink, reminderKeyboard, sendRugPicture } from './bot';
 import { localMinutes } from '../shared/time';
 import { tellOwnerRugFinished } from './admin';
@@ -23,7 +24,7 @@ async function markBlocked(env: Env, userId: number, now: number): Promise<void>
 }
 
 /** Runs one person's sending; a failure for them never stops the clock for everyone else. */
-async function forUser(env: Env, userId: number, now: number, kind: db.MessageKind, send: () => Promise<void>): Promise<boolean> {
+export async function forUser(env: Env, userId: number, now: number, kind: db.MessageKind, send: () => Promise<void>): Promise<boolean> {
   try {
     await send();
     await db.noteSent(env.DB, userId, kind, now);
@@ -57,7 +58,10 @@ export async function announceFinished(env: Env, habitId: number, now: number): 
   const view = (await habitView(env, habitId, user.tz, now))!;
   if (!user.blocked) {
     await forUser(env, user.id, now, 'finished', async () => {
-      const msgId = await sendRugPicture(env, user.id, view, t(user.lang, 'finished', { woven: view.woven, days: view.days }), user.lang);
+      // A late joiner's rug counts only the rows that were theirs to weave; a group rug also says how the group is doing.
+      let line = view.joinedRow > 1 ? t(user.lang, 'finished_own', { woven: view.woven, own: ownRows(view.rows) }) : t(user.lang, 'finished', { woven: view.woven, days: view.days });
+      if (view.workshop) line += `\n${t(user.lang, 'ws_group_finished', { n: view.workshop.members.filter((m) => m.finished).length, m: view.workshop.members.length })}`;
+      const msgId = await sendRugPicture(env, user.id, view, line, user.lang);
       await db.setFinishedMsg(env.DB, habitId, msgId);
     });
   }
@@ -88,6 +92,20 @@ export async function tidyReminders(env: Env, userId: number, now: number): Prom
 }
 
 afterWoven.hooks.push((env, _userId, habit, now) => maybeFinish(env, habit, now).then(() => undefined));
+
+/** Someone joined a group habit: each other weaver in it hears it once. */
+export async function notifyJoined(env: Env, workshopId: number, habitId: number, now: number): Promise<void> {
+  const members = await db.workshopMembers(env.DB, workshopId);
+  const joiner = members.find((m) => m.id === habitId);
+  if (!joiner) return;
+  for (const m of members) {
+    if (m.user_id === joiner.user_id || m.blocked) continue;
+    await forUser(env, m.user_id, now, 'joined', async () => {
+      await getApi(env).sendMessage(m.user_id, t(m.lang, 'ws_joined', { name: joiner.first_name ?? '🧶', step: joiner.step }));
+    });
+  }
+}
+workshopHooks.onJoined.push(notifyJoined);
 afterWoven.hooks.push((env, userId, _habit, now) => tidyReminders(env, userId, now));
 
 async function sendReminders(env: Env, now: number): Promise<number> {
@@ -107,7 +125,13 @@ async function sendReminders(env: Env, now: number): Promise<number> {
     const items = views.flatMap(openItems);
     if (!items.length) continue;
     const steps = [...new Set(items.map((i) => i.habit))].map((h) => h.step);
-    const text = steps.length === 1 ? t(user.lang, 'reminder', { step: steps[0] }) : t(user.lang, 'reminder_many', { steps: steps.map((s) => `• ${s}`).join('\n') });
+    let text = steps.length === 1 ? t(user.lang, 'reminder', { step: steps[0] }) : t(user.lang, 'reminder_many', { steps: steps.map((s) => `• ${s}`).join('\n') });
+    // A group rug: how many of the others already wove today (never who didn't).
+    const group = [...new Set(items.map((i) => i.habit))].flatMap((h) => {
+      const n = h.workshop?.members.filter((m) => !m.mine && m.wovenToday).length ?? 0;
+      return n ? [steps.length === 1 ? t(user.lang, 'ws_group_wove', { n }) : t(user.lang, 'ws_group_wove_step', { step: h.step, n })] : [];
+    });
+    if (group.length) text += `\n\n${group.join('\n')}`;
     const ok = await forUser(env, userId, now, 'reminder', async () => {
       const msg = await getApi(env).sendMessage(userId, text, { reply_markup: reminderKeyboard(env, user.lang, items) });
       await db.addReminderMsg(env.DB, userId, msg.message_id);

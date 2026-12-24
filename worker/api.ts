@@ -43,7 +43,7 @@ export async function withWorkshop(env: Env, view: HabitView, row: db.HabitRow, 
   const checkins = await db.getCheckins(env.DB, members.map((m) => m.id));
   const views: MemberView[] = members.map((m) => {
     const v = m.id === row.id ? view : toHabitView(m, checkins.get(m.id)!, m.tz, now);
-    return { name: m.first_name ?? '🧶', mine: m.id === row.id, days: v.days, rows: v.rows, colorway: v.colorway, wovenToday: wovenToday(v) };
+    return { name: m.first_name ?? '🧶', mine: m.id === row.id, days: v.days, rows: v.rows, colorway: v.colorway, wovenToday: wovenToday(v), finished: v.status === 'finished' };
   });
   views.sort((a, b) => Number(b.mine) - Number(a.mine));
   return { ...view, workshop: { code: ws.code, members: views, wove: views.filter((m) => m.wovenToday).length } };
