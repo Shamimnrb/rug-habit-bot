@@ -19,7 +19,7 @@ function frame(rug: HabitView): HTMLAnchorElement {
   return h('a', { class: 'gallery-item', href: `#/rug/${rug.id}` },
     h('span', { class: 'gallery-frame' }, rugThumb(rug, 110, 130, 'gallery-rug')),
     h('span', { class: 'gallery-step', dir: 'auto' }, rug.step),
-    h('span', { class: 'rug-meta' }, tr('finished_meta', { days: rug.days, woven: rug.woven }) + (rug.joinedRow > 1 ? ` · ${tr('joined_at_row', { row: lang() === 'fa' ? faDigits(String(rug.joinedRow)) : rug.joinedRow })}` : '')));
+    h('span', { class: 'rug-meta' }, tr('finished_meta', { days: rug.days, woven: rug.woven }) + (rug.joinedRow > 1 ? `${lang() === 'fa' ? '، ' : ' · '}${tr('joined_at_row', { row: lang() === 'fa' ? faDigits(String(rug.joinedRow)) : rug.joinedRow })}` : '')));
 }
 
 export function renderGallery(root: HTMLElement): void {

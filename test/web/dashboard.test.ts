@@ -12,6 +12,7 @@ const STATS = {
   days,
   categories: [{ category: 'reading', rugs: 3 }, { category: 'other', rugs: 2 }, { category: 'movement', rugs: 1 }],
   designs: [{ design: 'madder', rugs: 2 }, { design: 'ketabgol', rugs: 2 }, { design: 'savar', rugs: 1 }],
+  groups: { groups: 2, people: 5, largest: 3 },
 };
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -97,5 +98,13 @@ describe('the owner dashboard screen', () => {
     renderDashboard(root);
     await flush(); await flush();
     expect(root.querySelector('.error')!.textContent).not.toBe('');
+  });
+
+  it('shows a Group habits tile', async () => {
+    renderDashboard(root);
+    await flush(); await flush();
+    const tile = [...root.querySelectorAll('.tile')].find((t) => t.querySelector('.tile-label')!.textContent === 'Group habits')!;
+    expect(tile.querySelector('.tile-num')!.textContent).toBe('2');
+    expect(tile.querySelector('.tile-note')!.textContent).toBe('2 groups · 5 people · largest 3');
   });
 });

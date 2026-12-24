@@ -16,7 +16,7 @@ async function get(path: string, userId: number) {
 }
 
 async function seed() {
-  await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM users; DELETE FROM events;');
+  await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM workshops; DELETE FROM users; DELETE FROM events;');
   const user = (id: number, joined: number, lang = 'en', invitedBy: number | null = null) =>
     env.DB.prepare('INSERT INTO users (id, lang, tz, tz_set, created_at, invited_by) VALUES (?, ?, ?, 1, ?, ?)').bind(id, lang, TZ, joined, invitedBy).run();
   // User 1 is the owner (ADMIN_ID in the test setup): their own weaving is left out of every number and file.
@@ -199,5 +199,25 @@ describe('the data files', () => {
         expect(text).not.toContain('Secret habit text');
       }
     } finally { telegramTestHooks.transformers = []; }
+  });
+
+  it('group stats count groups of two or more and the largest', async () => {
+    const ws = async (id: number) => env.DB.prepare("INSERT INTO workshops (id, code, created_by, created_at) VALUES (?, ?, 4, 0)").bind(id, `code000${id}`).run();
+    await ws(1); await ws(2);
+    const rug = (userId: number, w: number, deleted = 0) => env.DB.prepare(
+      `INSERT INTO habits (user_id, step, days, start_date, reminder_min, colorway, kind, finish_at, created_at, deleted, workshop_id)
+       VALUES (?, 's', 21, '2026-12-01', 480, 'madder', 'reading', 0, 0, ?, ?)`).bind(userId, deleted, w).run();
+    await rug(4, 1); await rug(2, 1); await rug(3, 1);
+    await rug(1, 2); await rug(4, 2); await rug(2, 2, 1); // the owner and a deleted rug leave one live weaver: not a group
+    const s = await (await get('/api/admin', 1)).json<any>();
+    expect(s.groups).toEqual({ groups: 1, people: 3, largest: 3 });
+  });
+
+  it('the rugs file has a group column', async () => {
+    await env.DB.prepare("INSERT INTO workshops (id, code, created_by, created_at) VALUES (9, 'code0009', 4, 0)").run();
+    await env.DB.prepare('UPDATE habits SET workshop_id = 9 WHERE user_id = 2').run();
+    const { rugs } = await adminDetails(env as any, TZ, NOW);
+    expect(rugs.find((r) => r.person === 2)!.group).toBe(9);
+    expect(rugs.find((r) => r.person === 1)!.group).toBe('');
   });
 });

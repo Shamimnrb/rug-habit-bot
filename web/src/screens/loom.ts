@@ -196,7 +196,7 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   }
 
   const dayLine = habit.status === 'finished'
-    ? tr('finished_meta', { days: habit.days, woven: habit.woven }) + (habit.joinedRow > 1 ? ` · ${tr('joined_at_row', { row: local(String(habit.joinedRow)) })}` : '')
+    ? tr('finished_meta', { days: habit.days, woven: habit.woven }) + (habit.joinedRow > 1 ? `${lang() === 'fa' ? '، ' : ' · '}${tr('joined_at_row', { row: local(String(habit.joinedRow)) })}` : '')
     : tr('day_of', { day: Math.max(1, Math.min(habit.today, habit.days)), days: habit.days }) + (habit.todayRow ? '' : ` · ${tr('rest_day')}`);
 
   root.append(

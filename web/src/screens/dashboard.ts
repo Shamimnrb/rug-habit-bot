@@ -12,6 +12,7 @@ interface Stats {
   days: { date: string; newUsers: number; newRugs: number; rows: number; active: number }[];
   categories?: { category: string; rugs: number }[];
   designs?: { design: string; rugs: number }[];
+  groups?: { groups: number; people: number; largest: number };
 }
 
 /** A rug made in a classic colourway keeps the kind the app sent ("other"): those are the classic designs. */
@@ -103,7 +104,8 @@ export function renderDashboard(root: HTMLElement): void {
         tile('Active this week', t.active7),
         tile('Rows today', t.rowsToday, `${t.rows7} this week`),
         tile('Rugs on the loom', t.weaving, `${t.finished} finished`),
-        tile('Joined by invite', t.invited)),
+        tile('Joined by invite', t.invited),
+        ...(s.groups ? [tile('Group habits', s.groups.groups, `${s.groups.groups} groups · ${s.groups.people} people · largest ${s.groups.largest}`)] : [])),
       h('h2', { class: 'dash-h2' }, 'The funnel'),
       h('ol', { class: 'funnel' }, ...([['Joined', t.users], ['Started a rug', g.startedRug], ['Wove 1 row', g.wove1], ['Reached 3 rows', g.rows3], ['Finished a rug', g.finishedRug]] as const)
         .map(([label, n]) => h('li', {}, h('span', { class: 'funnel-label' }, label), h('span', { class: 'funnel-num' }, String(n))))),
