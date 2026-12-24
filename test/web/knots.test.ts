@@ -19,3 +19,22 @@ describe('a rug drawn knot by knot', () => {
     expect(fills[i - 1]).toBe(shade('#a3302a', 0.78));
   });
 });
+
+describe('kilim rows', () => {
+  const kilim = Array.from({ length: 21 }, (_, i) => (i < 7 ? 'kilim' : 'done')) as any;
+  it('drawKnotRug fills kilim rows', async () => {
+    const { KILIM } = await import('../../shared/pixels');
+    const a = recorder(), b = recorder();
+    drawKnotRug(a.g, { days: 21, rows: kilim, colorway: 'madder' }, 0, 0, 2);
+    drawKnotRug(b.g, { days: 21, rows: Array(21).fill('done'), colorway: 'madder' }, 0, 0, 2);
+    expect(a.fills).toContain(KILIM);
+    expect(b.fills).not.toContain(KILIM);
+  });
+  it('drawFineRug fills kilim rows', async () => {
+    const { KILIM } = await import('../../shared/pixels');
+    const { drawFineRug } = await import('../../web/src/poster');
+    const a = recorder();
+    drawFineRug(a.g, { days: 21, rows: kilim, colorway: 'madder' }, 0, 0, 2, { warp: '#ccc', fringe: '#ccc', fringeLen: 4 });
+    expect(a.fills).toContain(KILIM);
+  });
+});

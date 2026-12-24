@@ -227,3 +227,13 @@ describe('Mini App API', () => {
     expect((await call('PATCH', `/api/habits/${h.id}`, { weekdays: MON })).json.error).toBe('finished');
   });
 });
+
+describe('views of a late joiner', () => {
+  it('a finished rug keeps its kilim', async () => {
+    const { toHabitView } = await import('../../worker/views');
+    const row = { id: 9, user_id: 1, step: 's', days: 7, start_date: '2026-12-01', reminder_min: 600, colorway: 'madder', kind: 'other', status: 'finished',
+      next_reminder_at: null, finish_at: 0, created_at: 0, finished_at: 1, deleted: 0, schedule: '', scene: 0, workshop_id: 1, joined_on: '2026-12-03' } as any;
+    const view = toHabitView(row, new Set([3, 4]), TZ, NOW);
+    expect(view.rows.slice(0, 3)).toEqual(['kilim', 'kilim', 'done']);
+  });
+});

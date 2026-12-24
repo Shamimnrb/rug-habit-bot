@@ -1,7 +1,7 @@
 // The poster look: the rug drawn knot by knot, and quiet line drawings around it (an arch, cypresses, a bird).
 // The rug pattern itself comes from the shared engine, so the app and the chat picture always agree.
 import { shade } from '../../shared/palette';
-import { createGrid, drawRug, getColor, rugGeometry, RUG_WIDTH, type PixelGrid, type RevealOptions } from '../../shared/pixels';
+import { createGrid, drawRug, getColor, KILIM, kilimStripe, rugGeometry, rugInk, RUG_WIDTH, type PixelGrid, type RevealOptions } from '../../shared/pixels';
 import { SCENES, type Colorway, type Scene } from '../../shared/types';
 import type { HabitView } from '../../shared/views';
 
@@ -82,6 +82,9 @@ export function drawKnotRug(g: CanvasRenderingContext2D, rug: RugLike, ox: numbe
         if (inset) { g.fillStyle = shade(c, 0.78); g.fillRect(px, py, k, k); }
         g.fillStyle = c;
         g.fillRect(px + inset, py + inset, k - inset * 2, k - inset * 2);
+      } else if (status === 'kilim') {
+        g.fillStyle = kilimStripe(rug.rows, rowH, H - 1 - y) ? rugInk(rug.colorway, rug.days) : KILIM;
+        g.fillRect(px, py, k, k);
       } else if (status === 'gap' && firstOfDay && x % 2 === 0) {
         g.fillStyle = 'rgba(28,35,80,0.32)';
         g.fillRect(px, py + k / 2, Math.max(1, k * 0.8), Math.max(0.8, k * 0.25));
@@ -123,6 +126,11 @@ export function drawFineRug(g: CanvasRenderingContext2D, rug: RugLike, ox: numbe
   g.fillStyle = o.warp;
   for (let x = 1; x < W; x += 2) g.fillRect(ox + x * k + k / 2 - tw / 2, oy - o.fringeLen, tw, H * k + o.fringeLen * 2);
   for (let y = 0; y < H; y++) {
+    if (rug.rows[rowOf(y) - 1] === 'kilim') {
+      g.fillStyle = kilimStripe(rug.rows, rowH, H - 1 - y) ? rugInk(rug.colorway, rug.days) : KILIM;
+      g.fillRect(ox, oy + y * k, W * k + 0.3, k + 0.3);
+      continue;
+    }
     if (rug.rows[rowOf(y) - 1] !== 'done') continue;
     for (let x = 0; x < W; x++) {
       const px = ox + x * k, py = oy + y * k;

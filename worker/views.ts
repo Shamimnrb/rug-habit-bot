@@ -9,7 +9,7 @@ export const minutesToHHMM = (m: number) => `${String(Math.floor(m / 60)).padSta
 
 export function toHabitView(row: HabitRow, checkins: Set<number>, tz: string, now: number): HabitView {
   const schedule = parseSchedule(row.schedule);
-  const core = { id: row.id, days: row.days, startDate: row.start_date, checkins, schedule };
+  const core = { id: row.id, days: row.days, startDate: row.start_date, checkins, schedule, joinedOn: (row as any).joined_on ?? undefined };
   const rows = rowStatuses(core, tz, now);
   const place = rowPlace(core, tz, now);
   const finished = row.status === 'finished';
@@ -17,9 +17,9 @@ export function toHabitView(row: HabitRow, checkins: Set<number>, tz: string, no
     id: row.id, step: row.step, days: row.days, startDate: row.start_date, reminder: minutesToHHMM(row.reminder_min),
     colorway: row.colorway, kind: row.kind, status: row.status,
     today: place.reached, todayRow: place.todayRow, yesterdayRow: place.yesterdayRow, weekdays: currentWeekdays(schedule), every: currentEvery(schedule),
-    rows: finished ? rows.map((r) => (r === 'done' ? 'done' : 'gap')) : rows,
+    rows: finished ? rows.map((r) => (r === 'done' || r === 'kilim' ? r : 'gap')) : rows,
     checkable: finished ? [] : checkableDays(core, tz, now),
-    ...summary(finished ? rows.map((r) => (r === 'done' ? 'done' : 'gap')) : rows),
+    ...summary(finished ? rows.map((r) => (r === 'done' || r === 'kilim' ? r : 'gap')) : rows),
     finishedAt: row.finished_at,
     scene: row.scene ?? 0,
   };

@@ -61,11 +61,29 @@ export interface RevealOptions {
   revealCols?: number;
 }
 
+/** Kilim: the plain flat-woven band a late joiner's rug starts with, ivory with two thin stripes in the rug's ink. */
+export const KILIM = '#efe3c6';
+
+/** The rug's darkest thread: gap edges and kilim stripes are drawn in it. */
+export function rugInk(colorway: Colorway, days: number): string {
+  const { width: W, rowH } = rugGeometry(days);
+  return RUG_PALETTES[colorway as ClassicColorway]?.ink ?? designColor(colorway, 0, 0, W, days * rowH);
+}
+
+/** Whether a line of the kilim band (counted in lines from the rug's bottom) is one of its stripes:
+ *  the 2nd and 4th lines below the band's top edge, or only the 2nd when the band is under 5 lines. */
+export function kilimStripe(rows: readonly string[], rowH: number, fromBottom: number): boolean {
+  let n = 0;
+  while (n < rows.length && rows[n] === 'kilim') n++;
+  const band = n * rowH, fromTop = band - 1 - fromBottom;
+  return fromTop === 1 || (band >= 5 && fromTop === 3);
+}
+
 /** Draw a rug whose bottom pixel row is `bottomY`, woven bottom-up (row index 0 = day 1). */
 export function drawRug(grid: PixelGrid, ox: number, bottomY: number, days: number, rows: RowStatus[], colorway: Colorway, opts: RevealOptions = {}): void {
   const { width: W, rowH } = rugGeometry(days);
   const H = days * rowH;
-  const ink = RUG_PALETTES[colorway as ClassicColorway]?.ink ?? designColor(colorway, 0, 0, W, H);
+  const ink = rugInk(colorway, days);
   for (let y = 0; y < H; y++) {
     const fromBottom = H - 1 - y;
     const day = Math.floor(fromBottom / rowH) + 1;
@@ -81,6 +99,8 @@ export function drawRug(grid: PixelGrid, ox: number, bottomY: number, days: numb
         if (seam) factor *= 0.9;
         const c = designColor(colorway, x, y, W, H);
         set(grid, ox + x, sy, factor === 1 ? c : shade(c, factor));
+      } else if (s === 'kilim') {
+        set(grid, ox + x, sy, kilimStripe(rows, rowH, fromBottom) ? ink : KILIM);
       } else if (s === 'open') {
         if (x % 2 === 0) set(grid, ox + x, sy, OPEN_WARP);
       } else if (s === 'gap') {
@@ -312,6 +332,8 @@ export function drawLoomPicture(rows: RowStatus[], days: number, colorway: Color
         g.px[b + o] = c; g.px[b + o + 1] = c; g.px[b + o + 2] = seam;
       }
       g.px.fill(seam, b + W, b + W + cols * k);
+    } else if (status === 'kilim') {
+      fill(g, ox, py, cols * k, k, colorIndex(g, kilimStripe(rows, rowH, fromBottom) ? rugInk(colorway, days) : KILIM));
     } else if (status === 'gap' && fromBottom % rowH === rowH - 1) {
       for (let x = 0; x < cols; x += 2) fill(g, ox + x * k, py + 1, 2, 1, dash);
     }

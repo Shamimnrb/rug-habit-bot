@@ -111,3 +111,20 @@ describe('drawLoomPicture', () => {
     expect(a.palette).toEqual(b.palette);
   });
 });
+
+describe('kilim', () => {
+  const rows: RowStatus[] = Array.from({ length: 21 }, (_, i) => (i < 7 ? 'kilim' : 'future'));
+  it('drawRug paints kilim rows ivory', async () => {
+    const { KILIM } = await import('../../shared/pixels');
+    const grid = createGrid(60, 200);
+    const { rowH } = rugGeometry(21);
+    drawRug(grid, 0, 199, 21, rows, 'madder');
+    expect(getColor(grid, 20, 199)).toBe(KILIM);
+    expect(getColor(grid, 20, 199 - 7 * rowH - 1)).not.toBe(KILIM);
+  });
+  it('drawLoomPicture shows kilim', async () => {
+    const { KILIM } = await import('../../shared/pixels');
+    expect(drawLoomPicture(rows, 21, 'madder').palette).toContain(KILIM);
+    expect(drawLoomPicture(rowsOf(3, 1, 21), 21, 'madder').palette).not.toContain(KILIM);
+  });
+});
