@@ -7,6 +7,7 @@ import { joinInfo, langFromCode, setCheckin } from './api';
 import * as db from './db';
 import type { Env } from './env';
 import { isAdmin } from './admin';
+import { answerFeedback } from './feedback';
 import { rescheduleUser } from './schedule';
 import { getApi, telegramTestHooks } from './telegram';
 import type { HabitView } from './views';
@@ -127,6 +128,13 @@ function createBot(env: Env, now: number): Bot {
     await afterWoven.run(env, ctx.from.id, r.habit, now);
   });
 
+  // The owner's Reply to a message someone sent her from the app goes back to them.
+  bot.on('message:text', async (ctx, next) => {
+    const replyTo = ctx.message.reply_to_message?.message_id;
+    if (replyTo && (await answerFeedback(env, ctx.from.id, replyTo, ctx.message.text, now))) return;
+    await next();
+  });
+
   bot.catch((err) => console.error('bot error', err.error));
   return bot;
 }
@@ -158,7 +166,7 @@ export const BOT_DESCRIPTION = `عادت‌هات رو رج به رج بباف �
 اینجا هر عادت یه قالیه. هر روز که کارت رو انجام بدی، یه رج به قالیت اضافه می‌شه. یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور.
 کوچیک انجامش بده، ولی هر روز.
 ------------------------------
-این مینی‌اپ فقط قراره یه همراه ساده باشه که کمکت کنه عادت‌های جدید بسازی. اگه ایده‌ای برای بهتر کردنش داری، بهم پیام بده: @shamimnrb`;
+این مینی‌اپ فقط قراره یه همراه ساده باشه که کمکت کنه عادت‌های جدید بسازی. اگه ایده‌ای برای بهتر کردنش داری، توی اپ از تنظیمات بزن روی «پیام به سازنده‌ی رج».`;
 export const BOT_SHORT_DESCRIPTION = 'عادت‌هات رو رج به رج بباف. هر روز که انجامش بدی، یه رج به قالیت اضافه می‌شه 🧶';
 
 /** What people whose Telegram is in English read instead. */
@@ -167,7 +175,7 @@ Here every habit is a rug. Each day you do your small thing, one row is woven. M
 Do it small. Do it every day.
 (A raj is one row of knots in a Persian rug.)
 ------------------------------
-This mini app is just a simple companion to help you build new habits. Have an idea to make it better? Message me: @shamimnrb`;
+This mini app is just a simple companion to help you build new habits. Have an idea to make it better? In the app, Settings → «Message the maker».`;
 export const BOT_SHORT_DESCRIPTION_EN = 'Weave your habits, row by row. Each day you do it, one row is added to your rug 🧶';
 
 export async function handleSetup(request: Request, env: Env): Promise<Response> {

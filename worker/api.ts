@@ -12,6 +12,7 @@ import type { Env } from './env';
 import { habitFinishAt, nextReminderAt, rescheduleUser } from './schedule';
 import { toHabitView, toUserView, type HabitView } from './views';
 import type { JoinInfo, MemberView } from '../shared/views';
+import { sendFeedback } from './feedback';
 
 export const MAX_STEP_CHARS = 80;
 const json = (data: unknown, status = 200) => Response.json(data, { status });
@@ -157,6 +158,12 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
     if (body?.kind !== 'invite' && body?.kind !== 'share') return error(400, 'kind_invalid');
     await db.addEvent(env.DB, user.id, body.kind, now);
     return new Response(null, { status: 204 });
+  }
+
+  // A message to the maker, delivered by the bot to the owner's chat (see feedback.ts).
+  if (parts[0] === 'feedback' && parts.length === 1 && method === 'POST') {
+    const r = await sendFeedback(env, user, body?.text, now);
+    return r.ok ? new Response(null, { status: 204 }) : error(r.status, r.code);
   }
 
   if (parts[0] === 'me' && parts.length === 1) {

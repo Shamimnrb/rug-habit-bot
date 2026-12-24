@@ -41,7 +41,8 @@ describe('connecting the bot to Telegram', () => {
     expect(main.startsWith('عادت‌هات رو رج به رج بباف 🧶')).toBe(true);
     expect(main).toContain('یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور.');
     expect(main).toContain('کوچیک انجامش بده، ولی هر روز.');
-    expect(main).toContain('@shamimnrb');
+    expect(main).not.toContain('@');
+    expect(main).toContain('پیام به سازنده‌ی رج');
     expect(main).toContain('کمکت کنه');
     expect(main.length).toBeLessThanOrEqual(512);
     // English Telegram gets English; Persian falls back to the main text, with no older Persian-only text hiding it.
@@ -49,7 +50,8 @@ describe('connecting the bot to Telegram', () => {
     expect(en.startsWith('Weave your habits, row by row 🧶')).toBe(true);
     expect(en).toContain('Missed a day? The rug goes on. So does life.');
     expect(en).toContain('(A raj is one row of knots in a Persian rug.)');
-    expect(en).toContain('@shamimnrb');
+    expect(en).not.toContain('@');
+    expect(en).toContain('Message the maker');
     expect(en).not.toMatch(/[\u0600-\u06FF]/);
     expect(en.length).toBeLessThanOrEqual(512);
     expect(desc.find((c) => c.payload.language_code === 'fa')!.payload.description).toBe('');

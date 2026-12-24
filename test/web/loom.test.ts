@@ -182,6 +182,14 @@ describe('the loom screen', () => {
     expect(root.querySelector('[data-action="send-rug"]')).toBeNull();
   });
 
+  it('asks how it went on a finished rug, with a link to message the maker', () => {
+    const root = document.getElementById('app')!;
+    renderLoom(root, habit());
+    expect(root.querySelector('a[href="#/feedback"]')).toBeNull();
+    renderLoom(root, habit({ status: 'finished', finishedAt: 5 }));
+    expect(root.querySelector('a[href="#/feedback"]')!.textContent).toBe(MESSAGES.en.fb_how_was_it);
+  });
+
   it('rests on a day the rug is not woven, still offering yesterday until noon', () => {
     const root = document.getElementById('app')!;
     // Woven Sat · Mon · Wed: 11 rows reached, the 11th was yesterday and is still open; today is a rest day.

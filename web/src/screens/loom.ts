@@ -171,6 +171,7 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   if (habit.status === 'finished' && habit.woven >= 1) {
     buttons.push(h('button', { class: 'btn secondary', 'data-action': 'send-rug', onclick: () => void sendRug() }, tr('send_rug')));
   }
+  const howWasIt = habit.status === 'finished' ? h('a', { class: 'link-btn how-was-it', href: '#/feedback' }, tr('fb_how_was_it')) : null;
 
   // A finished rug hangs in the gallery. The first time it's seen, the lights come on and people clap; a tap plays it again.
   const stage = h('section', { class: 'loom-stage', dir: 'ltr' }, canvas, pointer);
@@ -216,6 +217,7 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
       inviteCard(habit),
       after,
       ...buttons.filter((b) => b.dataset.action !== 'undo-today'),
+      howWasIt,
       status,
       habit.status === 'weaving'
         ? h('div', { class: 'panel-times' }, state.user?.lastCall === false ? tr('reminder_only', { time: local(habit.reminder) }) : tr('reminder_times', { time: local(habit.reminder) }))

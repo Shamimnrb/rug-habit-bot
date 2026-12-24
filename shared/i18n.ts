@@ -135,6 +135,18 @@ const en = {
   ws_leave_confirm: "Leave the group? Your rug stays with you.",
   joined_at_row: "joined at row {row}",
   ws_locked_note: "Shared by the group, so it can't change.",
+  fb_title: "Message the maker",
+  fb_prompt: "Anything at all: an idea, a problem, or just hi 🧶",
+  fb_note: "Only Raj's maker reads it, and can answer you here in the bot.",
+  fb_send: "Send",
+  fb_thanks: "Got it, thank you! 🧶",
+  fb_too_many: "That's plenty for today. Write again tomorrow?",
+  fb_how_was_it: "How was it? Tell the maker",
+  fb_to_owner: "💬 Message from {name} (person #{person}, {rugs} rugs):\n\n{text}\n\n↩️ Reply to this message to answer.",
+  fb_reply: "Reply from Raj's maker:\n\n{text}",
+  fb_write_back: "Write back",
+  fb_delivered: "✓ Sent",
+  fb_blocked: "✗ Not sent: they have blocked the bot.",
 };
 
 const fa: Record<keyof typeof en, string> = {
@@ -270,6 +282,18 @@ const fa: Record<keyof typeof en, string> = {
   ws_leave_confirm: "از گروه بری؟ قالیت پیش خودت می‌مونه.",
   joined_at_row: "از رج {row} پیوست",
   ws_locked_note: "این‌ها برای همه‌ی گروه یکیه و عوض نمی‌شه.",
+  fb_title: "پیام به سازنده‌ی رج",
+  fb_prompt: "هر چی دوست داری بگو: ایده، مشکل، یا فقط سلام 🧶",
+  fb_note: "فقط سازنده‌ی رج می‌خونه‌ش و می‌تونه همین‌جا توی ربات جوابت رو بده.",
+  fb_send: "بفرست",
+  fb_thanks: "رسید، ممنون! 🧶",
+  fb_too_many: "برای امروز کافیه. فردا دوباره بنویس؟",
+  fb_how_was_it: "چطور بود؟ به سازنده بگو",
+  fb_to_owner: "💬 پیام از {name} (نفر {person}، {rugs} قالی):\n\n{text}\n\n↩️ برای جواب، روی همین پیام Reply بزن.",
+  fb_reply: "پاسخ سازنده‌ی رج:\n\n{text}",
+  fb_write_back: "جواب بده",
+  fb_delivered: "✓ فرستاده شد",
+  fb_blocked: "✗ نرسید: ربات رو بلاک کرده.",
 };
 
 export type MessageKey = keyof typeof en;

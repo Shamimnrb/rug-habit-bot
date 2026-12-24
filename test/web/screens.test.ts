@@ -9,6 +9,7 @@ import { renderNewRug } from '../../web/src/screens/newRug';
 import { renderSettings } from '../../web/src/screens/settings';
 import { renderEditRug } from '../../web/src/screens/editRug';
 import { renderJoin } from '../../web/src/screens/join';
+import { renderFeedback } from '../../web/src/screens/feedback';
 import { renderGallery as gallery } from '../../web/src/screens/gallery';
 import { parseRoute } from '../../web/src/router';
 import { HALL_W, hallSlots } from '../../web/src/poster';
@@ -43,6 +44,42 @@ describe('the other screens', () => {
       if (init.method === 'PATCH') { Object.assign(state.user!, body); return Response.json({ ...state.user, ...body }); }
       return Response.json({ user: state.user, habits: state.habits });
     }) as any;
+  });
+
+  describe('a message to the maker', () => {
+    it('lives at #/feedback and is linked from Settings', () => {
+      expect(parseRoute('#/feedback')).toEqual({ screen: 'feedback' });
+      renderSettings(root);
+      expect(root.querySelector('a[href="#/feedback"]')!.textContent).toBe(MESSAGES.en.fb_title);
+    });
+
+    it('sends the words and thanks them; Send waits for something to say', async () => {
+      renderFeedback(root);
+      const box = root.querySelector<HTMLTextAreaElement>('textarea[name="feedback"]')!;
+      const send = root.querySelector<HTMLButtonElement>('[data-action="send-feedback"]')!;
+      expect(box.maxLength).toBe(1000);
+      expect(send.disabled).toBe(true);
+      box.value = '  More colours please  ';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(send.disabled).toBe(false);
+      send.click();
+      await flush(); await flush();
+      expect(calls.find((c) => c.url === '/api/feedback')).toMatchObject({ method: 'POST', body: { text: 'More colours please' } });
+      expect(root.querySelector('.feedback-thanks')!.textContent).toBe(MESSAGES.en.fb_thanks);
+      expect(root.querySelector('textarea')).toBeNull();
+    });
+
+    it('keeps the words and says so when today is full', async () => {
+      globalThis.fetch = vi.fn(async () => Response.json({ error: 'too_many' }, { status: 429 })) as any;
+      renderFeedback(root);
+      const box = root.querySelector<HTMLTextAreaElement>('textarea')!;
+      box.value = 'again';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      root.querySelector<HTMLButtonElement>('[data-action="send-feedback"]')!.click();
+      await flush(); await flush();
+      expect(root.querySelector('textarea')!.value).toBe('again');
+      expect(root.querySelector('[role="status"]')!.textContent).toBe(MESSAGES.en.fb_too_many);
+    });
   });
 
   it('keeps finished rugs out of My rugs, behind one link to the gallery with their count', () => {

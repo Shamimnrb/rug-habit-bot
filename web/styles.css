@@ -193,3 +193,9 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .invite-card { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.45); border: 1px dashed rgba(28, 35, 80, 0.25); text-align: center; }
 .invite-card p { margin: 0; }
 .share-section h2 { margin: 0; font-size: 17px; }
+
+/* A message to the maker. */
+.feedback textarea { width: 100%; box-sizing: border-box; min-height: 140px; padding: 12px; border-radius: 14px; border: 1px solid var(--hair); background: var(--paper-card); color: var(--navy); font: inherit; resize: vertical; }
+.feedback p { margin: 0; }
+.feedback-thanks { text-align: center; font-size: 18px; color: var(--firuzeh); padding-block: 24px; }
+.how-was-it { justify-self: center; text-align: center; }
