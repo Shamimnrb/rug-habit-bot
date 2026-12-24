@@ -428,4 +428,45 @@ describe('the loom screen', () => {
     expect(toBlob.mock.calls[0].slice(1)).toEqual(['image/jpeg', 0.9]);
   });
 
+
+  describe('a group rug', () => {
+    const member = (name: string, mine: boolean, wovenToday: boolean) => ({ name, mine, days: 30, rows: habit().rows, colorway: 'madder' as const, wovenToday, finished: false });
+    const group = (members: ReturnType<typeof member>[]) => habit({ workshop: { code: 'ab12cd34', members, wove: members.filter((m) => m.wovenToday).length } });
+
+    it('a group rug shows the strip with N of M', () => {
+      const root = document.getElementById('app')!;
+      renderLoom(root, group([member('Sara', true, false), member('Ali', false, true), member('Mina', false, true)]));
+      expect(root.querySelector('.workshop-today')!.textContent).toBe('Today 2 of 3 wove');
+    });
+
+    it('the strip puts my rug first and marks who wove', () => {
+      const root = document.getElementById('app')!;
+      renderLoom(root, group([member('Sara', true, true), member('Ali', false, false), member('Mina', false, true)]));
+      const names = [...root.querySelectorAll('.workshop-member .member-name')].map((e) => e.textContent);
+      expect(names).toEqual(['Sara', 'Ali', 'Mina']);
+      expect(root.querySelectorAll('.workshop-member .member-wove')).toHaveLength(2);
+      expect(root.querySelector('.workshop-member a, .workshop-member button')).toBeNull();
+    });
+
+    it('a solo rug shows no strip', () => {
+      const root = document.getElementById('app')!;
+      renderLoom(root, habit());
+      expect(root.querySelector('.workshop')).toBeNull();
+      expect(root.querySelector('.invite-card')).toBeNull();
+    });
+
+    it('an empty workshop shows the invite card and Send opens the share link with ws_<code>', () => {
+      const openTelegramLink = vi.fn();
+      (globalThis as any).Telegram.WebApp.openTelegramLink = openTelegramLink;
+      globalThis.fetch = vi.fn(async () => new Response(null, { status: 204 })) as any;
+      const root = document.getElementById('app')!;
+      renderLoom(root, group([member('Sara', true, false)]));
+      expect(root.querySelector('.invite-card')!.textContent).toContain(MESSAGES.en.ws_invite_card);
+      root.querySelector<HTMLButtonElement>('[data-action="send-invite"]')!.click();
+      expect(decodeURIComponent(openTelegramLink.mock.calls[0][0])).toContain('?start=ws_ab12cd34');
+      renderLoom(root, group([member('Sara', true, false), member('Ali', false, false)]));
+      expect(root.querySelector('.invite-card')).toBeNull();
+      expect(root.querySelector('.workshop [data-action="send-invite"]')!.textContent).toBe(MESSAGES.en.ws_invite_more);
+    });
+  });
 });

@@ -1,7 +1,8 @@
 // The gallery: finished rugs, framed side by side, newest first. Each opens its own rug, with the celebration and Send.
 import type { HabitView } from '../../../shared/views';
 import { h } from '../dom';
-import { tr } from '../lang';
+import { lang, tr } from '../lang';
+import { faDigits } from '../../../shared/i18n';
 import { state } from '../main';
 import { rugThumb } from '../poster';
 import { go } from '../router';
@@ -18,7 +19,7 @@ function frame(rug: HabitView): HTMLAnchorElement {
   return h('a', { class: 'gallery-item', href: `#/rug/${rug.id}` },
     h('span', { class: 'gallery-frame' }, rugThumb(rug, 110, 130, 'gallery-rug')),
     h('span', { class: 'gallery-step', dir: 'auto' }, rug.step),
-    h('span', { class: 'rug-meta' }, tr('finished_meta', { days: rug.days, woven: rug.woven })));
+    h('span', { class: 'rug-meta' }, tr('finished_meta', { days: rug.days, woven: rug.woven }) + (rug.joinedRow > 1 ? ` · ${tr('joined_at_row', { row: lang() === 'fa' ? faDigits(String(rug.joinedRow)) : rug.joinedRow })}` : '')));
 }
 
 export function renderGallery(root: HTMLElement): void {

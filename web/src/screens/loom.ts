@@ -14,6 +14,7 @@ import { animations, milestones } from '../weave';
 import { isHalfwayRow } from '../../../shared/rules';
 import { art, celebration, drawGallery, frameFor, GALLERY_DONE, type GalleryArt } from '../gallery';
 import { cards } from '../shareCard';
+import { inviteCard, workshopStrip } from './workshopStrip';
 
 const backIcon = () => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -195,7 +196,7 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   }
 
   const dayLine = habit.status === 'finished'
-    ? tr('finished_meta', { days: habit.days, woven: habit.woven })
+    ? tr('finished_meta', { days: habit.days, woven: habit.woven }) + (habit.joinedRow > 1 ? ` · ${tr('joined_at_row', { row: local(String(habit.joinedRow)) })}` : '')
     : tr('day_of', { day: Math.max(1, Math.min(habit.today, habit.days)), days: habit.days }) + (habit.todayRow ? '' : ` · ${tr('rest_day')}`);
 
   root.append(
@@ -211,6 +212,8 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
     h('section', { class: 'panel' },
       message,
       stats(habit),
+      workshopStrip(habit),
+      inviteCard(habit),
       after,
       ...buttons.filter((b) => b.dataset.action !== 'undo-today'),
       status,

@@ -124,6 +124,17 @@ const en = {
   join_kilim_note: "Rows before you joined are woven as kilim, a plain band like the ends of a real rug. They don't count as gaps.",
   join_button: "Join and weave",
   join_closed: "This group habit is nearly finished and can't take new weavers.",
+  ws_today: "Today {n} of {m} wove",
+  ws_invite_card: "Invite people to weave this with you",
+  ws_send_invite: "Send the invite",
+  ws_invite_more: "Invite",
+  ws_share_text: "Let's weave «{step}» together, one row a day 🧶",
+  share_title: "Share",
+  share_invite: "Invite to this habit",
+  ws_leave: "Leave the group",
+  ws_leave_confirm: "Leave the group? Your rug stays with you.",
+  joined_at_row: "joined at row {row}",
+  ws_locked_note: "Shared by the group, so it can't change.",
 };
 
 const fa: Record<keyof typeof en, string> = {
@@ -248,6 +259,17 @@ const fa: Record<keyof typeof en, string> = {
   join_kilim_note: "رج‌های قبل از اومدنت گلیم بافته می‌شن، یه نوار ساده مثل دو سر یه قالی واقعی. جای خالی حساب نمی‌شن.",
   join_button: "بپیوند و ببافیم",
   join_closed: "این عادت گروهی نزدیک تمومه و کسی نمی‌تونه بهش بپیونده.",
+  ws_today: "امروز {n} از {m} نفر بافتن",
+  ws_invite_card: "آدم‌ها رو دعوت کن که اینو با تو ببافن",
+  ws_send_invite: "دعوت رو بفرست",
+  ws_invite_more: "دعوت",
+  ws_share_text: "بیا «{step}» رو با هم ببافیم، روزی یه رج 🧶",
+  share_title: "اشتراک",
+  share_invite: "دعوت به این عادت",
+  ws_leave: "ترک گروه",
+  ws_leave_confirm: "از گروه بری؟ قالیت پیش خودت می‌مونه.",
+  joined_at_row: "از رج {row} پیوست",
+  ws_locked_note: "این‌ها برای همه‌ی گروه یکیه و عوض نمی‌شه.",
 };
 
 export type MessageKey = keyof typeof en;

@@ -9,6 +9,7 @@ import { renderNewRug } from '../../web/src/screens/newRug';
 import { renderSettings } from '../../web/src/screens/settings';
 import { renderEditRug } from '../../web/src/screens/editRug';
 import { renderJoin } from '../../web/src/screens/join';
+import { renderGallery as gallery } from '../../web/src/screens/gallery';
 import { parseRoute } from '../../web/src/router';
 import { HALL_W, hallSlots } from '../../web/src/poster';
 
@@ -475,6 +476,49 @@ describe('the other screens', () => {
       renderJoin(root, 'ab12cd34');
       await flush(); await flush();
       expect(location.hash).toBe('#/rug/5');
+    });
+
+    const ws = (n: number) => ({ code: 'ab12cd34', wove: 0, members: Array.from({ length: n }, (_, i) => ({ name: `M${i}`, mine: i === 0, days: 21, rows: habit(1).rows, colorway: 'madder' as const, wovenToday: false, finished: false })) });
+
+    it('settings offers Invite to this habit for a solo rug', async () => {
+      state.habits = [habit(7)];
+      serve((url) => (url === '/api/habits/7/workshop' ? Response.json({ code: 'ab12cd34' }, { status: 201 }) : null));
+      renderEditRug(root, 7);
+      const btn = root.querySelector<HTMLButtonElement>('[data-action="share-invite"]')!;
+      expect(btn.textContent).toBe(MESSAGES.en.share_invite);
+      expect(root.querySelector('[data-action="leave"]')).toBeNull();
+      btn.click();
+      for (let i = 0; i < 4; i++) await flush();
+      expect(calls.some((c) => c.method === 'POST' && c.url === '/api/habits/7/workshop')).toBe(true);
+      expect(location.hash).toBe('#/rug/7');
+    });
+
+    it('settings offers Leave for a group rug and leaving keeps the rug', async () => {
+      state.habits = [habit(7, { workshop: ws(1) })];
+      (globalThis as any).Telegram.WebApp.showConfirm = vi.fn((_m: string, cb: (ok: boolean) => void) => cb(true));
+      serve((url) => (url === '/api/habits/7/leave' ? Response.json(habit(7)) : null));
+      renderEditRug(root, 7);
+      expect(root.querySelector('[data-action="share-invite"]')).toBeNull();
+      root.querySelector<HTMLButtonElement>('[data-action="leave"]')!.click();
+      await flush(); await flush(); await flush();
+      expect((globalThis as any).Telegram.WebApp.showConfirm).toHaveBeenCalledWith(MESSAGES.en.ws_leave_confirm, expect.any(Function));
+      expect(state.habits[0].workshop).toBeUndefined();
+      expect(location.hash).toBe('#/rug/7');
+    });
+
+    it('shared fields are disabled once two weave', () => {
+      state.habits = [habit(7, { workshop: ws(2) })];
+      renderEditRug(root, 7);
+      expect(root.querySelector<HTMLInputElement>('[name="step"]')!.disabled).toBe(true);
+      expect(root.querySelector<HTMLInputElement>('input[name="plan"]')!.disabled).toBe(true);
+      expect(root.querySelector<HTMLInputElement>('[name="reminder"]')!.disabled).toBe(false);
+      expect(root.textContent).toContain(MESSAGES.en.ws_locked_note);
+    });
+
+    it('the gallery says joined at row 8', () => {
+      state.habits = [habit(1, { status: 'finished', finishedAt: 5, joinedRow: 8 })];
+      gallery(root);
+      expect(root.querySelector('.rug-meta')!.textContent).toContain('joined at row 8');
     });
   });
 });

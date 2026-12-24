@@ -180,3 +180,16 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .design-thumb { display: block; width: 100% !important; height: auto !important; max-width: 84px; }
 /* On a short phone screen a step can run past the bottom: Next / Back stay in view while it scrolls. */
 .wizard-step .wizard-nav { position: sticky; bottom: 0; z-index: 2; margin-inline: -24px; padding: 12px 24px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--paper) 30%); }
+
+/* Group habits: everyone's rug side by side on a group rug's loom, and the invite card while the weaver is alone. */
+.workshop { display: grid; gap: 8px; margin-block: 4px; }
+.workshop-today { margin: 0; text-align: center; color: var(--firuzeh, #1f7a6e); font-weight: 600; }
+.workshop-strip { display: flex; gap: 12px; overflow-x: auto; padding-block: 4px; justify-content: safe center; }
+.workshop-member { position: relative; display: grid; justify-items: center; gap: 4px; flex: 0 0 auto; min-width: 56px; }
+.workshop-member .member-name { font-size: 13px; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workshop-member.mine .member-name { font-weight: 700; }
+.workshop-member .member-wove { position: absolute; top: -4px; inset-inline-end: 0; width: 18px; height: 18px; border-radius: 50%; background: var(--firuzeh, #1f7a6e); color: #fff; font-size: 11px; display: grid; place-items: center; }
+.workshop .link-btn { justify-self: center; }
+.invite-card { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.45); border: 1px dashed rgba(28, 35, 80, 0.25); text-align: center; }
+.invite-card p { margin: 0; }
+.share-section h2 { margin: 0; font-size: 17px; }
