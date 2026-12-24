@@ -147,6 +147,7 @@ const en = {
   fb_write_back: "Write back",
   fb_delivered: "✓ Sent",
   fb_blocked: "✗ Not sent: they have blocked the bot.",
+  fb_too_long: "✗ Not sent: too long for one message. Try a shorter answer.",
 };
 
 const fa: Record<keyof typeof en, string> = {
@@ -294,6 +295,7 @@ const fa: Record<keyof typeof en, string> = {
   fb_write_back: "جواب بده",
   fb_delivered: "✓ فرستاده شد",
   fb_blocked: "✗ نرسید: ربات رو بلاک کرده.",
+  fb_too_long: "✗ نرسید: برای یه پیام خیلی طولانیه. کوتاه‌ترش کن.",
 };
 
 export type MessageKey = keyof typeof en;

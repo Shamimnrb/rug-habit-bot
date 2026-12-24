@@ -21,9 +21,9 @@ async function feedback(who: number, text: unknown, now = NOW) {
   return res;
 }
 
-async function message(from: number, text: string, replyTo?: number) {
+async function message(from: number, text: string, replyTo?: number, type = 'private') {
   const upd = { update_id: Math.floor(Math.random() * 1e9), message: {
-    message_id: 5, date: 0, chat: { id: from, type: 'private' }, from: { id: from, is_bot: false, first_name: 'X' }, text,
+    message_id: 5, date: 0, chat: { id: type === 'private' ? from : -5, type }, from: { id: from, is_bot: false, first_name: 'X' }, text,
     ...(replyTo ? { reply_to_message: { message_id: replyTo, date: 0, chat: { id: from, type: 'private' }, text: 'q' } } : {}),
   } };
   const ctx = createExecutionContext();
@@ -88,6 +88,21 @@ describe('messages to the maker', () => {
     await message(1, 'hello?', 999);
     await message(3, 'let me in', 100);
     expect(calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id !== 1)).toHaveLength(0);
+  });
+
+  it('tells the owner when her answer is too long to send', async () => {
+    await feedback(2, 'hi');
+    calls = [];
+    await message(1, 'x'.repeat(4090), 100);
+    expect(to(2)).toHaveLength(0);
+    expect(to(1)[0].payload.text).toMatch(/too long/i);
+  });
+
+  it('relays only from her private chat with the bot', async () => {
+    await feedback(2, 'hi');
+    calls = [];
+    await message(1, 'in a group', 100, 'group');
+    expect(to(2)).toHaveLength(0);
   });
 
   it('tells the owner when the person has blocked the bot', async () => {

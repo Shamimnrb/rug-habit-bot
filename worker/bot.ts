@@ -131,7 +131,7 @@ function createBot(env: Env, now: number): Bot {
   // The owner's Reply to a message someone sent her from the app goes back to them.
   bot.on('message:text', async (ctx, next) => {
     const replyTo = ctx.message.reply_to_message?.message_id;
-    if (replyTo && (await answerFeedback(env, ctx.from.id, replyTo, ctx.message.text, now))) return;
+    if (replyTo && ctx.chat.type === 'private' && (await answerFeedback(env, ctx.from.id, replyTo, ctx.message.text, now))) return;
     await next();
   });
 

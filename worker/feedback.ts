@@ -43,8 +43,10 @@ export async function answerFeedback(env: Env, fromId: number, replyTo: number, 
   if (!person) return false;
   const ownerLang = (await db.getUser(env.DB, fromId))?.lang ?? 'en';
   const api = getApi(env);
+  const answer = t(person.lang, 'fb_reply', { text: text.trim() });
+  if (answer.length > 4096) { await api.sendMessage(fromId, t(ownerLang, 'fb_too_long')); return true; } // Telegram's limit
   try {
-    await api.sendMessage(person.id, t(person.lang, 'fb_reply', { text: text.trim() }), {
+    await api.sendMessage(person.id, answer, {
       reply_markup: new InlineKeyboard().webApp(t(person.lang, 'fb_write_back'), appLink(env, 'feedback')),
     });
     await api.sendMessage(fromId, t(ownerLang, 'fb_delivered'), { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } });
