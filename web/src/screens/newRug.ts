@@ -3,26 +3,26 @@
 // On a phone the keyboard takes half the screen: while a field is being typed in, the rug picture steps aside so the
 // question, the field and Next stay in sight; Enter moves on, and a tap anywhere else closes the keyboard.
 import { faDigits, type MessageKey } from '../../../shared/i18n';
-import { CATEGORIES, DESIGNS } from '../../../shared/designs';
 import type { Colorway } from '../../../shared/types';
 import type { HabitView } from '../../../shared/views';
 import { api, ApiError } from '../api';
 import { h } from '../dom';
 import { lang, tr } from '../lang';
-import { state } from '../main';
+import { refresh as reload, state } from '../main';
+import { designChoices, radio, reminderChoices } from '../choices';
 import { rugThumb } from '../poster';
 import { go } from '../router';
 import { dayPlanPicker, type DayPlan } from '../weekdays';
 
 const DAYS = [7, 21, 30];
-const TIMES = ['08:00', '12:00', '18:00', '21:00'];
 const MAX_STEP = 80;
 type Step = 'step' | 'days' | 'reminder' | 'colorway';
 const STEPS: Step[] = ['step', 'days', 'reminder', 'colorway'];
 
 const local = (s: string) => (lang() === 'fa' ? faDigits(s) : s);
 
-export function renderNewRug(root: HTMLElement): void {
+/** `group`: a group habit. The same questions; it ends by sharing the rug, which brings its invite link. */
+export function renderNewRug(root: HTMLElement, group = false): void {
   // Answers live only as long as this screen: leaving and coming back starts afresh.
   const a = { step: '', days: 7, customDays: '', plan: { weekdays: 127, every: 1 } as DayPlan | null, reminder: '21:00', customTime: '', colorway: 'madder' as Colorway };
   let at = 0;
@@ -30,12 +30,6 @@ export function renderNewRug(root: HTMLElement): void {
   const validDays = () => Number.isInteger(a.days) && a.days >= 7 && a.days <= 90;
   const stepOk = () => { const n = Array.from(a.step.trim()).length; return n > 0 && n <= MAX_STEP; };
   const ready = (s: Step) => (s === 'step' ? stepOk() : s === 'days' ? validDays() && !!a.plan : s === 'reminder' ? /^\d\d:\d\d$/.test(a.reminder) : true);
-
-  const radio = (name: string, value: string, checked: boolean, label: string | Node, onPick: () => void) => {
-    const input = h('input', { type: 'radio', name, value, checked });
-    input.addEventListener('change', onPick);
-    return h('label', { class: `choice ${name}-choice` }, input, label);
-  };
 
   /** The rug as it will be: bare warp threads until a colour is chosen, as long as the days say. */
   const preview = () => {
@@ -51,7 +45,7 @@ export function renderNewRug(root: HTMLElement): void {
     const step = STEPS[at];
     const status = h('p', { class: 'error', role: 'status', 'aria-live': 'polite' });
     const nextBtn = h('button', { class: 'btn', type: 'button', 'data-action': step === 'colorway' ? 'finish' : 'next' },
-      step === 'colorway' ? tr('start_weaving') : tr('wiz_next'));
+      step === 'colorway' ? tr(group ? 'start_group_weaving' : 'start_weaving') : tr('wiz_next'));
     const refresh = () => { nextBtn.disabled = !ready(step); };
     let body: Node[];
 
@@ -85,24 +79,9 @@ export function renderNewRug(root: HTMLElement): void {
       const plan = dayPlanPicker(keep, () => { a.plan = plan.value(); refresh(); });
       body = [h('p', { class: 'wizard-sub' }, tr('days_label')), h('div', { class: 'choices' }, ...choices, custom), hint, plan.field];
     } else if (step === 'reminder') {
-      const custom = h('input', { name: 'custom-time', type: 'time', 'aria-label': tr('days_custom'), value: a.customTime });
-      const choices = TIMES.map((time) => radio('reminder', time, !a.customTime && a.reminder === time, local(time), () => {
-        a.reminder = time; a.customTime = ''; custom.value = ''; refresh();
-      }));
-      custom.addEventListener('input', () => {
-        a.customTime = custom.value;
-        if (custom.value) { a.reminder = custom.value; choices.forEach((c) => (c.querySelector('input')!.checked = false)); }
-        refresh();
-      });
-      body = [h('div', { class: 'choices' }, ...choices), h('label', { class: 'field other-time' }, h('span', {}, tr('days_custom')), custom)];
+      body = reminderChoices(a, refresh);
     } else {
-      // The four classic rugs first; below them every other design, grouped by the habit it pictures.
-      body = (['classic', ...CATEGORIES] as const).map((cat) => h('section', { class: 'design-group', 'data-category': cat },
-        h('h2', {}, tr(`cat_${cat}` as MessageKey)),
-        h('div', { class: 'choices swatches designs' }, ...DESIGNS.filter((d) => d.category === cat).map((d) =>
-          radio('colorway', d.id, a.colorway === d.id,
-            h('span', { class: 'design-pick' }, rugThumb({ days: 7, rows: Array(7).fill('done'), colorway: d.id }, 84, 70, 'design-thumb'), h('span', {}, d.name[lang()])),
-            () => { a.colorway = d.id; redrawPreview(); })))));
+      body = designChoices(a.colorway, (c) => { a.colorway = c; redrawPreview(); });
     }
 
     nextBtn.addEventListener('click', () => {
@@ -139,6 +118,11 @@ export function renderNewRug(root: HTMLElement): void {
         weekdays: a.plan?.weekdays ?? 127, every: a.plan?.every ?? 1,
       });
       state.habits = [...state.habits, created];
+      if (group) {
+        // Sharing it is what makes it a group habit: the loom then shows its invite link.
+        await api.post(`/api/habits/${created.id}/workshop`);
+        await reload().catch(() => {});
+      }
       go(`rug/${created.id}`);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';

@@ -1,5 +1,5 @@
 // Which screen to show, read from the part of the address after "#".
-export type Route = { screen: 'rugs' } | { screen: 'loom'; id: number; weave?: number } | { screen: 'new' } | { screen: 'settings' } | { screen: 'dashboard' } | { screen: 'gallery' } | { screen: 'edit'; id: number };
+export type Route = { screen: 'rugs' } | { screen: 'loom'; id: number; weave?: number } | { screen: 'new'; group?: true } | { screen: 'join'; code: string } | { screen: 'settings' } | { screen: 'dashboard' } | { screen: 'gallery' } | { screen: 'edit'; id: number };
 
 export function parseRoute(hash: string): Route {
   // Telegram appends its launch data after the route ("#/rug/7?tgWebAppData=…"): the route is what comes before it.
@@ -12,7 +12,9 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'weave' && /^\d+$/.test(parts[3] ?? '')) return { screen: 'loom', id, weave: Number(parts[3]) };
     return { screen: 'loom', id };
   }
-  if (parts[0] === 'new') return { screen: 'new' };
+  if (parts[0] === 'new') return parts[1] === 'group' ? { screen: 'new', group: true } : { screen: 'new' };
+  // A group habit's invite, opened from the bot's Join button.
+  if (parts[0] === 'join' && /^[a-z0-9]{8}$/.test(parts[1] ?? '')) return { screen: 'join', code: parts[1] };
   if (parts[0] === 'settings') return { screen: 'settings' };
   if (parts[0] === 'dashboard') return { screen: 'dashboard' };
   if (parts[0] === 'gallery') return { screen: 'gallery' };

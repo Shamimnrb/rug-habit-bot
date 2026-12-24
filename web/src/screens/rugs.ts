@@ -81,6 +81,8 @@ export function renderRugs(root: HTMLElement): void {
       rugs.length ? h('div', { class: 'rug-list' }, ...rugs.map(rugItem)) : any ? null : h('p', { class: 'empty' }, tr('empty_rugs')),
       galleryLink(finishedCount),
       h('a', { class: 'btn new-rug', href: '#/new' }, any ? tr('new_rug') : tr('start_first_rug')),
+      // Weaving with others: a quiet second door, shown once someone knows what a rug is.
+      any ? h('a', { class: 'btn secondary new-group', href: '#/new/group' }, tr('start_group')) : null,
       state.user?.invite ? h('button', { class: 'btn secondary', 'data-action': 'invite', onclick: invite }, tr('invite_friend')) : null,
       invitedLine(),
     ),

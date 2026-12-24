@@ -50,6 +50,10 @@ describe('the app shell', () => {
     expect(parseRoute('#/settings')).toEqual({ screen: 'settings' });
     expect(parseRoute('#/rug/abc')).toEqual({ screen: 'rugs' });
     expect(parseRoute('#/gallery')).toEqual({ screen: 'gallery' });
+    expect(parseRoute('#/new/group')).toEqual({ screen: 'new', group: true });
+    expect(parseRoute('#/join/ab12cd34')).toEqual({ screen: 'join', code: 'ab12cd34' });
+    expect(parseRoute('#/join/ab12cd34?tgWebAppData=x')).toEqual({ screen: 'join', code: 'ab12cd34' });
+    expect(parseRoute('#/join/nope')).toEqual({ screen: 'rugs' });
   });
 
   it("sends the phone's time zone once, the first time", async () => {

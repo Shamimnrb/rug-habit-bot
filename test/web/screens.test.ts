@@ -8,6 +8,7 @@ import { renderGallery } from '../../web/src/screens/gallery';
 import { renderNewRug } from '../../web/src/screens/newRug';
 import { renderSettings } from '../../web/src/screens/settings';
 import { renderEditRug } from '../../web/src/screens/editRug';
+import { renderJoin } from '../../web/src/screens/join';
 import { parseRoute } from '../../web/src/router';
 import { HALL_W, hallSlots } from '../../web/src/poster';
 
@@ -411,5 +412,69 @@ describe('the other screens', () => {
     expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ lang: 'fa' });
     expect(document.documentElement.dir).toBe('rtl');
     expect(root.querySelector('h1')!.textContent).toBe('تنظیمات');
+  });
+
+  describe('group habits', () => {
+    const info = { step: 'Read together', days: 21, weekdays: 127, every: 1, startDate: '2026-12-01', joinRow: 8, members: 2, inviter: 'Sara', canJoin: true };
+    const serve = (extra: (url: string, init: any) => Response | null) => {
+      const base = globalThis.fetch as any;
+      globalThis.fetch = vi.fn(async (url: any, init: any = {}) => {
+        const answer = extra(String(url), init);
+        if (!answer) return base(url, init);
+        calls.push({ method: init.method ?? 'GET', url: String(url), body: init.body ? JSON.parse(init.body) : null });
+        return answer;
+      }) as any;
+    };
+
+    it('my rugs shows Start a group habit only when there is a rug', () => {
+      renderRugs(root);
+      expect(root.querySelector('a[href="#/new/group"]')).toBeNull();
+      state.habits = [habit(2)];
+      renderRugs(root);
+      expect(root.querySelector('a[href="#/new/group"]')!.textContent).toBe(MESSAGES.en.start_group);
+    });
+
+    it('the group wizard ends with the invite button text and shares the new rug', async () => {
+      serve((url) => (url === '/api/habits/42/workshop' ? Response.json({ code: 'ab12cd34' }, { status: 201 }) : null));
+      renderNewRug(root, true);
+      typeStep('Read'); next(); next(); next();
+      expect(root.querySelector('[data-action="finish"]')!.textContent).toBe(MESSAGES.en.start_group_weaving);
+      click('[data-action="finish"]');
+      for (let i = 0; i < 5; i++) await flush();
+      expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual(['/api/habits', '/api/habits/42/workshop']);
+      expect(location.hash).toBe('#/rug/42');
+    });
+
+    it('the join screen shows kilim rows and joins', async () => {
+      serve((url) => (url === '/api/workshops/ab12cd34' ? Response.json(info)
+        : url === '/api/workshops/ab12cd34/join' ? Response.json(habit(77, { step: 'Read together' }), { status: 201 }) : null));
+      renderJoin(root, 'ab12cd34');
+      await flush(); await flush();
+      expect(root.textContent).toContain('Read together');
+      expect(root.textContent).toContain(MESSAGES.en.join_kilim_note);
+      expect(root.querySelector<HTMLElement>('.join-preview')!.dataset.kilim).toBe('7');
+      click('[name="reminder"][value="08:00"]');
+      click('[data-action="join"]');
+      await flush(); await flush();
+      expect(calls.find((c) => c.url === '/api/workshops/ab12cd34/join')!.body).toEqual({ reminder: '08:00', colorway: 'madder' });
+      expect(location.hash).toBe('#/rug/77');
+      expect(state.habits.map((x) => x.id)).toContain(77);
+    });
+
+    it('a closed group shows the closed note', async () => {
+      serve((url) => (url === '/api/workshops/ab12cd34' ? Response.json({ ...info, canJoin: false, closed: 'nearly_done' }) : null));
+      renderJoin(root, 'ab12cd34');
+      await flush(); await flush();
+      expect(root.textContent).toContain(MESSAGES.en.join_closed);
+      expect(root.querySelector('[data-action="join"]')).toBeNull();
+      expect(root.querySelector('a[href="#/new"]')).not.toBeNull();
+    });
+
+    it('already in the group goes to the rug', async () => {
+      serve((url) => (url === '/api/workshops/ab12cd34' ? Response.json({ ...info, canJoin: false, mine: 5 }) : null));
+      renderJoin(root, 'ab12cd34');
+      await flush(); await flush();
+      expect(location.hash).toBe('#/rug/5');
+    });
   });
 });

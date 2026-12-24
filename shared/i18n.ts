@@ -117,6 +117,13 @@ const en = {
   ws_group_wove_step: "«{step}»: {n} of your group already wove today.",
   ws_group_finished: "{n} of {m} rugs in your group are finished.",
   finished_own: "{woven} of {own} rows woven. Here's your rug.",
+  start_group: "🧶 Start a group habit",
+  start_group_weaving: "Start and get the invite link",
+  join_title: "Weave together",
+  join_from: "{name} invited you · you start at row {row}",
+  join_kilim_note: "Rows before you joined are woven as kilim, a plain band like the ends of a real rug. They don't count as gaps.",
+  join_button: "Join and weave",
+  join_closed: "This group habit is nearly finished and can't take new weavers.",
 };
 
 const fa: Record<keyof typeof en, string> = {
@@ -234,6 +241,13 @@ const fa: Record<keyof typeof en, string> = {
   ws_group_wove_step: "«{step}»: امروز {n} نفر از گروهت بافتن.",
   ws_group_finished: "{n} از {m} قالی گروهت تموم شده.",
   finished_own: "{woven} رج از {own} رو بافتی. اینم قالیت.",
+  start_group: "🧶 یه عادت گروهی شروع کن",
+  start_group_weaving: "شروع کن و لینک دعوت رو بگیر",
+  join_title: "با هم ببافیم",
+  join_from: "{name} دعوتت کرده · از رج {row} شروع می‌کنی",
+  join_kilim_note: "رج‌های قبل از اومدنت گلیم بافته می‌شن، یه نوار ساده مثل دو سر یه قالی واقعی. جای خالی حساب نمی‌شن.",
+  join_button: "بپیوند و ببافیم",
+  join_closed: "این عادت گروهی نزدیک تمومه و کسی نمی‌تونه بهش بپیونده.",
 };
 
 export type MessageKey = keyof typeof en;
