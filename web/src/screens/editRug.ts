@@ -49,7 +49,7 @@ export function renderEditRug(root: HTMLElement, id: number): void {
   const update = () => {
     const v = values();
     const len = Array.from(v.step ?? step.value.trim()).length;
-    const ok = len > 0 && len <= MAX_STEP && (!reminder || /^\d\d:\d\d$/.test(v.reminder!)) && (!weekdays || v.weekdays! > 0);
+    const ok = len > 0 && len <= MAX_STEP && (!reminder || /^\d\d:\d\d$/.test(v.reminder!)) && (!weekdays || locked || v.weekdays! > 0);
     save.disabled = !ok;
     return ok;
   };

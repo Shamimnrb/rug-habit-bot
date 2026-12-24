@@ -446,6 +446,16 @@ describe('the other screens', () => {
       expect(location.hash).toBe('#/rug/42');
     });
 
+    it('a failed share after the rug is made never makes a second rug', async () => {
+      serve((url) => (url === '/api/habits/42/workshop' ? Response.json({ error: 'error' }, { status: 500 }) : null));
+      renderNewRug(root, true);
+      typeStep('Read'); next(); next(); next();
+      click('[data-action="finish"]');
+      for (let i = 0; i < 5; i++) await flush();
+      expect(calls.filter((c) => c.method === 'POST' && c.url === '/api/habits')).toHaveLength(1);
+      expect(location.hash).toBe('#/rug/42'); // the rug exists: open it (it can still be shared from its settings)
+    });
+
     it('the join screen shows kilim rows and joins', async () => {
       serve((url) => (url === '/api/workshops/ab12cd34' ? Response.json(info)
         : url === '/api/workshops/ab12cd34/join' ? Response.json(habit(77, { step: 'Read together' }), { status: 201 }) : null));
@@ -513,6 +523,19 @@ describe('the other screens', () => {
       expect(root.querySelector<HTMLInputElement>('input[name="plan"]')!.disabled).toBe(true);
       expect(root.querySelector<HTMLInputElement>('[name="reminder"]')!.disabled).toBe(false);
       expect(root.textContent).toContain(MESSAGES.en.ws_locked_note);
+    });
+
+    it('a locked group rug still saves a new reminder', async () => {
+      state.habits = [habit(7, { workshop: ws(2) })];
+      serve((url, init) => (url === '/api/habits/7' && init.method === 'PATCH' ? Response.json(habit(7, { reminder: '07:15', workshop: ws(2) })) : null));
+      renderEditRug(root, 7);
+      const reminder = root.querySelector<HTMLInputElement>('[name="reminder"]')!;
+      reminder.value = '07:15';
+      reminder.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(root.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+      root.querySelector<HTMLFormElement>('form')!.requestSubmit();
+      await flush(); await flush();
+      expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ reminder: '07:15' });
     });
 
     it('the gallery says joined at row 8', () => {

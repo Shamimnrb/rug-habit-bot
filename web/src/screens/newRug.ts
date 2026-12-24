@@ -120,8 +120,8 @@ export function renderNewRug(root: HTMLElement, group = false): void {
       state.habits = [...state.habits, created];
       if (group) {
         // Sharing it is what makes it a group habit: the loom then shows its invite link.
-        await api.post(`/api/habits/${created.id}/workshop`);
-        await reload().catch(() => {});
+        // The rug exists now whatever happens: if sharing fails it opens solo and can be shared from its settings.
+        await api.post(`/api/habits/${created.id}/workshop`).then(() => reload()).catch(() => {});
       }
       go(`rug/${created.id}`);
     } catch (e) {

@@ -1,6 +1,7 @@
 // "Send my rug": Telegram can only share a message the bot has prepared, holding a picture Telegram already has.
 // So the rug is uploaded to the weaver's own chat without a sound, taken straight back out, and the prepared
 // message points at that upload. Telegram then shows the weaver a chat picker; nothing is sent until they choose.
+import { ownRows } from '../shared/rules';
 import { InputFile } from 'grammy';
 import { t } from '../shared/i18n';
 import { BOT_USERNAME, type Lang } from '../shared/types';
@@ -45,7 +46,7 @@ export async function prepareRugShare(env: Env, userId: number, habit: HabitView
   const key = habit.status === 'finished' ? 'share_caption_done' : 'share_caption';
   const prepared = await api.savePreparedInlineMessage(userId, {
     type: 'photo', id: `rug-${habit.id}-${habit.woven}`, photo_file_id: biggest.file_id, parse_mode: 'HTML',
-    caption: t(lang, key, { step: escapeHtml(habit.step), woven: habit.woven, days: habit.days }),
+    caption: t(lang, key, { step: escapeHtml(habit.step), woven: habit.woven, days: ownRows(habit.rows) }), // a late joiner's kilim isn't theirs to count
     reply_markup: { inline_keyboard: [[{ text: t(lang, 'share_button'), url: `https://t.me/${BOT_USERNAME}?start=rug` }]] },
   }, { allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true });
   return prepared.id;
@@ -56,6 +57,6 @@ async function swapFinishedPicture(env: Env, userId: number, habit: HabitView, l
   if (!msgId) return;
   await getApi(env).editMessageMedia(userId, msgId, {
     type: 'photo', media: fileId, parse_mode: 'HTML',
-    caption: rugCaption(habit.step, t(lang, 'finished', { woven: habit.woven, days: habit.days })),
+    caption: rugCaption(habit.step, habit.joinedRow > 1 ? t(lang, 'finished_own', { woven: habit.woven, own: ownRows(habit.rows) }) : t(lang, 'finished', { woven: habit.woven, days: habit.days })),
   }, { reply_markup: { inline_keyboard: [[{ text: t(lang, 'open_rug'), web_app: { url: appLink(env, `rug/${habit.id}`) } }]] } });
 }

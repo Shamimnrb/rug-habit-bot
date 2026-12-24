@@ -111,6 +111,16 @@ describe('sending my rug to a friend', () => {
     return habit;
   }
 
+  it("counts a late joiner's own rows in every caption", async () => {
+    const habit = await makeHabit();
+    await env.DB.prepare("UPDATE habits SET start_date = '2026-11-28', joined_on = '2026-12-01', status = 'finished', finished_at = 1, finished_msg_id = 55 WHERE id = ?").bind(habit.id).run();
+    await env.DB.prepare('INSERT INTO checkins (habit_id, day, at) VALUES (?, 4, 0)').bind(habit.id).run();
+    calls = [];
+    expect((await call('POST', `/api/habits/${habit.id}/share`, 1, pngOf(1080, 1350))).status).toBe(200);
+    expect(calls.find((c) => c.method === 'savePreparedInlineMessage')!.payload.result.caption).toContain('1 of 27');
+    expect(calls.find((c) => c.method === 'editMessageMedia')!.payload.media.caption).toContain("1 of 27 rows woven. Here's your rug.");
+  });
+
   it("sends the app's own picture of a finished rug when it comes with one", async () => {
     const habit = await finishedRug();
     const card = pngOf(1080, 1350);
