@@ -1,7 +1,8 @@
 // The rug's rules: which rows are woven, which are gaps, what can still be checked in, and when a rug is finished.
 import { addDays, daysBetween, localDate, localMinutes, zonedTimeToUtc, type LocalDate } from './time';
 
-export type RowStatus = 'done' | 'gap' | 'open' | 'future';
+/** 'kilim': a row dated before its weaver joined a group habit late, woven as a plain flat band (not a gap). */
+export type RowStatus = 'done' | 'gap' | 'open' | 'future' | 'kilim';
 
 /** Which weekdays a rug is woven on, as bits: Sunday is bit 0 … Saturday bit 6 (JavaScript's day numbers). */
 export const DAILY = 127;
@@ -23,6 +24,8 @@ export interface HabitCore {
   checkins: Set<number>;
   /** Missing or empty means every day. */
   schedule?: ScheduleSegment[];
+  /** When its weaver joined a group habit after it began: rows dated before this are kilim. */
+  joinedOn?: LocalDate;
 }
 
 /** Yesterday stays checkable until this many minutes after local midnight (12:00). */
@@ -94,6 +97,7 @@ export function rowStatuses(h: HabitCore, tz: string, at: number): RowStatus[] {
   const today = localDate(tz, at), yesterday = addDays(today, -1);
   const grace = localMinutes(tz, at) < GRACE_MINUTES;
   return rowDates(h).map((date, i) => {
+    if (h.joinedOn && date < h.joinedOn) return 'kilim';
     if (date > today) return 'future';
     if (h.checkins.has(i + 1)) return 'done';
     if (date === today || (date === yesterday && grace)) return 'open';
@@ -107,7 +111,8 @@ export function checkableDays(h: HabitCore, tz: string, at: number): number[] {
   const rows: number[] = [];
   if (yesterdayRow && localMinutes(tz, at) < GRACE_MINUTES) rows.push(yesterdayRow);
   if (todayRow) rows.push(todayRow);
-  return rows;
+  const dates = rowDates(h);
+  return h.joinedOn ? rows.filter((r) => dates[r - 1] >= h.joinedOn!) : rows;
 }
 
 /** Noon the day after the last row: by then even its grace has closed. */
@@ -124,7 +129,7 @@ export function summary(rows: RowStatus[]): { woven: number; gaps: number; toGo:
   for (const r of rows) {
     if (r === 'done') woven++;
     else if (r === 'gap') gaps++;
-    else toGo++;
+    else if (r !== 'kilim') toGo++;
   }
   return { woven, gaps, toGo };
 }
@@ -134,8 +139,18 @@ export function summary(rows: RowStatus[]): { woven: number; gaps: number; toGo:
  * (so a missed middle row doesn't steal the moment). The last row belongs to the finish instead.
  */
 export function isHalfwayRow(h: { days: number; rows: readonly string[] }, day: number): boolean {
-  const half = Math.ceil(h.days / 2);
+  let kilim = 0;
+  while (kilim < h.days && h.rows[kilim] === 'kilim') kilim++;
+  const half = kilim + Math.ceil((h.days - kilim) / 2);
   if (day < half || day >= h.days || h.rows[day - 1] !== 'done') return false;
   for (let r = half; r <= h.days; r++) if (r !== day && h.rows[r - 1] === 'done') return false;
   return true;
+}
+
+/** How many rows are the weaver's own: all but the kilim of a late join. */
+export const ownRows = (rows: readonly string[]) => rows.filter((r) => r !== 'kilim').length;
+/** The first row the weaver weaves themselves (1 when they were there from the start). */
+export function firstOwnRow(rows: readonly string[]): number {
+  const i = rows.findIndex((r) => r !== 'kilim');
+  return i < 0 ? 1 : i + 1;
 }

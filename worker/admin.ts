@@ -111,7 +111,7 @@ export interface RowLine { rug: number; person: number; row: number; row_date: s
 
 const WEEKDAY_NAMES: [number, string][] = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
 const weekdayText = (mask: number) => (mask === 127 ? 'every day' : WEEKDAY_NAMES.filter(([bit]) => mask & (1 << bit)).map(([, d]) => d).join(' '));
-const LETTER = { done: 'W', gap: 'x', open: 'o', future: '.' } as const;
+const LETTER = { done: 'W', gap: 'x', open: 'o', future: '.', kilim: 'k' } as const;
 const stamp = (tz: string, at: number) => `${localDate(tz, at)} ${minutesToHHMM(localMinutes(tz, at))}`;
 
 /** Dates about people are in the owner's time zone; the times rows were woven are in the weaver's own. */

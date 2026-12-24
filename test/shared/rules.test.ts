@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkableDays, DAILY, parseSchedule, isHalfwayRow, finishAt, isFinished, rowDates, rowPlace, rowStatuses, summary, type HabitCore } from '../../shared/rules';
+import { checkableDays, DAILY, parseSchedule, isHalfwayRow, finishAt, isFinished, rowDates, rowPlace, rowStatuses, summary, ownRows, firstOwnRow, type HabitCore } from '../../shared/rules';
 import { zonedTimeToUtc } from '../../shared/time';
 
 const TZ = 'Asia/Tehran';
@@ -118,5 +118,38 @@ describe('the halfway moment', () => {
 
   it('is not claimed by a row that was not woven', () => {
     expect(isHalfwayRow(rug(30, upTo(14)), 15)).toBe(false);
+  });
+});
+
+describe('kilim', () => {
+  const late = (checkins: number[] = []): HabitCore => ({ id: 1, days: 21, startDate: '2026-12-01', checkins: new Set(checkins), joinedOn: '2026-12-08' });
+  it('rows dated before joinedOn are kilim', () => {
+    const rows = rowStatuses(late(), TZ, at('2026-12-08', 10));
+    expect(rows.slice(0, 7)).toEqual(Array(7).fill('kilim'));
+    expect(rows[7]).toBe('open');
+  });
+  it('kilim is never checkable', () => {
+    expect(checkableDays(late(), TZ, at('2026-12-08', 9))).toEqual([8]);
+  });
+  it('summary skips kilim', () => {
+    expect(summary(['kilim', 'kilim', 'done', 'gap', 'open'])).toEqual({ woven: 1, gaps: 1, toGo: 1 });
+  });
+  it('halfway counts own rows', () => {
+    const rows = (done: number[]) => Array.from({ length: 21 }, (_, i) => (i < 7 ? 'kilim' : done.includes(i + 1) ? 'done' : 'future'));
+    expect(isHalfwayRow({ days: 21, rows: rows([8, 9, 10, 11, 12, 13, 14]) }, 14)).toBe(true);
+    expect(isHalfwayRow({ days: 21, rows: rows([8, 9, 10, 11]) }, 11)).toBe(false);
+  });
+  it('kilim on a rest day', () => {
+    const h: HabitCore = { id: 1, days: 12, startDate: '2026-12-07', checkins: new Set(), joinedOn: '2026-12-10', schedule: [{ from: '2026-12-07', mask: 0b0101010 }] };
+    const rows = rowStatuses(h, TZ, at('2026-12-10', 10));
+    expect(rows.slice(0, 3)).toEqual(['kilim', 'kilim', 'future']);
+  });
+  it('no joinedOn means no kilim', () => {
+    expect(rowStatuses(habit([1]), TZ, at('2026-12-08', 10))).not.toContain('kilim');
+  });
+  it('ownRows and firstOwnRow', () => {
+    expect(ownRows(['kilim', 'kilim', 'done'])).toBe(1);
+    expect(firstOwnRow(['kilim', 'kilim', 'done'])).toBe(3);
+    expect(firstOwnRow(['done'])).toBe(1);
   });
 });
