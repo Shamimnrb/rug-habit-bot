@@ -22,6 +22,8 @@ export interface User {
   /** JSON list of the reminder messages still in the chat, newest last. */
   reminder_msg_ids?: string | null;
   lastcall_msg_id?: number | null;
+  /** Their Telegram first name, shown only to people weaving in the same workshop. */
+  first_name?: string | null;
 }
 
 export interface HabitRow {
@@ -44,9 +46,13 @@ export interface HabitRow {
   /** Which weekdays it's woven on, as JSON (see shared/rules parseSchedule). Empty = every day. */
   schedule: string;
   finished_msg_id?: number | null;
+  /** The group habit this rug is woven in, if any. */
+  workshop_id: number | null;
+  /** For a late joiner: their local join date (rows dated before it are kilim). */
+  joined_on: string | null;
 }
 
-export type NewHabit = Pick<HabitRow, 'user_id' | 'step' | 'days' | 'start_date' | 'reminder_min' | 'colorway' | 'kind' | 'next_reminder_at' | 'finish_at' | 'created_at'> & { schedule?: string };
+export type NewHabit = Pick<HabitRow, 'user_id' | 'step' | 'days' | 'start_date' | 'reminder_min' | 'colorway' | 'kind' | 'next_reminder_at' | 'finish_at' | 'created_at'> & { schedule?: string; workshop_id?: number | null; joined_on?: string | null };
 export type HabitPatch = Partial<Pick<HabitRow, 'step' | 'reminder_min' | 'schedule' | 'next_reminder_at' | 'finish_at'>>;
 export type UserPatch = Partial<Pick<User, 'lang' | 'tz' | 'tz_set' | 'last_call' | 'blocked' | 'blocked_at' | 'next_lastcall_at'>>;
 
@@ -67,14 +73,15 @@ export async function getUser(db: D1Database, id: number): Promise<User | null> 
 }
 
 const CODE_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
+/** 8 random letters and digits (no look-alikes), for invite links. */
+export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
 
 /** The weaver's invite code: 8 random letters and digits, made once and then kept. */
 export async function inviteCode(db: D1Database, userId: number): Promise<string> {
   const have = await db.prepare('SELECT invite_code FROM users WHERE id = ?').bind(userId).first<{ invite_code: string | null }>();
   if (have?.invite_code) return have.invite_code;
   for (let attempt = 0; ; attempt++) {
-    const bytes = crypto.getRandomValues(new Uint8Array(8));
-    const code = Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+    const code = newCode();
     try {
       await db.prepare('UPDATE users SET invite_code = ? WHERE id = ? AND invite_code IS NULL').bind(code, userId).run();
       break;
@@ -119,9 +126,9 @@ async function leastUsedScene(db: D1Database, userId: number): Promise<number> {
 export async function insertHabit(db: D1Database, h: NewHabit): Promise<number> {
   const scene = await leastUsedScene(db, h.user_id);
   const r = await db
-    .prepare(`INSERT INTO habits (user_id, step, days, start_date, reminder_min, colorway, kind, next_reminder_at, finish_at, created_at, scene, schedule)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-    .bind(h.user_id, h.step, h.days, h.start_date, h.reminder_min, h.colorway, h.kind, h.next_reminder_at, h.finish_at, h.created_at, scene, h.schedule ?? '')
+    .prepare(`INSERT INTO habits (user_id, step, days, start_date, reminder_min, colorway, kind, next_reminder_at, finish_at, created_at, scene, schedule, workshop_id, joined_on)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+    .bind(h.user_id, h.step, h.days, h.start_date, h.reminder_min, h.colorway, h.kind, h.next_reminder_at, h.finish_at, h.created_at, scene, h.schedule ?? '', h.workshop_id ?? null, h.joined_on ?? null)
     .first<{ id: number }>();
   // Someone with a rug is never invited to start one.
   await db.prepare('UPDATE users SET nudged_at = COALESCE(nudged_at, 0) WHERE id = ?').bind(h.user_id).run();
@@ -282,4 +289,51 @@ export async function getSetting(db: D1Database, key: string): Promise<string | 
 export async function setSetting(db: D1Database, key: string, value: string | null): Promise<void> {
   if (value === null) await db.prepare('DELETE FROM settings WHERE key = ?').bind(key).run();
   else await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value).run();
+}
+
+export interface Workshop { id: number; code: string; created_by: number; created_at: number }
+
+/** Makes a workshop around a rug: the rug becomes its first member. */
+export async function createWorkshop(db: D1Database, createdBy: number, habitId: number, now: number): Promise<{ id: number; code: string }> {
+  for (let attempt = 0; ; attempt++) {
+    const code = newCode();
+    try {
+      const r = await db.prepare('INSERT INTO workshops (code, created_by, created_at) VALUES (?, ?, ?) RETURNING id').bind(code, createdBy, now).first<{ id: number }>();
+      await db.prepare('UPDATE habits SET workshop_id = ? WHERE id = ?').bind(r!.id, habitId).run();
+      return { id: r!.id, code };
+    } catch (e) {
+      if (attempt >= 2) throw e; // a repeated code is very unlikely; try again a couple of times
+    }
+  }
+}
+
+export async function workshopByCode(db: D1Database, code: string): Promise<Workshop | null> {
+  return db.prepare('SELECT * FROM workshops WHERE code = ?').bind(code).first<Workshop>();
+}
+
+export async function workshopOf(db: D1Database, workshopId: number): Promise<Workshop | null> {
+  return db.prepare('SELECT * FROM workshops WHERE id = ?').bind(workshopId).first<Workshop>();
+}
+
+export type Member = HabitRow & { tz: string; first_name: string | null; blocked: number; lang: Lang };
+
+/** The live rugs woven in a workshop, oldest first, with what is needed to show each weaver's day. */
+export async function workshopMembers(db: D1Database, workshopId: number): Promise<Member[]> {
+  const r = await db
+    .prepare(`SELECT h.*, u.tz, u.first_name, u.blocked, u.lang FROM habits h JOIN users u ON u.id = h.user_id
+              WHERE h.workshop_id = ? AND h.deleted = 0 ORDER BY h.id`)
+    .bind(workshopId)
+    .all<Member>();
+  return r.results;
+}
+
+/** The rug stays as it is, kilim and all; it just stops being part of the group. */
+export async function leaveWorkshop(db: D1Database, habitId: number): Promise<void> {
+  await db.prepare('UPDATE habits SET workshop_id = NULL WHERE id = ?').bind(habitId).run();
+}
+
+export async function setFirstName(db: D1Database, userId: number, name: string): Promise<void> {
+  const clean = Array.from(name.trim()).slice(0, 32).join('');
+  if (!clean) return;
+  await db.prepare('UPDATE users SET first_name = ? WHERE id = ?').bind(clean, userId).run();
 }

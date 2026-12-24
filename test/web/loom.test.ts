@@ -14,7 +14,7 @@ function habit(over: Partial<HabitView> = {}): HabitView {
   const rows = Array.from({ length: 30 }, (_, i) => (i < 11 ? 'done' : i === 11 ? 'open' : 'future')) as HabitView['rows'];
   return {
     id: 7, step: 'Read 10 pages', days: 30, startDate: '2026-11-24', reminder: '20:00', colorway: 'madder', kind: 'reading',
-    status: 'weaving', today: 12, todayRow: 12, yesterdayRow: 11, weekdays: 127, every: 1, rows, checkable: [12], woven: 11, gaps: 0, toGo: 19, finishedAt: null, scene: 0, ...over,
+    status: 'weaving', today: 12, todayRow: 12, yesterdayRow: 11, weekdays: 127, every: 1, rows, checkable: [12], woven: 11, gaps: 0, toGo: 19, finishedAt: null, scene: 0, joinedRow: 1, ...over,
   };
 }
 

@@ -1,5 +1,5 @@
 // Turns a database row into what the screens and the bot need: the rug's rows and counts, worked out for "now".
-import { checkableDays, currentEvery, currentWeekdays, parseSchedule, rowPlace, rowStatuses, summary } from '../shared/rules';
+import { checkableDays, currentEvery, firstOwnRow, currentWeekdays, parseSchedule, rowPlace, rowStatuses, summary } from '../shared/rules';
 import type { HabitView, UserView } from '../shared/views';
 import type { HabitRow, User } from './db';
 
@@ -9,7 +9,7 @@ export const minutesToHHMM = (m: number) => `${String(Math.floor(m / 60)).padSta
 
 export function toHabitView(row: HabitRow, checkins: Set<number>, tz: string, now: number): HabitView {
   const schedule = parseSchedule(row.schedule);
-  const core = { id: row.id, days: row.days, startDate: row.start_date, checkins, schedule, joinedOn: (row as any).joined_on ?? undefined };
+  const core = { id: row.id, days: row.days, startDate: row.start_date, checkins, schedule, joinedOn: row.joined_on ?? undefined };
   const rows = rowStatuses(core, tz, now);
   const place = rowPlace(core, tz, now);
   const finished = row.status === 'finished';
@@ -22,6 +22,7 @@ export function toHabitView(row: HabitRow, checkins: Set<number>, tz: string, no
     ...summary(finished ? rows.map((r) => (r === 'done' || r === 'kilim' ? r : 'gap')) : rows),
     finishedAt: row.finished_at,
     scene: row.scene ?? 0,
+    joinedRow: firstOwnRow(rows),
   };
 }
 

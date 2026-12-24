@@ -61,3 +61,48 @@ describe('database', () => {
     expect((await db.dueLastCalls(env.DB, NOW)).map((u) => u.id)).toEqual([1]);
   });
 });
+
+describe('workshops', () => {
+  beforeEach(async () => {
+    await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM workshops; DELETE FROM users;');
+    await db.upsertUser(env.DB, 1, 'fa', NOW);
+    await db.upsertUser(env.DB, 2, 'en', NOW);
+  });
+
+  it('creates a workshop around a rug and finds it by code', async () => {
+    const h = await db.insertHabit(env.DB, newHabit());
+    const w = await db.createWorkshop(env.DB, 1, h, NOW);
+    expect(w.code).toMatch(/^[a-z0-9]{8}$/);
+    expect((await db.getHabit(env.DB, h))?.workshop_id).toBe(w.id);
+    expect((await db.workshopByCode(env.DB, w.code))?.created_by).toBe(1);
+    expect((await db.workshopOf(env.DB, w.id))?.code).toBe(w.code);
+  });
+
+  it('lists live members with their time zone and first name', async () => {
+    await db.setFirstName(env.DB, 2, 'Sara');
+    await db.updateUser(env.DB, 2, { tz: 'Europe/Berlin', tz_set: 1 });
+    const a = await db.insertHabit(env.DB, newHabit());
+    const w = await db.createWorkshop(env.DB, 1, a, NOW);
+    const b = await db.insertHabit(env.DB, newHabit({ user_id: 2, workshop_id: w.id, joined_on: '2026-12-04' }));
+    const c = await db.insertHabit(env.DB, newHabit({ user_id: 2, workshop_id: w.id }));
+    await db.softDeleteHabit(env.DB, c);
+    const members = await db.workshopMembers(env.DB, w.id);
+    expect(members.map((m) => m.id)).toEqual([a, b]);
+    expect(members[1]).toMatchObject({ tz: 'Europe/Berlin', first_name: 'Sara', joined_on: '2026-12-04' });
+  });
+
+  it('leaving keeps the kilim', async () => {
+    const a = await db.insertHabit(env.DB, newHabit());
+    const w = await db.createWorkshop(env.DB, 1, a, NOW);
+    const b = await db.insertHabit(env.DB, newHabit({ user_id: 2, workshop_id: w.id, joined_on: '2026-12-04' }));
+    await db.leaveWorkshop(env.DB, b);
+    expect(await db.getHabit(env.DB, b)).toMatchObject({ workshop_id: null, joined_on: '2026-12-04' });
+  });
+
+  it('keeps a first name short', async () => {
+    await db.setFirstName(env.DB, 1, '  Sara  ');
+    expect((await db.getUser(env.DB, 1))?.first_name).toBe('Sara');
+    await db.setFirstName(env.DB, 1, 'x'.repeat(40));
+    expect((await db.getUser(env.DB, 1))?.first_name).toHaveLength(32);
+  });
+});
