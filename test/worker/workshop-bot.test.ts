@@ -56,6 +56,7 @@ describe('group habits in the chat', () => {
       return { ok: true, result: ['sendPhoto', 'sendMessage', 'sendVideo'].includes(method) ? { message_id: 7 } : true } as any;
     }];
     await env.DB.exec('DELETE FROM checkins; DELETE FROM habits; DELETE FROM workshops; DELETE FROM users; DELETE FROM settings;');
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('cobwebs_launched', '1')").run(); // the launch sweep is tested in cobweb.test.ts
     for (const id of [1, 2, 3]) await env.DB.prepare('INSERT INTO users (id, lang, tz, tz_set, created_at) VALUES (?, ?, ?, 1, 0)').bind(id, 'en', TZ).run();
   });
   afterEach(() => { telegramTestHooks.transformers = []; });

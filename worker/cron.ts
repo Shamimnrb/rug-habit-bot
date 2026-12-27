@@ -223,11 +223,19 @@ async function sendNudges(env: Env, now: number): Promise<number> {
 }
 
 /** The day cobwebs arrive, rugs already left gather them quietly: no message to people who went quiet long ago. */
-async function launchCobwebs(env: Env, now: number): Promise<void> {
-  if (await db.getSetting(env.DB, 'cobwebs_launched')) return;
-  const rows = (await env.DB.prepare(`SELECT h.*, u.tz FROM habits h JOIN users u ON u.id = h.user_id WHERE h.status = 'weaving' AND h.deleted = 0`).all<db.HabitRow & { tz: string }>()).results;
-  for (const r of rows) await cobwebIfLeft(env.DB, r, r.tz, now);
+/**
+ * Once, at launch: rugs already left gather cobwebs, silently. The key is set first, so a failure can never
+ * stop the clock minute after minute; one broken rug is skipped; and the sweep has its minute to itself
+ * (true = it ran), keeping D1 queries within one wake-up's limit. Reminders due now go out a minute later.
+ */
+async function launchCobwebs(env: Env, now: number): Promise<boolean> {
+  if (await db.getSetting(env.DB, 'cobwebs_launched')) return false;
   await db.setSetting(env.DB, 'cobwebs_launched', String(now));
+  const rows = (await env.DB.prepare(`SELECT h.*, u.tz FROM habits h JOIN users u ON u.id = h.user_id WHERE h.status = 'weaving' AND h.deleted = 0`).all<db.HabitRow & { tz: string }>()).results;
+  for (const r of rows) {
+    try { await cobwebIfLeft(env.DB, r, r.tz, now); } catch (err) { console.error('cobweb sweep', r.id, err); }
+  }
+  return true;
 }
 
 /** Each finished rug paints a picture (~3 ms of CPU); the free plan allows 10 ms per wake-up, so the rest wait a minute. */
@@ -235,7 +243,7 @@ export const FINISHES_PER_RUN = 2;
 
 export async function runCron(env: Env, now: number): Promise<CronResult> {
   // Messages first: they are cheap and time-sensitive. Finished rugs can wait a minute or two.
-  await launchCobwebs(env, now);
+  if (await launchCobwebs(env, now)) return { reminders: 0, lastCalls: 0, finished: 0, nudged: 0 };
   const reminders = await sendReminders(env, now);
   const lastCalls = await sendLastCalls(env, now);
   let finished = 0;

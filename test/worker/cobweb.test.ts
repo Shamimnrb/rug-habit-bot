@@ -19,6 +19,7 @@ async function rug(woven: number[], extra: Partial<db.HabitRow> = {}) {
   if (sets.length) await env.DB.prepare(`UPDATE habits SET ${sets.map(([k]) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...sets.map(([, v]) => v as any), id).run();
   return id;
 }
+const status0 = async (id: number) => (await db.getHabit(env.DB, id))!.status;
 const view = async (id: number, now: number) => toHabitView((await db.getHabit(env.DB, id))!, (await db.getCheckins(env.DB, [id])).get(id)!, TZ, now);
 
 describe('a cobwebbed rug', () => {
@@ -70,6 +71,16 @@ describe('a cobwebbed rug', () => {
     for (const s of fix) await env.DB.prepare(s).run();
     expect((await db.getHabit(env.DB, real))!.status).toBe('finished');
     expect(await db.getHabit(env.DB, left)).toMatchObject({ status: 'abandoned', abandoned_at: 6, finished_msg_id: null });
+  });
+
+  it('judges a group starter by the whole rug, and leaves a late joiner who left their group alone', async () => {
+    const ws = await db.createWorkshop(env.DB, 2, await rug([1]), 0);
+    const starter = await rug([1, 2], { status: 'finished', finished_at: 6, workshop_id: ws.id } as any);
+    const joiner = await rug(Array.from({ length: 12 }, (_, i) => i + 8), { status: 'finished', finished_at: 6, joined_on: addDays(DAY0, 7) } as any);
+    const fix = (await import('../../migrations/0013_cobwebs.sql?raw')).default.split(';').map((s: string) => s.replace(/^--.*$/gm, '').trim()).filter((s: string) => s.startsWith('UPDATE'));
+    for (const s of fix) await env.DB.prepare(s).run();
+    expect(await status0(starter)).toBe('abandoned');
+    expect(await status0(joiner)).toBe('finished');
   });
 });
 
@@ -178,6 +189,23 @@ describe('settling rugs', () => {
     expect(await status(back)).toBe('weaving');
     expect(sends(2).map(textOf)).toEqual([]);
     expect(await db.getSetting(env.DB, 'cobwebs_launched')).not.toBeNull();
+  });
+
+  it('at launch sweeps in a minute of its own, and one broken rug stops neither the sweep nor the clock', async () => {
+    await db.setSetting(env.DB, 'cobwebs_launched', null);
+    await env.DB.prepare("INSERT INTO users (id, lang, tz, tz_set, created_at) VALUES (4, 'en', 'Not/AZone', 1, 3)").run();
+    const broken = await rug([1, 2], { user_id: 4, finish_at: day(23) } as any);
+    const left = await rug([1, 2], { finish_at: day(23) } as any);
+    const due = await rug([1, 2, 3, 4, 5, 6, 7, 8, 9], { user_id: 3, next_reminder_at: 1, finish_at: day(23) } as any);
+    const first = await runCron(env as any, day(10, 13));
+    expect(await status(left)).toBe('abandoned');
+    expect(await status(broken)).toBe('weaving');
+    expect(await db.getSetting(env.DB, 'cobwebs_launched')).not.toBeNull();
+    expect(first.reminders).toBe(0); // the sweep has the minute to itself
+    const next = await runCron(env as any, day(10, 13) + 60_000);
+    expect(next.reminders).toBe(1);
+    expect(sends(3)).toHaveLength(1);
+    void due;
   });
 
   it('dusts off once: today can be woven, and the old misses no longer count', async () => {

@@ -36,6 +36,7 @@ describe('the clock', () => {
   beforeEach(async () => {
     calls = [];
     blockedIds = new Set();
+    await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('cobwebs_launched', '1')").run(); // the launch sweep is tested in cobweb.test.ts
     telegramTestHooks.transformers = [async (_prev, method, payload: any) => {
       calls.push({ method, payload });
       if (blockedIds.has(payload.chat_id)) return { ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' } as any;
