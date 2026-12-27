@@ -29,6 +29,8 @@ const join = { reminder: '21:00', colorway: 'madder' };
 /** User 1 starts a 21-row rug on 12-01 and shares it on 12-08. */
 async function shared(): Promise<{ id: number; code: string }> {
   const created = await call(1, 'POST', '/api/habits', rug, at('2026-12-01'));
+  // The starter has woven every day so far (a rug left for a week would gather cobwebs).
+  for (let d = 1; d <= 6; d++) await env.DB.prepare('INSERT INTO checkins (habit_id, day, at) VALUES (?, ?, 0)').bind(created.json.id, d).run();
   const r = await call(1, 'POST', `/api/habits/${created.json.id}/workshop`);
   expect(r.status).toBe(201);
   return { id: created.json.id, code: r.json.code };

@@ -7,6 +7,7 @@ import { ownRows } from '../shared/rules';
 import { afterWoven, appLink, reminderKeyboard, sendRugPicture } from './bot';
 import { localMinutes } from '../shared/time';
 import { tellOwnerRugFinished } from './admin';
+import { cobwebIfLeft, verdict } from './cobweb';
 import * as db from './db';
 import type { Env } from './env';
 import { nextLastCallAt, rescheduleHabit, rescheduleUser } from './schedule';
@@ -41,13 +42,38 @@ function openItems(h: HabitView) {
   return h.checkable.filter((d) => h.rows[d - 1] === 'open').map((day) => ({ habit: h, day, yesterday: day !== h.todayRow }));
 }
 
-/** Finish a rug exactly once and send the finished picture. */
+/**
+ * Its days are over: finish a real rug exactly once and send the finished picture, or, under 80% woven,
+ * let it gather cobwebs with one gentle line (no picture, nothing for the owner).
+ */
 export async function finishRug(env: Env, habitId: number, now: number): Promise<boolean> {
   const row = await db.getHabit(env.DB, habitId);
   const user = row && (await db.getUser(env.DB, row.user_id));
-  if (!row || !user || !(await db.finishHabit(env.DB, habitId, now))) return false;
+  if (!row || !user) return false;
+  const view = await habitView(env, habitId, user.tz, now);
+  if (view && verdict(view.rows) === 'abandoned') {
+    if (!(await db.abandonHabit(env.DB, habitId, now))) return false;
+    await tellCobwebbed(env, habitId, now);
+    return true;
+  }
+  if (!(await db.finishHabit(env.DB, habitId, now))) return false;
   await announceFinished(env, habitId, now);
   return true;
+}
+
+/** The one message a rug gets when it gathers cobwebs: dust it off if it still can be, otherwise start again. */
+export async function tellCobwebbed(env: Env, habitId: number, now: number): Promise<void> {
+  const row = await db.getHabit(env.DB, habitId);
+  const user = row && (await db.getUser(env.DB, row.user_id));
+  if (!row || !user || user.blocked) return;
+  const view = await habitView(env, habitId, user.tz, now);
+  if (!view || view.status !== 'abandoned') return;
+  await forUser(env, user.id, now, 'cobweb', async () => {
+    const keyboard = view.dustable
+      ? new InlineKeyboard().webApp(t(user.lang, 'open_rug'), appLink(env, `rug/${habitId}`))
+      : new InlineKeyboard().webApp(t(user.lang, 'new_rug'), appLink(env, 'new'));
+    await getApi(env).sendMessage(user.id, t(user.lang, view.dustable ? 'cobweb_dustable' : 'cobweb_final'), { reply_markup: keyboard });
+  });
 }
 
 /** Send a just-finished rug to its weaver, and tell the owner. */
@@ -115,6 +141,13 @@ async function sendReminders(env: Env, now: number): Promise<number> {
   for (const [userId, habits] of byUser) {
     const user = await db.getUser(env.DB, userId);
     if (!user) continue;
+    // A rug left on the loom gathers cobwebs instead of a reminder (and says so once).
+    for (const h of [...habits]) {
+      if (!(await cobwebIfLeft(env.DB, h, user.tz, now))) continue;
+      habits.splice(habits.indexOf(h), 1);
+      await tellCobwebbed(env, h.id, now);
+    }
+    if (!habits.length) continue;
     // Move every reminder to tomorrow first, so a slow or failed send can never repeat a message.
     for (const h of habits) await rescheduleHabit(env.DB, h, user.tz, now);
     if (user.blocked) {
@@ -189,11 +222,20 @@ async function sendNudges(env: Env, now: number): Promise<number> {
   return sent;
 }
 
+/** The day cobwebs arrive, rugs already left gather them quietly: no message to people who went quiet long ago. */
+async function launchCobwebs(env: Env, now: number): Promise<void> {
+  if (await db.getSetting(env.DB, 'cobwebs_launched')) return;
+  const rows = (await env.DB.prepare(`SELECT h.*, u.tz FROM habits h JOIN users u ON u.id = h.user_id WHERE h.status = 'weaving' AND h.deleted = 0`).all<db.HabitRow & { tz: string }>()).results;
+  for (const r of rows) await cobwebIfLeft(env.DB, r, r.tz, now);
+  await db.setSetting(env.DB, 'cobwebs_launched', String(now));
+}
+
 /** Each finished rug paints a picture (~3 ms of CPU); the free plan allows 10 ms per wake-up, so the rest wait a minute. */
 export const FINISHES_PER_RUN = 2;
 
 export async function runCron(env: Env, now: number): Promise<CronResult> {
   // Messages first: they are cheap and time-sensitive. Finished rugs can wait a minute or two.
+  await launchCobwebs(env, now);
   const reminders = await sendReminders(env, now);
   const lastCalls = await sendLastCalls(env, now);
   let finished = 0;

@@ -72,6 +72,7 @@ describe('the clock', () => {
   it('adds a yesterday button while yesterday is still open', async () => {
     await user(1);
     const id = await habit(1);
+    for (const d of [1, 2, 3]) await db.addCheckin(env.DB, id, d, 0); // woven so far: a rug on the loom, not a left one
     await runCron(env as any, at('2026-12-05', 8));
     const data = rowButtons(calls[0].payload);
     expect(data).toEqual([`c:${id}:4`, `c:${id}:5`]);
@@ -152,13 +153,13 @@ describe('the clock', () => {
   it('finishes a rug at noon the day after its last day and sends it', async () => {
     await user(1);
     const id = await habit(1, { days: 7, start_date: '2026-12-01', next_reminder_at: at('2026-12-09', 8), finish_at: at('2026-12-08', 12) });
-    await db.addCheckin(env.DB, id, 1, 0);
+    for (const d of [1, 2, 3, 4, 5, 6]) await db.addCheckin(env.DB, id, d, 0); // 80% woven: a real rug
     const r = await runCron(env as any, at('2026-12-08', 12));
     expect(r.finished).toBe(1);
     expect((await db.getHabit(env.DB, id))!.status).toBe('finished');
     const photos = calls.filter((c) => c.method === 'sendPhoto');
     expect(photos).toHaveLength(1);
-    expect(photos[0].payload.caption).toMatch(/\n1 of 7 rows woven\. Here's your rug\.$/);
+    expect(photos[0].payload.caption).toMatch(/\n6 of 7 rows woven\. Here's your rug\.$/);
     await runCron(env as any, at('2026-12-08', 12, 1));
     expect(calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(1);
   });
@@ -177,7 +178,8 @@ describe('the clock', () => {
 
   it("doesn't tell the owner about their own finished rugs", async () => {
     await user(1);
-    await habit(1, { days: 7, start_date: '2026-12-01', next_reminder_at: at('2026-12-09', 8), finish_at: at('2026-12-08', 12) });
+    const id = await habit(1, { days: 7, start_date: '2026-12-01', next_reminder_at: at('2026-12-09', 8), finish_at: at('2026-12-08', 12) });
+    for (const d of [1, 2, 3, 4, 5, 6]) await db.addCheckin(env.DB, id, d, 0);
     await runCron(env as any, at('2026-12-08', 12));
     expect(calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === 1)).toEqual([]);
   });
@@ -185,7 +187,8 @@ describe('the clock', () => {
   it('finishes at most two rugs a minute so one wake-up stays within the free CPU limit', async () => {
     for (const id of [1, 2, 3]) {
       await user(id);
-      await habit(id, { days: 7, start_date: '2026-12-01', next_reminder_at: at('2026-12-09', 8), finish_at: at('2026-12-08', 12) });
+      const h = await habit(id, { days: 7, start_date: '2026-12-01', next_reminder_at: at('2026-12-09', 8), finish_at: at('2026-12-08', 12) });
+      for (const d of [1, 2, 3, 4, 5, 6]) await db.addCheckin(env.DB, h, d, 0);
     }
     expect((await runCron(env as any, at('2026-12-08', 12))).finished).toBe(2);
     expect((await runCron(env as any, at('2026-12-08', 12, 1))).finished).toBe(1);
@@ -214,6 +217,7 @@ describe('the clock', () => {
   it('finishes a rug right away when its last row is woven from the chat', async () => {
     await user(1);
     const id = await habit(1, { days: 7, start_date: '2026-11-29', finish_at: at('2026-12-06', 12) });
+    for (const d of [1, 2, 3, 4, 5]) await db.addCheckin(env.DB, id, d, 0); // with today's row: 6 of 7, a real rug
     const ctx = createExecutionContext();
     const req = new Request('https://rug.example/telegram/webhook', {
       method: 'POST', headers: { 'X-Telegram-Bot-Api-Secret-Token': 'test-secret' },
@@ -222,7 +226,7 @@ describe('the clock', () => {
     await handleTelegram(req, env as any, ctx, at('2026-12-05', 20));
     await waitOnExecutionContext(ctx);
     expect((await db.getHabit(env.DB, id))!.status).toBe('finished');
-    expect(calls.filter((c) => c.method === 'sendPhoto').map((c) => c.payload.caption)).toEqual([`<b>Read 10 pages</b>\nRow 7 of 7 woven.`, `<b>Read 10 pages</b>\n1 of 7 rows woven. Here's your rug.`]);
+    expect(calls.filter((c) => c.method === 'sendPhoto').map((c) => c.payload.caption)).toEqual([`<b>Read 10 pages</b>\nRow 7 of 7 woven.`, `<b>Read 10 pages</b>\n6 of 7 rows woven. Here's your rug.`]);
   });
 
   describe('one invitation for people who never started a rug', () => {

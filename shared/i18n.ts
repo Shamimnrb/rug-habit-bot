@@ -148,6 +148,8 @@ const en = {
   fb_delivered: "✓ Sent",
   fb_blocked: "✗ Not sent: they have blocked the bot.",
   fb_too_long: "✗ Not sent: too long for one message. Try a shorter answer.",
+  cobweb_dustable: "Your loom has gathered cobwebs 🕸️ Dust it off whenever you are ready, and the rug goes on.",
+  cobweb_final: "This rug has gathered cobwebs 🕸️ It is in your storeroom now. Whenever you like, weave it again from the start.",
 };
 
 const fa: Record<keyof typeof en, string> = {
@@ -296,6 +298,8 @@ const fa: Record<keyof typeof en, string> = {
   fb_delivered: "✓ فرستاده شد",
   fb_blocked: "✗ نرسید: ربات رو بلاک کرده.",
   fb_too_long: "✗ نرسید: برای یه پیام خیلی طولانیه. کوتاه‌ترش کن.",
+  cobweb_dustable: "دار قالیت تار عنکبوت بست 🕸️ هر وقت آماده بودی، بتکونش و ادامه بده.",
+  cobweb_final: "این قالی تار عنکبوت بست 🕸️ رفت توی انباری. هر وقت خواستی، از اول دوباره ببافش.",
 };
 
 export type MessageKey = keyof typeof en;

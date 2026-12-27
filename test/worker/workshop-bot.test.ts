@@ -39,6 +39,8 @@ const rug = { step: 'Read 10 pages', days: 21, reminder: '21:00', colorway: 'mad
 const join = { reminder: '21:00', colorway: 'madder' };
 async function shared() {
   const created = await call(1, 'POST', '/api/habits', rug, at('2026-12-01'));
+  // The starter has woven every day so far (a rug left for a week would gather cobwebs).
+  for (let d = 1; d <= 6; d++) await env.DB.prepare('INSERT INTO checkins (habit_id, day, at) VALUES (?, ?, 0)').bind(created.id, d).run();
   const { code } = await call(1, 'POST', `/api/habits/${created.id}/workshop`);
   return { id: created.id as number, code: code as string };
 }
@@ -122,11 +124,11 @@ describe('group habits in the chat', () => {
   it('a late joiner\'s finished line counts own rows', async () => {
     const { code } = await shared();
     const joined = await call(2, 'POST', `/api/workshops/${code}/join`, join);
-    for (let day = 8; day <= 17; day++) await env.DB.prepare('INSERT INTO checkins (habit_id, day, at) VALUES (?, ?, 0)').bind(joined.id, day).run();
+    for (let day = 8; day <= 19; day++) await env.DB.prepare('INSERT INTO checkins (habit_id, day, at) VALUES (?, ?, 0)').bind(joined.id, day).run();
     calls = [];
     await finishRug(env as any, joined.id, at('2026-12-22', 13));
     const photo = sentTo(2).find((c) => c.method === 'sendPhoto')!;
-    expect(photo.payload.caption).toContain(t('en', 'finished_own', { woven: 10, own: 14 }));
+    expect(photo.payload.caption).toContain(t('en', 'finished_own', { woven: 12, own: 14 }));
     expect(photo.payload.caption).toContain(t('en', 'ws_group_finished', { n: 1, m: 2 }));
   });
 });
