@@ -1,5 +1,5 @@
 // Turns a database row into what the screens and the bot need: the rug's rows and counts, worked out for "now".
-import { checkableDays, currentEvery, firstOwnRow, currentWeekdays, parseSchedule, rowPlace, rowStatuses, summary } from '../shared/rules';
+import { canReach80, checkableDays, currentEvery, firstOwnRow, currentWeekdays, parseSchedule, rowPlace, rowStatuses, summary } from '../shared/rules';
 import type { HabitView, UserView } from '../shared/views';
 import type { HabitRow, User } from './db';
 
@@ -13,13 +13,18 @@ export function toHabitView(row: HabitRow, checkins: Set<number>, tz: string, no
   const rows = rowStatuses(core, tz, now);
   const place = rowPlace(core, tz, now);
   const finished = row.status === 'finished';
+  // A cobwebbed rug stands still: nothing can be woven, today's row shows as missed. Finished rugs keep only woven and missed.
+  const shown = finished ? rows.map((r) => (r === 'done' || r === 'kilim' ? r : 'gap'))
+    : row.status === 'abandoned' ? rows.map((r) => (r === 'open' ? 'gap' : r)) : rows;
+  const dustable = row.status === 'abandoned' && row.dusted_row == null && rows.some((r) => r === 'open' || r === 'future') && canReach80(rows);
   return {
     id: row.id, step: row.step, days: row.days, startDate: row.start_date, reminder: minutesToHHMM(row.reminder_min),
     colorway: row.colorway, kind: row.kind, status: row.status,
     today: place.reached, todayRow: place.todayRow, yesterdayRow: place.yesterdayRow, weekdays: currentWeekdays(schedule), every: currentEvery(schedule),
-    rows: finished ? rows.map((r) => (r === 'done' || r === 'kilim' ? r : 'gap')) : rows,
-    checkable: finished ? [] : checkableDays(core, tz, now),
-    ...summary(finished ? rows.map((r) => (r === 'done' || r === 'kilim' ? r : 'gap')) : rows),
+    rows: shown,
+    checkable: row.status === 'weaving' ? checkableDays(core, tz, now) : [],
+    ...summary(shown),
+    dustable,
     finishedAt: row.finished_at,
     scene: row.scene ?? 0,
     joinedRow: firstOwnRow(rows),

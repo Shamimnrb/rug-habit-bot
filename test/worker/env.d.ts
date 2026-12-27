@@ -7,3 +7,6 @@ declare namespace Cloudflare {
     APP_URL: string;
   }
 }
+
+/** A file's text, through Vite (used to run a migration's data fix again in a test). */
+declare module '*.sql?raw' { const text: string; export default text; }

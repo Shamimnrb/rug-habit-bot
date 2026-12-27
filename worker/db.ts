@@ -37,7 +37,7 @@ export interface HabitRow {
   reminder_min: number;
   colorway: Colorway;
   kind: Kind;
-  status: 'weaving' | 'finished';
+  status: 'weaving' | 'finished' | 'abandoned';
   next_reminder_at: number | null;
   finish_at: number;
   created_at: number;
@@ -50,6 +50,10 @@ export interface HabitRow {
   workshop_id: number | null;
   /** For a late joiner: their local join date (rows dated before it are kilim). */
   joined_on: string | null;
+  /** When it gathered cobwebs (see migration 0013). */
+  abandoned_at?: number | null;
+  /** Set once it was dusted off: misses count again from this row. */
+  dusted_row?: number | null;
 }
 
 export type NewHabit = Pick<HabitRow, 'user_id' | 'step' | 'days' | 'start_date' | 'reminder_min' | 'colorway' | 'kind' | 'next_reminder_at' | 'finish_at' | 'created_at'> & { schedule?: string; workshop_id?: number | null; joined_on?: string | null };
@@ -196,6 +200,19 @@ export async function finishHabit(db: D1Database, id: number, at: number): Promi
   return r.meta.changes > 0;
 }
 
+/** The weaver left it: cobwebs. Only from the loom; returns false if it wasn't weaving. */
+export async function abandonHabit(db: D1Database, id: number, at: number): Promise<boolean> {
+  const r = await db.prepare(`UPDATE habits SET status = 'abandoned', abandoned_at = ?, next_reminder_at = NULL WHERE id = ? AND status = 'weaving'`).bind(at, id).run();
+  return r.meta.changes > 0;
+}
+
+/** Dusted off, once: back on the loom, with misses counted again from `fromRow`. */
+export async function dustHabit(db: D1Database, id: number, fromRow: number, at: number): Promise<boolean> {
+  const r = await db.prepare(`UPDATE habits SET status = 'weaving', dusted_row = ?, abandoned_at = NULL WHERE id = ? AND status = 'abandoned' AND dusted_row IS NULL`).bind(fromRow, id).run();
+  void at;
+  return r.meta.changes > 0;
+}
+
 export async function softDeleteHabit(db: D1Database, id: number): Promise<void> {
   await db.prepare('UPDATE habits SET deleted = 1, next_reminder_at = NULL WHERE id = ?').bind(id).run();
 }
@@ -321,7 +338,7 @@ export type Member = HabitRow & { tz: string; first_name: string | null; blocked
 export async function workshopMembers(db: D1Database, workshopId: number): Promise<Member[]> {
   const r = await db
     .prepare(`SELECT h.*, u.tz, u.first_name, u.blocked, u.lang FROM habits h JOIN users u ON u.id = h.user_id
-              WHERE h.workshop_id = ? AND h.deleted = 0 ORDER BY h.id`)
+              WHERE h.workshop_id = ? AND h.deleted = 0 AND h.status != 'abandoned' ORDER BY h.id`)
     .bind(workshopId)
     .all<Member>();
   return r.results;
