@@ -14,6 +14,9 @@ them is leaving.
      A row counts as missed only once it is a `gap` (yesterday's row stays open until noon, as today).
    - its days run out with **fewer than 80% of its own rows woven** (own = all rows minus kilim).
      Days running out with 80%+ is the only way to finish (and weaving the last row with 80%+, as today).
+   - *Builder's calls (from the builder check):* only the **current** run counts, the misses since the last woven
+     row (or since dusting). A run someone already came back from never cobwebs, at launch or later. And a rug that
+     has **already secured 80%** (woven ≥ ceil(0.8 × own)) never cobwebs: it finishes when its days end.
 2. **Dust it off ("بتکون")**: only once per rug, only while the rug still has days left, and only while it can
    still reach 80% (woven + rows still to come ≥ ceil(0.8 × own)). Dusting puts it back on the loom; the missed rows
    stay missed; the run of misses counts again from the day it was dusted. A second cobwebbing is final.
