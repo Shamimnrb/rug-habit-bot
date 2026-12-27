@@ -105,7 +105,12 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .tile-label { font-size: 14px; font-weight: 500; }
 .tile-note { font-size: 12px; color: var(--ink-soft); }
 .chart { margin: 0; padding: 12px 14px 8px; background: var(--paper-card); border: 1px solid var(--hair); border-radius: 14px; }
-.chart figcaption { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.chart figcaption { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.chart-title { font-size: 14px; font-weight: 700; }
+.chart-note { font-size: 12.5px; color: var(--ink-soft); line-height: 1.4; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 0 6px; font-size: 12px; color: var(--ink-soft); }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart-svg .baseline { stroke: rgba(28, 35, 80, 0.3); stroke-width: 1; }
 .chart-svg .hit { fill: transparent; }

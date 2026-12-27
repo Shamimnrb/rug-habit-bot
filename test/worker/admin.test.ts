@@ -55,9 +55,10 @@ describe('the owner dashboard', () => {
     expect(s.totals).toEqual({ users: 3, newToday: 1, activeToday: 2, active7: 2, weaving: 2, finished: 1, cobwebbed: 0, rows: 4, rowsToday: 2, rows7: 3, invited: 2, blocked: 0 });
     expect(s.days).toHaveLength(14);
     // New rugs count every rug started that day, even one deleted later; the owner's own are left out.
-    expect(s.days[13]).toEqual({ date: '2026-12-10', newUsers: 1, newRugs: 1, rows: 2, active: 2 });
-    expect(s.days[12]).toEqual({ date: '2026-12-09', newUsers: 1, newRugs: 1, rows: 1, active: 1 });
-    expect(s.days.find((d: any) => d.date === '2026-12-01').newRugs).toBe(2);
+    // firstRugs: how many of them were someone's very first rug. newUsersWithRug: of the people who joined that day, those who have started a rug.
+    expect(s.days[13]).toEqual({ date: '2026-12-10', newUsers: 1, newUsersWithRug: 0, newRugs: 1, firstRugs: 0, rows: 2, active: 2 });
+    expect(s.days[12]).toEqual({ date: '2026-12-09', newUsers: 1, newUsersWithRug: 1, newRugs: 1, firstRugs: 1, rows: 1, active: 1 });
+    expect(s.days.find((d: any) => d.date === '2026-12-01')).toMatchObject({ newUsers: 1, newUsersWithRug: 1, newRugs: 2, firstRugs: 1 });
     expect(s.days[0].date).toBe('2026-11-27');
   });
 

@@ -5,7 +5,7 @@ import { parseRoute } from '../../web/src/router';
 import { renderDashboard } from '../../web/src/screens/dashboard';
 import { renderSettings } from '../../web/src/screens/settings';
 
-const days = Array.from({ length: 14 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, newUsers: i === 13 ? 2 : 0, newRugs: i === 12 ? 3 : 0, rows: i, active: i ? 1 : 0 }));
+const days = Array.from({ length: 14 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, newUsers: i === 13 ? 2 : 0, newUsersWithRug: i === 13 ? 1 : 0, newRugs: i === 12 ? 3 : 0, firstRugs: i === 12 ? 1 : 0, rows: i, active: i ? 1 : 0 }));
 const STATS = {
   totals: { users: 12, newToday: 2, activeToday: 5, active7: 8, weaving: 9, finished: 1, rows: 140, rowsToday: 6, rows7: 30, invited: 7, blocked: 3, cobwebbed: 2 },
   signals: { startedRug: 8, noRug: 4, wove3: 6, quiet: 2, openedToday: 5, invitedSomeone: 3, pressedInvite: 7, wove1: 6, rows3: 4, finishedRug: 1 },
@@ -63,10 +63,22 @@ describe('the owner dashboard screen', () => {
     const invited = [...root.querySelectorAll('.tile.signal')].find((t) => t.querySelector('.tile-label')!.textContent === 'Invited someone who joined')!;
     expect(invited.querySelector('.tile-note')!.textContent).toBe('7 pressed Invite');
     const charts = root.querySelectorAll('.chart');
-    expect([...charts].map((c) => c.querySelector('figcaption')!.textContent)).toEqual([
-      'Rows woven per day · last 14 days', 'New rugs per day · last 14 days', 'New people per day · last 14 days']);
-    expect(charts[0].querySelectorAll('rect.bar')[13].querySelector('title')!.textContent).toBe('Dec 14: 13 rows');
-    expect(charts[1].querySelectorAll('rect.bar')[12].querySelector('title')!.textContent).toBe('Dec 13: 3 rugs');
+    // Each chart says in plain words what one bar counts; split bars say what each part is.
+    expect([...charts].map((c) => c.querySelector('.chart-title')!.textContent)).toEqual([
+      'People who wove · last 14 days', 'Rugs started · last 14 days', 'New people · last 14 days']);
+    expect([...charts].map((c) => c.querySelector('.chart-note')!.textContent)).toEqual([
+      'Each bar: how many different people wove at least one row that day.',
+      'Each bar: every rug started that day, by anyone.',
+      'Each bar: people who opened the bot for the first time that day.']);
+    expect([...charts].map((c) => [...c.querySelectorAll('.legend-item')].map((l) => l.textContent))).toEqual([
+      [], ['Someone’s first rug', 'Another rug, by someone already weaving'], ['Has started a rug', 'No rug yet']]);
+    const tip = (c: Element, i: number) => c.querySelectorAll('.bar-slot')[i].querySelector('title')!.textContent;
+    expect(tip(charts[0], 13)).toBe('Dec 14: 1 person, 13 rows');
+    expect(tip(charts[1], 12)).toBe('Dec 13: 3 rugs (1 first, 2 more)');
+    expect(tip(charts[2], 13)).toBe('Dec 14: 2 people (1 started a rug)');
+    // Every day with something on it shows its number, so nothing needs a hover on a phone.
+    expect([...charts[1].querySelectorAll('.bar-val')].map((t) => t.textContent)).toEqual(['3']);
+    expect(charts[1].querySelectorAll('.bar-slot')[12].querySelectorAll('rect.bar')).toHaveLength(2);
     // The details live in the data files, not here.
     expect(root.querySelector('table')).toBeNull();
     expect(root.querySelector('.weaver')).toBeNull();
