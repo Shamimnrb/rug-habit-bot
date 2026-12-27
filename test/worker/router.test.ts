@@ -81,3 +81,16 @@ describe('the intro films', () => {
     expect(res.status).toBe(502);
   });
 });
+
+describe('the privacy page', () => {
+  it('serves a plain page in Persian and English, linked from BotFather', async () => {
+    const res = await worker.fetch(new Request('https://rug.example/privacy'), env, createExecutionContext());
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/html');
+    const html = await res.text();
+    expect(html).toContain('lang="fa"');
+    expect(html).toContain('حریم خصوصی');
+    expect(html).toContain('Privacy');
+    expect(html).not.toMatch(/@\w+|gmail|\.com\b/i); // no personal contact: the app's own message button is the way
+  });
+});

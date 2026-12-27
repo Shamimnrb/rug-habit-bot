@@ -1,3 +1,4 @@
+import { PRIVACY_PAGE } from './privacy';
 // The Worker's front door: every event Cloudflare wakes us for arrives here.
 import { checkinHooks, handleApi } from './api';
 import { afterWoven, handleSetup, handleTelegram, sendRowPicture } from './bot';
@@ -44,6 +45,9 @@ export default {
     if (path === '/telegram/setup' && request.method === 'POST') return handleSetup(request, env);
     if (request.method === 'GET' && (path === '/' || path === '/index.html')) {
       return new Response(appPage, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
+    }
+    if (request.method === 'GET' && path === '/privacy') {
+      return new Response(PRIVACY_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
     }
     if (request.method === 'GET' && ART[path]) {
       return new Response(ART[path], { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=2592000' } });
