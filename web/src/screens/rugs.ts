@@ -16,24 +16,30 @@ const gearIcon = () => {
   return s;
 };
 
-/** Weaving rugs first (in the order they were started), then finished ones, newest first. */
+/** Weaving rugs first (in the order they were started), then cobwebbed ones that can still be dusted, then finished ones, newest first. */
 export function orderRugs(habits: HabitView[]): HabitView[] {
   const weaving = habits.filter((x) => x.status === 'weaving').sort((a, b) => a.id - b.id);
+  const dusty = habits.filter((x) => x.status === 'abandoned' && x.dustable).sort((a, b) => a.id - b.id);
   const finished = habits.filter((x) => x.status === 'finished').sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
-  return [...weaving, ...finished];
+  return [...weaving, ...dusty, ...finished];
 }
+
+/** Cobwebbed rugs past dusting: they live in the storeroom. */
+export const storeroomRugs = (habits: HabitView[]) => habits.filter((x) => x.status === 'abandoned' && !x.dustable).sort((a, b) => b.id - a.id);
 
 function rugItem(rug: HabitView): HTMLAnchorElement {
   const finished = rug.status === 'finished';
-  const todayOpen = !finished && rug.todayRow > 0 && rug.rows[rug.todayRow - 1] === 'open';
+  const dusty = rug.status === 'abandoned';
+  const todayOpen = rug.status === 'weaving' && rug.todayRow > 0 && rug.rows[rug.todayRow - 1] === 'open';
   const time = lang() === 'fa' ? faDigits(rug.reminder) : rug.reminder;
-  const meta = finished ? tr('finished_meta', { days: rug.days, woven: rug.woven }) : tr('card_meta', { day: Math.max(1, Math.min(rug.today, rug.days)), days: rug.days, time });
+  const meta = finished ? tr('finished_meta', { days: rug.days, woven: rug.woven })
+    : dusty ? tr('cobweb_meta', { days: rug.days, woven: rug.woven }) : tr('card_meta', { day: Math.max(1, Math.min(rug.today, rug.days)), days: rug.days, time });
   return h('a', { class: 'rug-item', href: `#/rug/${rug.id}` },
     h('span', { class: 'thumb' }, rugThumb(rug, 30, 46, 'mini-rug', true)),
     h('span', { class: 'rug-text' },
       h('span', { class: 'rug-step', dir: 'auto' }, rug.step),
       h('span', { class: 'rug-meta' }, meta)),
-    finished ? h('span', { class: 'pill finished' }, tr('finished_tag')) : todayOpen ? h('span', { class: 'pill' }, tr('todays_row')) : null,
+    finished ? h('span', { class: 'pill finished' }, tr('finished_tag')) : dusty ? h('span', { class: 'pill dusty' }, tr('cobweb_pill')) : todayOpen ? h('span', { class: 'pill' }, tr('todays_row')) : null,
   );
 }
 
@@ -60,10 +66,19 @@ function galleryLink(n: number): HTMLElement | null {
     h('span', { class: 'gallery-count' }, lang() === 'fa' ? faDigits(String(n)) : String(n)));
 }
 
+/** And one more beneath it for the storeroom, once a rug lives there. */
+function storeroomLink(n: number): HTMLElement | null {
+  if (n < 1) return null;
+  return h('a', { class: 'gallery-link storeroom-link', href: '#/storeroom' },
+    h('span', { class: 'gallery-link-text' }, tr('storeroom')),
+    h('span', { class: 'gallery-count storeroom-count' }, lang() === 'fa' ? faDigits(String(n)) : String(n)));
+}
+
 export function renderRugs(root: HTMLElement): void {
   const rugs = orderRugs(state.habits).filter((x) => x.status !== 'finished');
   const finishedCount = state.habits.filter((x) => x.status === 'finished').length;
-  const any = rugs.length + finishedCount > 0;
+  const storeCount = storeroomRugs(state.habits).length;
+  const any = rugs.length + finishedCount + storeCount > 0;
   const rtl = lang() === 'fa';
   const { width } = hallSlots(rugs.length, rtl);
   const canvas = h('canvas', { class: 'hall-canvas', 'aria-hidden': 'true' });
@@ -80,6 +95,7 @@ export function renderRugs(root: HTMLElement): void {
     h('section', { class: 'rugs-panel' },
       rugs.length ? h('div', { class: 'rug-list' }, ...rugs.map(rugItem)) : any ? null : h('p', { class: 'empty' }, tr('empty_rugs')),
       galleryLink(finishedCount),
+      storeroomLink(storeCount),
       h('a', { class: 'btn new-rug', href: '#/new' }, any ? tr('new_rug') : tr('start_first_rug')),
       // Weaving with others: a quiet second door, shown once someone knows what a rug is.
       any ? h('a', { class: 'btn secondary new-group', href: '#/new/group' }, tr('start_group')) : null,

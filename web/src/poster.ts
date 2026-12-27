@@ -11,7 +11,37 @@ export const FIRUZEH = '#1e7a6c';
 export const SAFFRON = '#e2a23a';
 export const PAPER = '#f0e4c9';
 
-type RugLike = Pick<HabitView, 'days' | 'rows' | 'colorway'> & { scene?: number };
+type RugLike = Pick<HabitView, 'days' | 'rows' | 'colorway'> & { scene?: number; status?: HabitView['status'] };
+
+/**
+ * A rug its weaver left: a paper wash that fades the box, and cobwebs strung across the top corners of
+ * `web` (the warp of the rug on a loom; the box itself by default).
+ */
+export function drawCobwebs(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, web = { x, y, w, h }): void {
+  g.save();
+  g.fillStyle = 'rgba(240, 228, 201, 0.55)';
+  g.fillRect(x, y, w, h);
+  const r = Math.min(web.w, web.h) * 0.42;
+  g.strokeStyle = 'rgba(84, 90, 120, 0.55)';
+  g.lineWidth = Math.min(0.8, Math.max(0.4, r / 70));
+  const strand = (cx: number, cy: number, from: number) => {
+    const spokes = 5, angles = Array.from({ length: spokes }, (_, i) => from + (i / (spokes - 1)) * (Math.PI / 2));
+    g.beginPath();
+    for (const a of angles) { g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+    for (const f of [0.35, 0.62, 0.9]) {
+      angles.forEach((a, i) => {
+        const px = cx + Math.cos(a) * r * f, py = cy + Math.sin(a) * r * f;
+        if (!i) { g.moveTo(px, py); return; }
+        const m = (a + angles[i - 1]) / 2; // each thread sags a little towards the corner
+        g.quadraticCurveTo(cx + Math.cos(m) * r * f * 0.86, cy + Math.sin(m) * r * f * 0.86, px, py);
+      });
+    }
+    g.stroke();
+  };
+  strand(web.x, web.y, 0);
+  strand(web.x + web.w, web.y, Math.PI / 2);
+  g.restore();
+}
 
 /** The setting a rug is shown in; anything unknown is shown at night. */
 export function sceneOf(rug: { scene?: number }): Scene {
@@ -423,6 +453,7 @@ export function drawHall(g: CanvasRenderingContext2D, rugs: HabitView[], rtl = f
     const { k, w } = rugLayout(rug.days, 104, 226);
     const ox = centres[i] - w / 2, oy = cord(centres[i]) + 16;
     drawKnotRug(g, rug, ox, oy, k, { fringeTop: rug.status === 'finished' });
+    if (rug.status === 'abandoned') drawCobwebs(g, ox, oy, w, rugLayout(rug.days, 104, 226).h);
     g.fillStyle = SAFFRON;
     g.fillRect(ox + 2, oy - 16, 5, 11); g.fillRect(ox + w - 7, oy - 16, 5, 11);
   });
@@ -442,6 +473,7 @@ export function rugThumb(rug: RugLike, maxW: number, maxH: number, className: st
       for (let x = 0; x < RUG_WIDTH; x += 4) g.fillRect(x * k + k / 2, 0, 0.6, h);
     }
     drawKnotRug(g, rug, 0, 0, k, { warp: false });
+    if (rug.status === 'abandoned') drawCobwebs(g, 0, 0, w, h);
   }
   return c;
 }

@@ -6,8 +6,8 @@ import { api, ApiError } from '../api';
 import { h } from '../dom';
 import { lang, tr } from '../lang';
 import { state } from '../main';
-import { dayTop, drawLoomStage, loomLayout, sharpCanvas, STAGE_H, STAGE_W } from '../poster';
-import { go, journey } from '../router';
+import { dayTop, drawCobwebs, drawLoomStage, loomLayout, sharpCanvas, STAGE_H, STAGE_W } from '../poster';
+import { backPath, go, journey } from '../router';
 import { webApp } from '../telegram';
 import { sound } from '../sound';
 import { animations, milestones } from '../weave';
@@ -61,7 +61,9 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   const canvas = h('canvas', { 'aria-hidden': 'true', class: 'loom-canvas' });
   const g = sharpCanvas(canvas, STAGE_W, STAGE_H);
   const finished = habit.status === 'finished';
+  const dusty = habit.status === 'abandoned';
   if (g && !finished) drawLoomStage(g, habit);
+  if (g && dusty) { const w = loomLayout(habit.days); drawCobwebs(g, 0, 0, STAGE_W, STAGE_H, { x: w.x, y: w.y, w: w.w, h: w.h }); } // left: faded, cobwebs on the warp
   if (g && finished) { g.fillStyle = '#f8ecdc'; g.fillRect(0, 0, STAGE_W, STAGE_H); } // paper, until the painted frame arrives
 
   const firstOpen = finished ? 0 : habit.rows.indexOf('open') + 1;
@@ -171,6 +173,27 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
   if (habit.status === 'finished' && habit.woven >= 1) {
     buttons.push(h('button', { class: 'btn secondary', 'data-action': 'send-rug', onclick: () => void sendRug() }, tr('send_rug')));
   }
+  // A cobwebbed rug: dust it off (once, while it can still become a rug), or weave the habit again from today.
+  if (dusty && habit.dustable) {
+    buttons.push(h('button', { class: 'btn', 'data-action': 'dust', onclick: async () => {
+      busy(true);
+      try {
+        const next = await api.post<HabitView>(`/api/habits/${habit.id}/dust`);
+        state.habits = state.habits.map((x) => (x.id === habit.id ? next : x));
+        renderLoom(root, next);
+      } catch { status.textContent = tr('err_generic'); busy(false); }
+    } }, tr('dust_button')));
+  } else if (dusty) {
+    buttons.push(h('button', { class: 'btn', 'data-action': 'retry', onclick: async () => {
+      busy(true);
+      try {
+        const fresh = await api.post<HabitView>(`/api/habits/${habit.id}/retry`);
+        state.habits = [...state.habits, fresh];
+        go(`rug/${fresh.id}`);
+      } catch { status.textContent = tr('err_generic'); busy(false); }
+    } }, tr('retry_button')));
+  }
+  const dustNote = dusty && habit.dustable ? h('p', { class: 'muted dust-note' }, tr('dust_note')) : null;
   const howWasIt = habit.status === 'finished' ? h('a', { class: 'link-btn how-was-it', href: '#/feedback' }, tr('fb_how_was_it')) : null;
 
   // A finished rug hangs in the gallery. The first time it's seen, the lights come on and people clap; a tap plays it again.
@@ -196,14 +219,15 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
     });
   }
 
-  const dayLine = habit.status === 'finished'
+  const dayLine = dusty ? tr('cobweb_meta', { days: habit.days, woven: habit.woven })
+    : habit.status === 'finished'
     ? tr('finished_meta', { days: habit.days, woven: habit.woven }) + (habit.joinedRow > 1 ? `${lang() === 'fa' ? '، ' : ' · '}${tr('joined_at_row', { row: local(String(habit.joinedRow)) })}` : '')
     : tr('day_of', { day: Math.max(1, Math.min(habit.today, habit.days)), days: habit.days }) + (habit.todayRow ? '' : ` · ${tr('rest_day')}`);
 
   root.append(
     h('header', { class: 'topbar' },
-      h('button', { class: 'icon-btn flip', 'aria-label': finished ? tr('finished_rugs') : tr('my_rugs'), onclick: () => go(finished ? 'gallery' : 'rugs') }, backIcon()),
-      h('span', { class: 'brand' }, habit.status === 'finished' ? tr('finished_tag') : tr('workshop')),
+      h('button', { class: 'icon-btn flip', 'aria-label': finished ? tr('finished_rugs') : tr('my_rugs'), onclick: () => go(backPath({ screen: 'loom', id: habit.id }, [habit])) }, backIcon()),
+      h('span', { class: 'brand' }, finished ? tr('finished_tag') : dusty ? tr('cobweb_tag') : tr('workshop')),
       h('a', { class: 'icon-btn', href: `#/rug/${habit.id}/edit`, 'aria-label': tr('edit') }, pencilIcon()),
     ),
     h('div', { class: 'heading' },
@@ -217,6 +241,7 @@ export function renderLoom(root: HTMLElement, habit: HabitView, autoWeave?: numb
       inviteCard(habit),
       after,
       ...buttons.filter((b) => b.dataset.action !== 'undo-today'),
+      dustNote,
       howWasIt,
       status,
       habit.status === 'weaving'

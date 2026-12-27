@@ -199,3 +199,9 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .feedback p { margin: 0; }
 .feedback-thanks { text-align: center; font-size: 18px; color: var(--firuzeh); padding-block: 24px; }
 .how-was-it { justify-self: center; text-align: center; }
+
+/* Cobwebbed rugs: a quiet grey pill, and the storeroom's shelves instead of the gallery's gilt frames. */
+.pill.dusty { background: rgba(84, 90, 120, 0.14); color: var(--ink-soft); }
+.storeroom-shelf { display: grid; place-items: center; height: 150px; padding: 8px; margin-bottom: 6px; border-bottom: 4px solid #8a6a46; filter: saturate(0.6); }
+.storeroom-item { opacity: 0.92; }
+.dust-note { text-align: center; margin: 0; }

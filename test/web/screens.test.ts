@@ -10,6 +10,9 @@ import { renderSettings } from '../../web/src/screens/settings';
 import { renderEditRug } from '../../web/src/screens/editRug';
 import { renderJoin } from '../../web/src/screens/join';
 import { renderFeedback } from '../../web/src/screens/feedback';
+import { renderStoreroom } from '../../web/src/screens/storeroom';
+import { renderLoom } from '../../web/src/screens/loom';
+import { backPath } from '../../web/src/router';
 import { renderGallery as gallery } from '../../web/src/screens/gallery';
 import { parseRoute } from '../../web/src/router';
 import { HALL_W, hallSlots } from '../../web/src/poster';
@@ -44,6 +47,72 @@ describe('the other screens', () => {
       if (init.method === 'PATCH') { Object.assign(state.user!, body); return Response.json({ ...state.user, ...body }); }
       return Response.json({ user: state.user, habits: state.habits });
     }) as any;
+  });
+
+  describe('cobwebbed rugs', () => {
+    const left = (id: number, over: Partial<HabitView> = {}) => habit(id, { status: 'abandoned', checkable: [], ...over });
+    const answer = (fn: (url: string) => unknown) => {
+      globalThis.fetch = vi.fn(async (url: any, init: any = {}) => {
+        calls.push({ method: init.method ?? 'GET', url: String(url), body: init.body ? JSON.parse(init.body) : null });
+        return Response.json(fn(String(url)), { status: String(url).endsWith('/retry') ? 201 : 200 });
+      }) as any;
+    };
+
+    it('keeps a dustable rug at the bottom of My rugs and the rest in the storeroom', () => {
+      state.habits = [left(1, { dustable: true }), habit(2), left(3), left(4), habit(5, { status: 'finished', finishedAt: 1 })];
+      renderRugs(root);
+      const items = [...root.querySelectorAll<HTMLAnchorElement>('.rug-item')];
+      expect(items.map((a) => a.getAttribute('href'))).toEqual(['#/rug/2', '#/rug/1']);
+      expect(items[1].querySelector('.pill')!.textContent).toBe(MESSAGES.en.cobweb_pill);
+      const link = root.querySelector<HTMLAnchorElement>('a.storeroom-link')!;
+      expect(link.getAttribute('href')).toBe('#/storeroom');
+      expect(link.textContent).toContain(MESSAGES.en.storeroom);
+      expect(link.querySelector('.storeroom-count')!.textContent).toBe('2');
+      state.habits = [habit(2)];
+      renderRugs(root);
+      expect(root.querySelector('a.storeroom-link')).toBeNull();
+    });
+
+    it('lists only rugs that can no longer be dusted in the storeroom, and the gallery only finished ones', () => {
+      state.habits = [left(1, { dustable: true }), left(3, { woven: 2 }), habit(5, { status: 'finished', finishedAt: 1 })];
+      expect(parseRoute('#/storeroom')).toEqual({ screen: 'storeroom' });
+      renderStoreroom(root);
+      expect(root.querySelector('h1')!.textContent).toBe(MESSAGES.en.storeroom_title);
+      const items = [...root.querySelectorAll<HTMLAnchorElement>('.storeroom-item')];
+      expect(items.map((a) => a.getAttribute('href'))).toEqual(['#/rug/3']);
+      expect(items[0].querySelector('.rug-meta')!.textContent).toBe('2 of 21 rows woven');
+      gallery(root);
+      expect([...root.querySelectorAll('.gallery-item')].map((a) => a.getAttribute('href'))).toEqual(['#/rug/5']);
+      expect(backPath({ screen: 'loom', id: 3 }, state.habits)).toBe('storeroom');
+      expect(backPath({ screen: 'loom', id: 1 }, state.habits)).toBe('rugs');
+    });
+
+    it('dusts a rug off from its loom, back to weaving', async () => {
+      state.habits = [left(7, { dustable: true })];
+      answer(() => habit(7));
+      renderLoom(root, state.habits[0]);
+      expect(root.querySelector('[data-action="weave-today"]')).toBeNull();
+      expect(root.querySelector('.brand')!.textContent).toBe(MESSAGES.en.cobweb_tag);
+      root.querySelector<HTMLButtonElement>('[data-action="dust"]')!.click();
+      await flush(); await flush();
+      expect(calls.find((c) => c.method === 'POST')!.url).toBe('/api/habits/7/dust');
+      expect(state.habits[0].status).toBe('weaving');
+      expect(root.querySelector('[data-action="dust"]')).toBeNull();
+      expect(root.querySelector('[data-action="weave-today"]')).not.toBeNull();
+    });
+
+    it('weaves a storeroom rug again as a new rug', async () => {
+      state.habits = [left(7)];
+      answer(() => habit(8));
+      renderLoom(root, state.habits[0]);
+      expect(root.querySelector('[data-action="dust"]')).toBeNull();
+      expect(root.querySelector('[data-action="send-rug"]')).toBeNull();
+      root.querySelector<HTMLButtonElement>('[data-action="retry"]')!.click();
+      await flush(); await flush();
+      expect(calls.find((c) => c.method === 'POST')!.url).toBe('/api/habits/7/retry');
+      expect(state.habits.map((x) => x.id)).toEqual([7, 8]);
+      expect(location.hash).toBe('#/rug/8');
+    });
   });
 
   describe('a message to the maker', () => {

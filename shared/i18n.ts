@@ -150,6 +150,14 @@ const en = {
   fb_too_long: "✗ Not sent: too long for one message. Try a shorter answer.",
   cobweb_dustable: "Your loom has gathered cobwebs 🕸️ Dust it off whenever you are ready, and the rug goes on.",
   cobweb_final: "This rug has gathered cobwebs 🕸️ It is in your storeroom now. Whenever you like, weave it again from the start.",
+  cobweb_tag: "Cobwebbed",
+  cobweb_pill: "Cobwebs",
+  cobweb_meta: "{woven} of {days} rows woven",
+  dust_button: "Dust it off 🪶",
+  dust_note: "Once only. The missed rows stay; the rug goes on.",
+  retry_button: "Weave it again",
+  storeroom: "Storeroom",
+  storeroom_title: "Storeroom",
 };
 
 const fa: Record<keyof typeof en, string> = {
@@ -300,6 +308,14 @@ const fa: Record<keyof typeof en, string> = {
   fb_too_long: "✗ نرسید: برای یه پیام خیلی طولانیه. کوتاه‌ترش کن.",
   cobweb_dustable: "دار قالیت تار عنکبوت بست 🕸️ هر وقت آماده بودی، بتکونش و ادامه بده.",
   cobweb_final: "این قالی تار عنکبوت بست 🕸️ رفت توی انباری. هر وقت خواستی، از اول دوباره ببافش.",
+  cobweb_tag: "تاربسته",
+  cobweb_pill: "تار عنکبوت",
+  cobweb_meta: "{woven} رج از {days}",
+  dust_button: "بتکونش 🪶",
+  dust_note: "فقط یه بار. رج‌های جاافتاده می‌مونن، قالی ادامه پیدا می‌کنه.",
+  retry_button: "دوباره ببافش",
+  storeroom: "انباری",
+  storeroom_title: "انباری",
 };
 
 export type MessageKey = keyof typeof en;

@@ -1,5 +1,5 @@
 // Which screen to show, read from the part of the address after "#".
-export type Route = { screen: 'rugs' } | { screen: 'loom'; id: number; weave?: number } | { screen: 'new'; group?: true } | { screen: 'join'; code: string } | { screen: 'settings' } | { screen: 'feedback' } | { screen: 'dashboard' } | { screen: 'gallery' } | { screen: 'edit'; id: number };
+export type Route = { screen: 'rugs' } | { screen: 'loom'; id: number; weave?: number } | { screen: 'new'; group?: true } | { screen: 'join'; code: string } | { screen: 'settings' } | { screen: 'feedback' } | { screen: 'storeroom' } | { screen: 'dashboard' } | { screen: 'gallery' } | { screen: 'edit'; id: number };
 
 export function parseRoute(hash: string): Route {
   // Telegram appends its launch data after the route ("#/rug/7?tgWebAppData=…"): the route is what comes before it.
@@ -19,14 +19,17 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'feedback') return { screen: 'feedback' };
   if (parts[0] === 'dashboard') return { screen: 'dashboard' };
   if (parts[0] === 'gallery') return { screen: 'gallery' };
+  if (parts[0] === 'storeroom') return { screen: 'storeroom' };
   return { screen: 'rugs' };
 }
 
 export const go = (path: string) => { location.hash = `#/${path}`; };
 
-/** Where Back leads: a finished rug back to the gallery it hangs in, everything else to "My rugs". */
-export function backPath(route: Route, habits: { id: number; status: string }[]): string {
-  if (route.screen === 'loom' && habits.find((x) => x.id === route.id)?.status === 'finished') return 'gallery';
+/** Where Back leads: a finished rug back to the gallery, a rug past dusting to the storeroom, everything else to "My rugs". */
+export function backPath(route: Route, habits: { id: number; status: string; dustable?: boolean }[]): string {
+  const rug = route.screen === 'loom' ? habits.find((x) => x.id === route.id) : undefined;
+  if (rug?.status === 'finished') return 'gallery';
+  if (rug?.status === 'abandoned' && !rug.dustable) return 'storeroom';
   return 'rugs';
 }
 
