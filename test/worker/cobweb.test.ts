@@ -38,12 +38,13 @@ describe('a cobwebbed rug', () => {
     expect(v.checkable).toEqual([]);
     expect(v.rows[5]).toBe('gap');
     expect(v.dustable).toBe(true);
+    expect(v.dustLeft).toBe(3); // at 10:00 yesterday's row is still open: 2 woven + 2 open + 15 to come = 19, and 17 are needed
     expect((await db.getHabit(env.DB, id))!.next_reminder_at).toBeNull();
 
     expect(await db.dustHabit(env.DB, id, 6, now)).toBe(true);
     expect((await view(id, now)).status).toBe('weaving');
     await db.abandonHabit(env.DB, id, now);
-    expect((await view(id, now)).dustable).toBe(false); // already dusted once
+    expect((await view(id, now))).toMatchObject({ dustable: false, dustLeft: 0 }); // already dusted once
     expect(await db.dustHabit(env.DB, id, 6, now)).toBe(false);
   });
 
@@ -90,7 +91,7 @@ import { afterEach } from 'vitest';
 import { handleApi } from '../../worker/api';
 import { runCron } from '../../worker/cron';
 import { telegramTestHooks } from '../../worker/telegram';
-import { MESSAGES } from '../../shared/i18n';
+import { MESSAGES, t } from '../../shared/i18n';
 import { signInitData, TOKEN } from './helpers';
 
 type Call = { method: string; payload: any };
@@ -131,7 +132,7 @@ describe('settling rugs', () => {
     expect(await status(id)).toBe('abandoned');
     const [msg, ...rest] = sends(2);
     expect(rest).toHaveLength(0);
-    expect(textOf(msg)).toBe(MESSAGES.en.cobweb_dustable);
+    expect(textOf(msg)).toBe(t('en', 'cobweb_dustable', { name: 'Read', n: 2 }));
     expect(msg.payload.reply_markup.inline_keyboard[0][0].web_app.url).toContain(`rug/${id}`);
     expect(sends(1)).toHaveLength(0);
   });
@@ -163,11 +164,18 @@ describe('settling rugs', () => {
     expect(textOf(sends(1)[0])).toContain('A rug was just finished');
   });
 
+  it('says "soon" when the rug can lose only one more row before it goes to the storeroom', async () => {
+    const id = await rug([1, 3, 4, 5, 6, 7, 8, 9, 10], { next_reminder_at: 1, finish_at: day(23) } as any);
+    await runCron(env as any, day(14, 21)); // rows 11–13 missed: 9 woven + today + 7 to come = 17, just enough
+    expect(sends(2).map(textOf)).toEqual([t('en', 'cobweb_dustable_soon', { name: 'Read' })]);
+  });
+
   it('cobwebs a rug whose days ran out under 80%: no picture, no 🎉', async () => {
     const id = await rug([1, 2], { finish_at: 1 } as any);
     await runCron(env as any, day(23, 12));
     expect(await status(id)).toBe('abandoned');
-    expect(sends(2).map((c) => [c.method, textOf(c)])).toEqual([['sendMessage', MESSAGES.en.cobweb_final]]);
+    expect(sends(2).map((c) => [c.method, textOf(c)])).toEqual([['sendMessage', t('en', 'cobweb_final', { name: 'Read' })]]);
+    expect(sends(2)[0].payload.reply_markup.inline_keyboard[0][0].web_app.url).toContain(`rug/${id}`); // its loom, where it can be woven again or deleted
     expect(sends(1).map(textOf)).toEqual([]);
   });
 
@@ -176,7 +184,7 @@ describe('settling rugs', () => {
     const id = await rug(odd, { finish_at: day(23) } as any);
     const r = await api(2, 'POST', `/api/habits/${id}/checkins`, day(21, 20), { day: 21 });
     expect(r.body.habit.status).toBe('abandoned');
-    expect(sends(2).some((c) => textOf(c) === MESSAGES.en.cobweb_final)).toBe(true);
+    expect(sends(2).some((c) => textOf(c) === t('en', 'cobweb_final', { name: 'Read' }))).toBe(true);
     expect(sends(1)).toHaveLength(0);
   });
 

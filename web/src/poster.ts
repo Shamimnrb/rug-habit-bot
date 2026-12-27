@@ -13,33 +13,62 @@ export const PAPER = '#f0e4c9';
 
 type RugLike = Pick<HabitView, 'days' | 'rows' | 'colorway'> & { scene?: number; status?: HabitView['status'] };
 
+type Box = { x: number; y: number; w: number; h: number };
+
 /**
- * A rug its weaver left: a paper wash that fades the box, and cobwebs strung across the top corners of
- * `web` (the warp of the rug on a loom; the box itself by default).
+ * Age a rug in place: its knots lose colour and turn towards old paper. Only the given box is touched, and
+ * transparent pixels stay transparent. Works on the canvas's own pixels, so the box is mapped through the transform.
  */
-export function drawCobwebs(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, web = { x, y, w, h }): void {
+function ageRug(g: CanvasRenderingContext2D, b: Box): void {
+  if (!g.getTransform || !g.getImageData) return;
+  const m = g.getTransform();
+  const x = Math.max(0, Math.floor(b.x * m.a + m.e)), y = Math.max(0, Math.floor(b.y * m.d + m.f));
+  const w = Math.min(g.canvas.width - x, Math.ceil(b.w * m.a)), h = Math.min(g.canvas.height - y, Math.ceil(b.h * m.d));
+  if (w <= 0 || h <= 0) return;
+  const img = g.getImageData(x, y, w, h), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+    // Half the colour goes, what is left warms like sepia, then a little old paper shows through.
+    const r = (d[i] + l) / 2 * 1.04 + 10, gr = (d[i + 1] + l) / 2 * 0.98 + 5, bl = (d[i + 2] + l) / 2 * 0.86;
+    d[i] = r + (240 - r) * 0.38; d[i + 1] = gr + (228 - gr) * 0.38; d[i + 2] = bl + (201 - bl) * 0.38;
+  }
+  g.putImageData(img, x, y);
+}
+
+/**
+ * A rug its weaver left: the rug in `rug` is aged, and cobwebs hang from the top corners of `web` (the loom's
+ * frame on the big stage; the rug itself by default). One web is larger, in the corner where reading starts, so
+ * the pair never mirrors; small pictures get only that one, faint, so the cobweb never takes the rug over.
+ */
+export function drawCobwebs(g: CanvasRenderingContext2D, rug: Box, o: { web?: Box; rtl?: boolean } = {}): void {
+  const web = o.web ?? rug;
+  const rtl = o.rtl ?? (typeof document !== 'undefined' && document.documentElement.dir === 'rtl');
+  ageRug(g, rug);
+  const small = web.w < 120;
+  const r = Math.min(web.w, web.h) * (small ? 0.35 : 0.42);
   g.save();
-  g.fillStyle = 'rgba(240, 228, 201, 0.55)';
-  g.fillRect(x, y, w, h);
-  const r = Math.min(web.w, web.h) * 0.42;
-  g.strokeStyle = 'rgba(84, 90, 120, 0.55)';
-  g.lineWidth = Math.min(0.8, Math.max(0.4, r / 70));
-  const strand = (cx: number, cy: number, from: number) => {
-    const spokes = 5, angles = Array.from({ length: spokes }, (_, i) => from + (i / (spokes - 1)) * (Math.PI / 2));
+  g.strokeStyle = small ? 'rgba(138, 118, 92, 0.4)' : 'rgba(138, 118, 92, 0.6)';
+  g.lineWidth = small ? 0.5 : r > 60 ? 1.2 : 0.8;
+  g.lineCap = 'round';
+  const strand = (cx: number, cy: number, from: number, size: number, spokes: number) => {
+    // Spokes stop short of the frame's edges, so no thread runs straight along a beam or a post.
+    const angles = Array.from({ length: spokes }, (_, i) => from + 0.12 + (i / (spokes - 1)) * (Math.PI / 2 - 0.24));
     g.beginPath();
-    for (const a of angles) { g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
-    for (const f of [0.35, 0.62, 0.9]) {
+    for (const a of angles) { g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * size, cy + Math.sin(a) * size); }
+    for (const f of spokes > 4 ? [0.3, 0.55, 0.8, 0.97] : [0.4, 0.75]) {
       angles.forEach((a, i) => {
-        const px = cx + Math.cos(a) * r * f, py = cy + Math.sin(a) * r * f;
+        const px = cx + Math.cos(a) * size * f, py = cy + Math.sin(a) * size * f;
         if (!i) { g.moveTo(px, py); return; }
-        const m = (a + angles[i - 1]) / 2; // each thread sags a little towards the corner
-        g.quadraticCurveTo(cx + Math.cos(m) * r * f * 0.86, cy + Math.sin(m) * r * f * 0.86, px, py);
+        const mid = (a + angles[i - 1]) / 2; // each thread sags a little towards the corner
+        g.quadraticCurveTo(cx + Math.cos(mid) * size * f * 0.86, cy + Math.sin(mid) * size * f * 0.86, px, py);
       });
     }
     g.stroke();
   };
-  strand(web.x, web.y, 0);
-  strand(web.x + web.w, web.y, Math.PI / 2);
+  const left = (size: number, spokes: number) => strand(web.x, web.y, 0, size, spokes);
+  const right = (size: number, spokes: number) => strand(web.x + web.w, web.y, Math.PI / 2, size, spokes);
+  if (rtl) { right(r, 5); if (!small) left(r * 0.6, 4); } else { left(r, 5); if (!small) right(r * 0.6, 4); }
   g.restore();
 }
 
@@ -351,6 +380,12 @@ const RUG_BOX = { w: 232, h: 250, bottom: 372 };
 export interface LoomLayout { k: number; x: number; y: number; w: number; h: number; rowH: number }
 
 /** Where the rug sits on the loom stage. */
+/** The inside of the loom's frame: between the posts, from under the top beam to the bottom beam. */
+export function loomFrame(l: LoomLayout): Box {
+  const beamTop = l.y - 26, beamBottom = l.y + l.h + 10;
+  return { x: l.x - 12, y: beamTop + 5, w: l.w + 24, h: beamBottom - beamTop - 5 };
+}
+
 export function loomLayout(days: number): LoomLayout {
   const { k, w, h } = rugLayout(days, RUG_BOX.w, RUG_BOX.h);
   return { k, w, h, x: ARCH.cx - w / 2, y: RUG_BOX.bottom - h, rowH: rugGeometry(days).rowH };
@@ -453,7 +488,7 @@ export function drawHall(g: CanvasRenderingContext2D, rugs: HabitView[], rtl = f
     const { k, w } = rugLayout(rug.days, 104, 226);
     const ox = centres[i] - w / 2, oy = cord(centres[i]) + 16;
     drawKnotRug(g, rug, ox, oy, k, { fringeTop: rug.status === 'finished' });
-    if (rug.status === 'abandoned') drawCobwebs(g, ox, oy, w, rugLayout(rug.days, 104, 226).h);
+    if (rug.status === 'abandoned') drawCobwebs(g, { x: ox, y: oy, w, h: rugLayout(rug.days, 104, 226).h }, { rtl });
     g.fillStyle = SAFFRON;
     g.fillRect(ox + 2, oy - 16, 5, 11); g.fillRect(ox + w - 7, oy - 16, 5, 11);
   });
@@ -473,7 +508,7 @@ export function rugThumb(rug: RugLike, maxW: number, maxH: number, className: st
       for (let x = 0; x < RUG_WIDTH; x += 4) g.fillRect(x * k + k / 2, 0, 0.6, h);
     }
     drawKnotRug(g, rug, 0, 0, k, { warp: false });
-    if (rug.status === 'abandoned') drawCobwebs(g, 0, 0, w, h);
+    if (rug.status === 'abandoned') drawCobwebs(g, { x: 0, y: 0, w, h });
   }
   return c;
 }

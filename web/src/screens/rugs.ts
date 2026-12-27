@@ -70,7 +70,7 @@ function galleryLink(n: number): HTMLElement | null {
 function storeroomLink(n: number): HTMLElement | null {
   if (n < 1) return null;
   return h('a', { class: 'gallery-link storeroom-link', href: '#/storeroom' },
-    h('span', { class: 'gallery-link-text' }, tr('storeroom')),
+    h('span', { class: 'storeroom-text' }, h('span', { class: 'gallery-link-text' }, tr('storeroom')), h('span', { class: 'storeroom-sub' }, tr('storeroom_sub'))),
     h('span', { class: 'gallery-count storeroom-count' }, lang() === 'fa' ? faDigits(String(n)) : String(n)));
 }
 

@@ -174,6 +174,8 @@ export const needed80 = (rows: readonly RowStatus[]) => Math.ceil(0.8 * ownRows(
 const count = (rows: readonly RowStatus[], ...s: RowStatus[]) => rows.filter((r) => s.includes(r)).length;
 export const secured80 = (rows: readonly RowStatus[]) => count(rows, 'done') >= needed80(rows);
 export const canReach80 = (rows: readonly RowStatus[]) => count(rows, 'done', 'open', 'future') >= needed80(rows);
+/** How many more rows can go by unwoven before the rug can no longer reach 80% (counting the one in hand; 0 = it can't now). */
+export const rowsToReach80 = (rows: readonly RowStatus[]) => Math.max(0, count(rows, 'done', 'open', 'future') - needed80(rows) + 1);
 
 /** Left: a run of misses long enough, on a rug that hasn't already secured its 80%. */
 export const shouldCobweb = (rows: readonly RowStatus[], fromRow = 1) => !secured80(rows) && currentMissRun(rows, fromRow) >= missRunLimit(rows);

@@ -1,5 +1,5 @@
 // Turns a database row into what the screens and the bot need: the rug's rows and counts, worked out for "now".
-import { canReach80, checkableDays, currentEvery, firstOwnRow, currentWeekdays, parseSchedule, rowPlace, rowStatuses, summary } from '../shared/rules';
+import { canReach80, rowsToReach80, checkableDays, currentEvery, firstOwnRow, currentWeekdays, parseSchedule, rowPlace, rowStatuses, summary } from '../shared/rules';
 import type { HabitView, UserView } from '../shared/views';
 import type { HabitRow, User } from './db';
 
@@ -25,6 +25,7 @@ export function toHabitView(row: HabitRow, checkins: Set<number>, tz: string, no
     checkable: row.status === 'weaving' ? checkableDays(core, tz, now) : [],
     ...summary(shown),
     dustable,
+    dustLeft: dustable ? rowsToReach80(rows) : 0,
     finishedAt: row.finished_at,
     scene: row.scene ?? 0,
     joinedRow: firstOwnRow(rows),

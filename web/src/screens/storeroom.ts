@@ -29,6 +29,7 @@ export function renderStoreroom(root: HTMLElement): void {
       h('button', { class: 'icon-btn flip', 'data-action': 'back', 'aria-label': tr('my_rugs'), onclick: () => go('rugs') }, backIcon()),
       h('h1', { class: 'gallery-title' }, tr('storeroom_title')),
       h('span', { class: 'icon-btn', 'aria-hidden': 'true' })),
+    h('p', { class: 'storeroom-intro' }, tr('storeroom_intro')),
     h('section', { class: 'gallery-grid storeroom-grid' }, ...rugs.map(item)),
   );
 }

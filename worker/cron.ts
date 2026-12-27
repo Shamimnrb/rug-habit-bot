@@ -71,8 +71,12 @@ export async function tellCobwebbed(env: Env, habitId: number, now: number): Pro
   await forUser(env, user.id, now, 'cobweb', async () => {
     const keyboard = view.dustable
       ? new InlineKeyboard().webApp(t(user.lang, 'open_rug'), appLink(env, `rug/${habitId}`))
-      : new InlineKeyboard().webApp(t(user.lang, 'new_rug'), appLink(env, 'new'));
-    await getApi(env).sendMessage(user.id, t(user.lang, view.dustable ? 'cobweb_dustable' : 'cobweb_final'), { reply_markup: keyboard });
+      : new InlineKeyboard().webApp(t(user.lang, 'open_rug'), appLink(env, `rug/${habitId}`)); // its loom: weave it again from the start, or delete it
+    const name = view.step;
+    const text = !view.dustable ? t(user.lang, 'cobweb_final', { name })
+      : (view.dustLeft ?? 0) <= 1 ? t(user.lang, 'cobweb_dustable_soon', { name })
+      : t(user.lang, 'cobweb_dustable', { name, n: view.dustLeft! });
+    await getApi(env).sendMessage(user.id, text, { reply_markup: keyboard });
   });
 }
 

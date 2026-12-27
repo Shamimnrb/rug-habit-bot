@@ -200,8 +200,19 @@ html[dir="rtl"] .rugs-head { padding: 18px 24px 0 12px; }
 .feedback-thanks { text-align: center; font-size: 18px; color: var(--firuzeh); padding-block: 24px; }
 .how-was-it { justify-self: center; text-align: center; }
 
-/* Cobwebbed rugs: a quiet grey pill, and the storeroom's shelves instead of the gallery's gilt frames. */
-.pill.dusty { background: rgba(84, 90, 120, 0.14); color: var(--ink-soft); }
-.storeroom-shelf { display: grid; place-items: center; height: 150px; padding: 8px; margin-bottom: 6px; border-bottom: 4px solid #8a6a46; filter: saturate(0.6); }
-.storeroom-item { opacity: 0.92; }
+/* Cobwebbed rugs: everything about them is quieter. Warm dust, not alarm red; a plank in a dim storeroom
+   instead of the gallery's gilt frames. */
+.pill.dusty { background: #e9dfcc; color: #7a6a55; }
+.brand.dusty { color: #8a6a46; }
+.stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stats.faded .stat-num { color: var(--ink-soft); opacity: 0.7; }
+.cobweb-why { margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
 .dust-note { text-align: center; margin: 0; }
+.delete-rug { justify-self: center; align-self: center; }
+.storeroom-text { display: flex; flex-direction: column; gap: 2px; }
+.storeroom-sub { font-size: 13px; color: var(--ink-soft); font-weight: normal; }
+#app[data-screen="storeroom"] { background: rgba(150, 120, 90, 0.18); min-height: 100vh; }
+.storeroom-intro { margin: 0; padding: 4px 20px 0; font-size: 15px; line-height: 1.55; color: var(--ink-soft); }
+.storeroom-item { background: none; border: 0; box-shadow: none; padding-top: 6px; }
+.storeroom-shelf { display: grid; place-items: end center; height: 150px; padding: 8px 8px 0; margin-bottom: 8px; width: 100%;
+  border-bottom: 8px solid #9a7650; box-shadow: 0 2px 0 #6e5234; border-radius: 0 0 2px 2px; }

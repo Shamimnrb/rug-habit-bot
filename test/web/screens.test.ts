@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HabitView } from '../../shared/views';
 import { applyLang } from '../../web/src/lang';
-import { MESSAGES } from '../../shared/i18n';
+import { MESSAGES, t } from '../../shared/i18n';
 import { state } from '../../web/src/main';
 import { renderRugs } from '../../web/src/screens/rugs';
 import { renderGallery } from '../../web/src/screens/gallery';
@@ -68,6 +68,7 @@ describe('the other screens', () => {
       expect(link.getAttribute('href')).toBe('#/storeroom');
       expect(link.textContent).toContain(MESSAGES.en.storeroom);
       expect(link.querySelector('.storeroom-count')!.textContent).toBe('2');
+      expect(link.querySelector('.storeroom-sub')!.textContent).toBe(MESSAGES.en.storeroom_sub);
       state.habits = [habit(2)];
       renderRugs(root);
       expect(root.querySelector('a.storeroom-link')).toBeNull();
@@ -78,6 +79,7 @@ describe('the other screens', () => {
       expect(parseRoute('#/storeroom')).toEqual({ screen: 'storeroom' });
       renderStoreroom(root);
       expect(root.querySelector('h1')!.textContent).toBe(MESSAGES.en.storeroom_title);
+      expect(root.querySelector('.storeroom-intro')!.textContent).toBe(MESSAGES.en.storeroom_intro);
       const items = [...root.querySelectorAll<HTMLAnchorElement>('.storeroom-item')];
       expect(items.map((a) => a.getAttribute('href'))).toEqual(['#/rug/3']);
       expect(items[0].querySelector('.rug-meta')!.textContent).toBe('2 of 21 rows woven');
@@ -88,17 +90,23 @@ describe('the other screens', () => {
     });
 
     it('dusts a rug off from its loom, back to weaving', async () => {
-      state.habits = [left(7, { dustable: true })];
+      const rows = habit(7).rows.map((r, i) => (i < 2 ? 'done' : i < 6 ? 'gap' : r)) as HabitView['rows'];
+      state.habits = [left(7, { dustable: true, dustLeft: 2, rows, woven: 2, gaps: 4 })];
       answer(() => habit(7));
       renderLoom(root, state.habits[0]);
       expect(root.querySelector('[data-action="weave-today"]')).toBeNull();
       expect(root.querySelector('.brand')!.textContent).toBe(MESSAGES.en.cobweb_tag);
+      expect(root.querySelector('.cobweb-why')!.textContent).toBe(t('en', 'cobweb_why_run', { k: 4 }));
+      expect(root.querySelector('.dust-note')!.textContent).toBe(t('en', 'dust_note', { n: 3 }));
+      expect(root.querySelector('a[href="#/rug/7/edit"]')).not.toBeNull();
+      expect(root.querySelector('[data-action="delete-rug"]')).not.toBeNull();
       root.querySelector<HTMLButtonElement>('[data-action="dust"]')!.click();
       await flush(); await flush();
       expect(calls.find((c) => c.method === 'POST')!.url).toBe('/api/habits/7/dust');
       expect(state.habits[0].status).toBe('weaving');
       expect(root.querySelector('[data-action="dust"]')).toBeNull();
       expect(root.querySelector('[data-action="weave-today"]')).not.toBeNull();
+      expect(root.querySelector('.dusted-msg')!.textContent).toBe(MESSAGES.en.dusted_msg);
     });
 
     it('weaves a storeroom rug again as a new rug', async () => {
@@ -107,11 +115,29 @@ describe('the other screens', () => {
       renderLoom(root, state.habits[0]);
       expect(root.querySelector('[data-action="dust"]')).toBeNull();
       expect(root.querySelector('[data-action="send-rug"]')).toBeNull();
+      expect(root.querySelector('a[href="#/rug/7/edit"]')).toBeNull(); // nothing to edit on a rug in the storeroom
+      expect(root.querySelectorAll('.stat')).toHaveLength(2); // woven and missed: nothing is still to go
+      expect(root.querySelector('.cobweb-why')!.textContent).toBe(MESSAGES.en.cobweb_why_store);
+      expect(root.querySelector('[data-action="retry"]')!.textContent).toBe(MESSAGES.en.retry_button);
+      expect(root.querySelector('.retry-note')!.textContent).toBe(MESSAGES.en.retry_note);
       root.querySelector<HTMLButtonElement>('[data-action="retry"]')!.click();
       await flush(); await flush();
       expect(calls.find((c) => c.method === 'POST')!.url).toBe('/api/habits/7/retry');
       expect(state.habits.map((x) => x.id)).toEqual([7, 8]);
       expect(location.hash).toBe('#/rug/8');
+    });
+
+    it('deletes a cobwebbed rug from its loom, after asking', async () => {
+      state.habits = [left(7), left(9)];
+      (globalThis as any).Telegram.WebApp.showConfirm = vi.fn((_m: string, cb: (ok: boolean) => void) => cb(true));
+      answer(() => null);
+      renderLoom(root, state.habits[0]);
+      root.querySelector<HTMLButtonElement>('[data-action="delete-rug"]')!.click();
+      await flush(); await flush(); await flush();
+      expect((globalThis as any).Telegram.WebApp.showConfirm).toHaveBeenCalledWith(MESSAGES.en.delete_confirm, expect.any(Function));
+      expect(calls.find((c) => c.method === 'DELETE')!.url).toBe('/api/habits/7');
+      expect(state.habits.map((x) => x.id)).toEqual([9]);
+      expect(location.hash).toBe('#/storeroom');
     });
   });
 
