@@ -11,7 +11,7 @@ import { minutesToHHMM, toHabitView } from './views';
 
 /** The headline numbers and signals the app shows. The details are in the data files (adminDetails). */
 export interface AdminStats {
-  totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number; blocked: number };
+  totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; cobwebbed: number; rows: number; rowsToday: number; rows7: number; invited: number; blocked: number };
   /** People counts: made at least one rug / never did / wove in the last 3 days / have a rug on the loom but no row in 3 days / opened the app today /
    *  brought in someone who joined / ever pressed Invite. */
   signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number; wove1: number; rows3: number; finishedRug: number };
@@ -89,6 +89,7 @@ export async function adminStats(env: Env, tz: string, now: number): Promise<Adm
     totals: {
       users: users.length, newToday: todayStats.newUsers, activeToday: todayStats.active.size, active7: active7.size,
       weaving: habits.filter((h) => h.status === 'weaving').length, finished: habits.filter((h) => h.status === 'finished').length,
+      cobwebbed: habits.filter((h) => h.status === 'abandoned').length,
       rows: rows.length, rowsToday: todayStats.rows, rows7, invited: everyone.filter((u) => u.invited_by != null).length, blocked: everyone.length - users.length,
     },
     categories: tally(habits.map((h) => h.kind), 'category'),
