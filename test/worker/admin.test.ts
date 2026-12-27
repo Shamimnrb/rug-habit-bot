@@ -52,7 +52,7 @@ describe('the owner dashboard', () => {
 
   it('counts people, rugs and rows, with days in the owner\'s time zone', async () => {
     const s = await (await get('/api/admin', 1)).json<any>();
-    expect(s.totals).toEqual({ users: 3, newToday: 1, activeToday: 2, active7: 2, weaving: 2, finished: 1, rows: 4, rowsToday: 2, rows7: 3, invited: 2, blocked: 0 });
+    expect(s.totals).toEqual({ users: 3, newToday: 1, activeToday: 2, active7: 2, weaving: 2, finished: 1, cobwebbed: 0, rows: 4, rowsToday: 2, rows7: 3, invited: 2, blocked: 0 });
     expect(s.days).toHaveLength(14);
     // New rugs count every rug started that day, even one deleted later; the owner's own are left out.
     expect(s.days[13]).toEqual({ date: '2026-12-10', newUsers: 1, newRugs: 1, rows: 2, active: 2 });
@@ -219,5 +219,11 @@ describe('the data files', () => {
     const { rugs } = await adminDetails(env as any, TZ, NOW);
     expect(rugs.find((r) => r.person === 2)!.group).toBe(9);
     expect(rugs.find((r) => r.person === 1)!.group).toBe('');
+  });
+
+  it('counts cobwebbed rugs apart from those on the loom and finished', async () => {
+    await env.DB.prepare("UPDATE habits SET status = 'abandoned' WHERE user_id = 2").run();
+    const s = await (await get('/api/admin', 1)).json<any>();
+    expect(s.totals).toMatchObject({ weaving: 1, finished: 1, cobwebbed: 1 });
   });
 });

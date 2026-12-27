@@ -154,3 +154,28 @@ export function firstOwnRow(rows: readonly string[]): number {
   const i = rows.findIndex((r) => r !== 'kilim');
   return i < 0 ? 1 : i + 1;
 }
+
+// ---- Cobwebs: when a rug has been left, and whether it can still become a rug. ----------------------------
+
+/** How many missed rows in a row mean the rug was left: one per 7 of the weaver's own rows, at least 3. */
+export const missRunLimit = (rows: readonly RowStatus[]) => Math.max(3, Math.round(ownRows(rows) / 7));
+
+/** The misses since the last woven row (rows still open or to come are skipped; kilim and `fromRow` end the run). */
+export function currentMissRun(rows: readonly RowStatus[], fromRow = 1): number {
+  let i = rows.length - 1;
+  while (i >= 0 && (rows[i] === 'future' || rows[i] === 'open')) i--;
+  let run = 0;
+  for (; i >= fromRow - 1 && rows[i] === 'gap'; i--) run++;
+  return run;
+}
+
+/** Rows a rug needs woven to count as a real rug: 80% of the weaver's own. */
+export const needed80 = (rows: readonly RowStatus[]) => Math.ceil(0.8 * ownRows(rows));
+const count = (rows: readonly RowStatus[], ...s: RowStatus[]) => rows.filter((r) => s.includes(r)).length;
+export const secured80 = (rows: readonly RowStatus[]) => count(rows, 'done') >= needed80(rows);
+export const canReach80 = (rows: readonly RowStatus[]) => count(rows, 'done', 'open', 'future') >= needed80(rows);
+/** How many more rows can go by unwoven before the rug can no longer reach 80% (counting the one in hand; 0 = it can't now). */
+export const rowsToReach80 = (rows: readonly RowStatus[]) => Math.max(0, count(rows, 'done', 'open', 'future') - needed80(rows) + 1);
+
+/** Left: a run of misses long enough, on a rug that hasn't already secured its 80%. */
+export const shouldCobweb = (rows: readonly RowStatus[], fromRow = 1) => !secured80(rows) && currentMissRun(rows, fromRow) >= missRunLimit(rows);

@@ -4,8 +4,12 @@ import type { Colorway, Kind, Lang } from './types';
 
 export interface HabitView {
   id: number; step: string; days: number; startDate: string; reminder: string; colorway: Colorway; kind: Kind;
-  status: 'weaving' | 'finished'; today: number; rows: RowStatus[]; checkable: number[];
+  status: 'weaving' | 'finished' | 'abandoned'; today: number; rows: RowStatus[]; checkable: number[];
   woven: number; gaps: number; toGo: number; finishedAt: number | null;
+  /** A cobwebbed rug that can still be dusted off: once, with days left, while 80% is still within reach. */
+  dustable: boolean;
+  /** While dustable: how many more weaving days can pass before it can't be (1 = only the next). */
+  dustLeft?: number;
   /** Which setting the rug is shown in (see SCENES). */
   scene: number;
   /** Weekdays it's woven on now, as bits (Sunday 0 … Saturday 6); 127 = every day. */

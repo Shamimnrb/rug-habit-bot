@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkableDays, DAILY, parseSchedule, isHalfwayRow, finishAt, isFinished, rowDates, rowPlace, rowStatuses, summary, ownRows, firstOwnRow, type HabitCore } from '../../shared/rules';
+import { checkableDays, DAILY, parseSchedule, isHalfwayRow, finishAt, isFinished, rowDates, rowPlace, rowStatuses, summary, ownRows, firstOwnRow, missRunLimit, currentMissRun, needed80, secured80, canReach80, shouldCobweb, type HabitCore, type RowStatus } from '../../shared/rules';
 import { zonedTimeToUtc } from '../../shared/time';
 
 const TZ = 'Asia/Tehran';
@@ -151,5 +151,32 @@ describe('kilim', () => {
     expect(ownRows(['kilim', 'kilim', 'done'])).toBe(1);
     expect(firstOwnRow(['kilim', 'kilim', 'done'])).toBe(3);
     expect(firstOwnRow(['done'])).toBe(1);
+  });
+});
+
+describe('cobwebs', () => {
+  const r = (spec: Record<string, number>[]): RowStatus[] => spec.flatMap((o) => Object.entries(o).flatMap(([k, n]) => Array(n).fill(k)));
+  it('allows a run of one miss per 7 own rows, at least 3', () => {
+    expect([7, 21, 30, 66].map((n) => missRunLimit(Array(n).fill('future')))).toEqual([3, 3, 4, 9]);
+    expect(missRunLimit(r([{ kilim: 9 }, { future: 12 }]))).toBe(3);
+  });
+  it('counts only the current run of misses', () => {
+    expect(currentMissRun(['done', 'gap', 'gap', 'gap', 'open', 'future'])).toBe(3);
+    expect(currentMissRun(['gap', 'gap', 'done', 'gap', 'open'])).toBe(1);
+    expect(currentMissRun(['gap', 'gap', 'gap', 'done'])).toBe(0);
+    expect(currentMissRun(['done', 'gap', 'gap', 'gap', 'future'], 3)).toBe(2);
+    expect(currentMissRun(['kilim', 'gap', 'gap'])).toBe(2);
+    expect(currentMissRun(['gap', 'kilim', 'gap'])).toBe(1);
+  });
+  it('never cobwebs a rug that has secured 80%, and knows when 80% is out of reach', () => {
+    const secured = r([{ done: 18 }, { gap: 3 }]);
+    expect(needed80(secured)).toBe(17);
+    expect(secured80(secured)).toBe(true);
+    expect(shouldCobweb(secured)).toBe(false);
+    const left = r([{ done: 2 }, { gap: 3 }, { future: 16 }]);
+    expect(shouldCobweb(left)).toBe(true);
+    expect(canReach80(left)).toBe(true);
+    expect(canReach80(r([{ done: 3 }, { gap: 3 }, { future: 4 }]))).toBe(false);
+    expect(shouldCobweb(r([{ done: 2 }, { gap: 2 }, { open: 1 }, { future: 16 }]))).toBe(false);
   });
 });

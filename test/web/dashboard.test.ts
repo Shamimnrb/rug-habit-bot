@@ -7,7 +7,7 @@ import { renderSettings } from '../../web/src/screens/settings';
 
 const days = Array.from({ length: 14 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, newUsers: i === 13 ? 2 : 0, newRugs: i === 12 ? 3 : 0, rows: i, active: i ? 1 : 0 }));
 const STATS = {
-  totals: { users: 12, newToday: 2, activeToday: 5, active7: 8, weaving: 9, finished: 1, rows: 140, rowsToday: 6, rows7: 30, invited: 7, blocked: 3 },
+  totals: { users: 12, newToday: 2, activeToday: 5, active7: 8, weaving: 9, finished: 1, rows: 140, rowsToday: 6, rows7: 30, invited: 7, blocked: 3, cobwebbed: 2 },
   signals: { startedRug: 8, noRug: 4, wove3: 6, quiet: 2, openedToday: 5, invitedSomeone: 3, pressedInvite: 7, wove1: 6, rows3: 4, finishedRug: 1 },
   days,
   categories: [{ category: 'reading', rugs: 3 }, { category: 'other', rugs: 2 }, { category: 'movement', rugs: 1 }],
@@ -106,5 +106,12 @@ describe('the owner dashboard screen', () => {
     const tile = [...root.querySelectorAll('.tile')].find((t) => t.querySelector('.tile-label')!.textContent === 'Group habits')!;
     expect(tile.querySelector('.tile-num')!.textContent).toBe('2');
     expect(tile.querySelector('.tile-note')!.textContent).toBe('2 groups · 5 people · largest 3');
+  });
+
+  it('notes cobwebbed rugs beside finished ones', async () => {
+    renderDashboard(root);
+    await flush(); await flush();
+    const tile = [...root.querySelectorAll('.tile')].find((t) => t.querySelector('.tile-label')!.textContent === 'Rugs on the loom')!;
+    expect(tile.querySelector('.tile-note')!.textContent).toBe('1 finished · 2 cobwebbed');
   });
 });

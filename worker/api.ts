@@ -9,10 +9,11 @@ import { adminStats, isAdmin, sendDataFiles } from './admin';
 import { isShareCard, prepareRugShare } from './share';
 import { getApi } from './telegram';
 import type { Env } from './env';
-import { habitFinishAt, nextReminderAt, rescheduleUser } from './schedule';
+import { habitFinishAt, nextReminderAt, rescheduleHabit, rescheduleUser } from './schedule';
 import { toHabitView, toUserView, type HabitView } from './views';
 import type { JoinInfo, MemberView } from '../shared/views';
 import { sendFeedback } from './feedback';
+import { cobwebIfLeft, liveRows, verdict } from './cobweb';
 
 export const MAX_STEP_CHARS = 80;
 const json = (data: unknown, status = 200) => Response.json(data, { status });
@@ -168,6 +169,8 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
 
   if (parts[0] === 'me' && parts.length === 1) {
     if (method === 'GET') {
+      // A rug left on the loom shows its cobwebs as soon as the app opens (the message, if any, comes at reminder time).
+      for (const r of await db.listHabits(env.DB, user.id)) await cobwebIfLeft(env.DB, r, user.tz, now);
       const rows = await db.listHabits(env.DB, user.id);
       const checkins = await db.getCheckins(env.DB, rows.map((r) => r.id));
       const habits = await Promise.all(rows.map((r) => withWorkshop(env, toHabitView(r, checkins.get(r.id)!, user.tz, now), r, now)));
@@ -285,12 +288,42 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       let habit = r.habit;
       // The last row finishes the rug before we answer, so the app opens the gallery straight away.
       // (The chat messages about it are sent by the hooks below.)
-      if (r.newlyWoven && isComplete(habit) && (await db.finishHabit(env.DB, id, now))) habit = (await habitView(env, id, user.tz, now))!;
+      // Under 80% the last row doesn't make a rug: it gathers cobwebs instead (the message comes from the hook).
+      if (r.newlyWoven && isComplete(habit)) {
+        const done = verdict(habit.rows) === 'finished' ? await db.finishHabit(env.DB, id, now) : await db.abandonHabit(env.DB, id, now);
+        if (done) habit = (await habitView(env, id, user.tz, now))!;
+      }
       if (r.newlyWoven) for (const hook of checkinHooks.onWoven) ctx.waitUntil(hook(env, user.id, habit, Number(body?.day), now).catch((e) => console.error('after-weave failed', e)));
       return json({ habit, newlyWoven: r.newlyWoven });
     }
+    // Dust off a cobwebbed rug, once: back on the loom; misses count again from today's row.
+    if (parts[2] === 'dust' && parts.length === 3 && method === 'POST') {
+      const view = (await habitView(env, id, user.tz, now))!;
+      if (!view.dustable) return error(409, 'not_dustable');
+      const rows = await liveRows(env.DB, row, user.tz, now);
+      const fromRow = rows.findIndex((r) => r === 'open' || r === 'future') + 1;
+      if (!(await db.dustHabit(env.DB, id, fromRow, now))) return error(409, 'not_dustable');
+      await rescheduleHabit(env.DB, (await db.getHabit(env.DB, id))!, user.tz, now);
+      return json(await habitView(env, id, user.tz, now));
+    }
+    // A storeroom rug, woven again: a new solo rug with the same habit, from today. The old one stays.
+    if (parts[2] === 'retry' && parts.length === 3 && method === 'POST') {
+      const view = (await habitView(env, id, user.tz, now))!;
+      if (view.status !== 'abandoned' || view.dustable) return error(409, 'not_retryable');
+      const start = localDate(user.tz, now);
+      const schedule = view.weekdays === DAILY && view.every === 1 ? ''
+        : JSON.stringify([view.every > 1 ? { from: start, mask: view.weekdays, every: view.every } : { from: start, mask: view.weekdays }]);
+      const newId = await db.insertHabit(env.DB, {
+        user_id: user.id, step: row.step, days: row.days, start_date: start, reminder_min: row.reminder_min,
+        colorway: row.colorway, kind: row.kind, created_at: now, schedule,
+        next_reminder_at: nextReminderAt(user.tz, row.reminder_min, now),
+        finish_at: habitFinishAt({ id: 0, days: row.days, start_date: start, schedule }, user.tz),
+      });
+      return json(await habitView(env, newId, user.tz, now), 201);
+    }
     if (parts[2] === 'share' && parts.length === 3 && method === 'POST') {
       const view = (await habitView(env, id, user.tz, now))!;
+      if (view.status === 'abandoned') return error(409, 'abandoned');
       if (view.woven < 1) return error(409, 'nothing_woven');
       if (picture) {
         if (!isShareCard(picture)) return error(400, 'image_invalid');

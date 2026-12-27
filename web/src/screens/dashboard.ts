@@ -7,7 +7,7 @@ import { h } from '../dom';
 import { go } from '../router';
 
 interface Stats {
-  totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; rows: number; rowsToday: number; rows7: number; invited: number; blocked: number };
+  totals: { users: number; newToday: number; activeToday: number; active7: number; weaving: number; finished: number; cobwebbed?: number; rows: number; rowsToday: number; rows7: number; invited: number; blocked: number };
   signals: { startedRug: number; noRug: number; wove3: number; quiet: number; openedToday: number; invitedSomeone: number; pressedInvite: number; wove1: number; rows3: number; finishedRug: number };
   days: { date: string; newUsers: number; newRugs: number; rows: number; active: number }[];
   categories?: { category: string; rugs: number }[];
@@ -103,7 +103,7 @@ export function renderDashboard(root: HTMLElement): void {
         tile('Active today', t.activeToday),
         tile('Active this week', t.active7),
         tile('Rows today', t.rowsToday, `${t.rows7} this week`),
-        tile('Rugs on the loom', t.weaving, `${t.finished} finished`),
+        tile('Rugs on the loom', t.weaving, `${t.finished} finished${t.cobwebbed ? ` · ${t.cobwebbed} cobwebbed` : ''}`),
         tile('Joined by invite', t.invited),
         ...(s.groups ? [tile('Group habits', s.groups.groups, `${s.groups.groups} groups · ${s.groups.people} people · largest ${s.groups.largest}`)] : [])),
       h('h2', { class: 'dash-h2' }, 'The funnel'),
