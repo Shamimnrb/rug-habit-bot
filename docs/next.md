@@ -75,3 +75,9 @@ A Telegram channel, e.g. "Raj Gallery", where finished rugs are hung for everyon
 Open questions:
 - Channel, group, or a channel with comments?
 - Should someone be able to take their rug down later?
+
+## Haft Khan: an app of its own (future mini app idea)
+
+Came up while brainstorming Qaf, the goal app. Rostam's seven trials (هفت‌خوان) felt too different from Qaf's
+quiet, inward Simorgh story to share one app, so it is kept for a separate app: facing one short, hard challenge
+(an exam, a fear, an intense project) in seven heroic stages, with Rakhsh (رخش) as a possible name.
