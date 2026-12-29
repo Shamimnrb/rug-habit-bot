@@ -1,6 +1,6 @@
 # Qaf (قاف): a goal app about who you are becoming. Design
 
-*Date: 2026-12-29 · Status: draft, waiting for the owner's approval*
+*Date: 2026-12-29 · Status: approved by the owner, with the smaller first release "Qaf 0" (§2a)*
 *Research behind it: `docs/superpowers/specs/2026-12-29-goal-research-notes.md`*
 
 ## 1. Intent
@@ -65,6 +65,57 @@ mountain. The mountain shows them at its foot.
   action. In the story many birds stop on the way, and the story doesn't blame them.
 - A wizard that locks people out: deep questions are invited, never forced.
 - Mixing stories: no Shahnameh in Qaf. One story, one picture.
+
+## 2a. What ships first: Qaf 0
+
+Three reviewers (a designer, a project manager and a disciplined long-goal user) read the full design. They agreed
+it is too big for a first release, that the picture would sit still for weeks, and that a **weekly review** is what
+actually carries people to long goals. The owner chose a smaller first release. **The rest of this document is the
+full design. Qaf 0 builds only the part below. Where Qaf 0 differs from a later section, this section wins.**
+
+**In Qaf 0**
+- **The hoopoe's questions for one life area** on the first run. The very first screen offers both "five quiet
+  minutes with yourself" and "make a mountain now, go deeper later". Every keystroke is saved, so a swipe that
+  closes the app loses nothing. Progress shows in the story (the birds gathering one by one).
+- **One pledge and one mountain.** A second area, a second pledge and a second mountain are offered after the first
+  mountain exists. *(Builder's call:* a small limit, such as 3 pledges and 3 mountains.)*
+- **Stations** the person marks reached, with undo.
+- **The weekly hoopoe check-in** in the bot, on a weekday and time the person picks: "Still on the road to «…»?
+  Next station: «…»", with three buttons: **"On the road"**, **"Reached the station"**, **"I drifted"**.
+  - It replaces tasks for now and carries the "return" movement: "I drifted" brings the birds to the shelter, shows
+    the pledge and the if-then plan, and offers "Back on the road". No guilt in any wording.
+  - Every answered week leaves a **footprint or feather** on the path, so the picture has quiet life between
+    stations.
+  - No answer for two weeks in a row brings the gentle return message once, then nothing more until the person
+    answers.
+- **An optional number** on a mountain (for example km per week). It is logged from the check-in or by sending a
+  number to the bot, and shown on the mountain as a quiet trend line. No percentages.
+- **The mountain picture**, still (no flight animation), the same drawing in the app and in the bot's PNG: path,
+  stations, mist, peak, birds, footprints, shelter.
+- **Letters** with versions, re-readable and editable, encrypted (§10). They come back only when a station is reached
+  and at the peak. **"Who don't you want to be?" answers never come back unasked**; only the person opens them.
+- **A home screen**: one mountain range per pledge, swiping between peaks. The path climbs in one direction in
+  both languages (not mirrored). *(Builder's call:* layout, decided with screenshots.)*
+- **Story tips**: at most one per screen, at least at the hoopoe's first appearance and at the peak.
+- As in Raj: Persian first, privacy page, owner dashboard, the two-way «پیام به سازنده» button, time zones.
+
+**Later (after Qaf 0 proves the idea)**
+- Tasks (one-off, weekly, two-weekly, with ends) and the "Did you reach this station?" logic (§7).
+- Several mountains under one pledge, and merging pledges.
+- The birds' flight animation, the small-area wording rule (§5).
+- Letters at six months, Nowruz and Yalda (§6).
+- An optional "witness": one person who gets a short monthly line the person approves.
+- The bridge to Raj (§9).
+
+**What success looks like in the first month**, with 10 to 20 invited people:
+- 60% finish the hoopoe's questions (or knowingly choose "later");
+- 50% save a mountain with a real "how will I know" line;
+- 30% answer a weekly check-in or mark a station in weeks 3 and 4;
+- the owner herself uses it every week;
+- and five people, asked by hand, say whether the questions helped.
+
+The dashboard gets the matching funnel, "came back in week 2 / week 4", and answers and skips per question (counts
+only, never text).
 
 ## 3. The words (the model)
 
@@ -221,7 +272,10 @@ migration adds the mountain ↔ Raj rug links.*
   the chat. A copy of the database alone reveals nothing. The Worker decrypts only to show a person their own
   letters or to send one back to them. Mountain lines, stations and tasks are not encrypted (*designer's call*:
   they are short labels the bot needs for reminders). The privacy page says plainly what is encrypted and what
-  isn't. *Builder's call:* key versioning so the key can be changed later.
+  isn't, and is honest that the key guards against a leaked database copy, not against the people who run the
+app; the maker still promises never to read letters. Built in from day one: a key version on every encrypted row
+so the key can be changed later, an offline backup of the key kept by the owner (losing the key means losing every
+letter), and decrypted text never written to logs or error reports.
 - Letters are personal. Only their owner ever sees them. They are never shown on the owner dashboard, in logs or
   in data files. Deleting is one tap: one letter, all letters, or everything.
 - The `/privacy` page (Persian, then English) says this plainly, as in Raj.
