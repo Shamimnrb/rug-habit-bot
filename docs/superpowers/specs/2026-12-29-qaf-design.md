@@ -256,7 +256,9 @@ As in Raj, the bot does the small acts and the app is for looking, writing and e
   "list this person's rugs" and "summary of this rug" (rows woven, days, finished or not).
 - In Qaf, a mountain's screen gets "Attach a rug from Raj". Attached rugs show at the mountain's foot as small
   rugs with their woven rows.
-- Only people who use both bots see this. Qaf works fully without Raj.
+- **Always optional (owner).** Qaf works fully without Raj, and nobody is ever required or pushed to use Raj.
+  Someone who wants to can set a goal and attach some habits to it. Only people who use both bots see the attach
+  option, plus at most one quiet line for others ("Want daily habits for this mountain? Raj weaves them as rugs.").
 - Privacy: Qaf shows only the person's own rugs back to themselves, and stores only the link (mountain ↔ Raj
   habit ID), not habit text.
 
