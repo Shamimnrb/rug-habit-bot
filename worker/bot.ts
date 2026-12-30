@@ -186,13 +186,14 @@ export async function handleSetup(request: Request, env: Env): Promise<Response>
   await api.setChatMenuButton({ menu_button: { type: 'web_app', text: t('en', 'open_rugs'), web_app: { url: `${origin}/#/rugs` } } });
   await api.setMyCommands([{ command: 'start', description: 'Open the workshop' }, { command: 'new', description: 'Start a new rug' }]);
   await api.setMyCommands([{ command: 'start', description: 'کارگاه را باز کن' }, { command: 'new', description: 'یک قالی تازه' }], { language_code: 'fa' });
-  await api.setMyDescription(BOT_DESCRIPTION);
-  await api.setMyShortDescription(BOT_SHORT_DESCRIPTION);
-  // English Telegram gets its own text; Persian uses the main text above, so any older Persian-only text is cleared.
-  await api.setMyDescription(BOT_DESCRIPTION_EN, { language_code: 'en' });
-  await api.setMyShortDescription(BOT_SHORT_DESCRIPTION_EN, { language_code: 'en' });
-  await api.setMyDescription('', { language_code: 'fa' });
-  await api.setMyShortDescription('', { language_code: 'fa' });
+  // English is the default, for every language but Persian, as in the app itself; Persian Telegram gets its own text.
+  await api.setMyDescription(BOT_DESCRIPTION_EN);
+  await api.setMyShortDescription(BOT_SHORT_DESCRIPTION_EN);
+  await api.setMyDescription(BOT_DESCRIPTION, { language_code: 'fa' });
+  await api.setMyShortDescription(BOT_SHORT_DESCRIPTION, { language_code: 'fa' });
+  // An older English-only text would hide nothing now, but it is cleared so the default is the one place to change.
+  await api.setMyDescription('', { language_code: 'en' });
+  await api.setMyShortDescription('', { language_code: 'en' });
   return Response.json({ ok: true, webhook: `${origin}/telegram/webhook` });
 }
 

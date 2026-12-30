@@ -37,7 +37,8 @@ describe('connecting the bot to Telegram', () => {
   it("writes the bot's description and short description, for every language", async () => {
     await post('/telegram/setup', 'test-secret');
     const desc = calls.filter((c) => c.method === 'setMyDescription');
-    const main = desc.find((c) => !c.payload.language_code)!.payload.description;
+    // Persian Telegram gets the Persian text; every other language gets English by default.
+    const main = desc.find((c) => c.payload.language_code === 'fa')!.payload.description;
     expect(main.startsWith('عادت‌هات رو رج به رج بباف 🧶')).toBe(true);
     expect(main).toContain('یه روز جا موند؟ قالی ادامه داره، زندگی هم همینطور.');
     expect(main).toContain('کوچیک انجامش بده، ولی هر روز.');
@@ -45,8 +46,7 @@ describe('connecting the bot to Telegram', () => {
     expect(main).toContain('پیام به سازنده‌ی رج');
     expect(main).toContain('کمکت کنه');
     expect(main.length).toBeLessThanOrEqual(512);
-    // English Telegram gets English; Persian falls back to the main text, with no older Persian-only text hiding it.
-    const en = desc.find((c) => c.payload.language_code === 'en')!.payload.description;
+    const en = desc.find((c) => !c.payload.language_code)!.payload.description;
     expect(en.startsWith('Weave your habits, row by row 🧶')).toBe(true);
     expect(en).toContain('Missed a day? The rug goes on. So does life.');
     expect(en).toContain('(A raj is one row of knots in a Persian rug.)');
@@ -54,11 +54,12 @@ describe('connecting the bot to Telegram', () => {
     expect(en).toContain('Message the maker');
     expect(en).not.toMatch(/[\u0600-\u06FF]/);
     expect(en.length).toBeLessThanOrEqual(512);
-    expect(desc.find((c) => c.payload.language_code === 'fa')!.payload.description).toBe('');
-    const shortEn = calls.find((c) => c.method === 'setMyShortDescription' && c.payload.language_code === 'en')!.payload.short_description;
+    // An older English-only text is cleared, so English Telegram sees the default too.
+    expect(desc.find((c) => c.payload.language_code === 'en')!.payload.description).toBe('');
+    const shortEn = calls.find((c) => c.method === 'setMyShortDescription' && !c.payload.language_code)!.payload.short_description;
     expect(shortEn.length).toBeLessThanOrEqual(120);
     expect(shortEn).not.toMatch(/[\u0600-\u06FF]/);
-    const short = calls.find((c) => c.method === 'setMyShortDescription' && !c.payload.language_code)!.payload.short_description;
+    const short = calls.find((c) => c.method === 'setMyShortDescription' && c.payload.language_code === 'fa')!.payload.short_description;
     expect(short).toBe('عادت‌هات رو رج به رج بباف. هر روز که انجامش بدی، یه رج به قالیت اضافه می‌شه 🧶');
     expect(shortEn).toBe('Weave your habits, row by row. Each day you do it, one row is added to your rug 🧶');
     expect(short.length).toBeLessThanOrEqual(120);
